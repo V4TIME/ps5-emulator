@@ -21,6 +21,8 @@ export default function App() {
   const [session, setSession] = useState(0)
   const [toast, setToast] = useState(null)
   const installPromptRef = useRef(null)
+  const screenRef = useRef(screen)
+  screenRef.current = screen
 
   useEffect(() => {
     const capture = (event) => {
@@ -39,13 +41,15 @@ export default function App() {
   }, [])
 
   // The Android wrapper calls this before letting Back leave the app.
+  // Registered once so a screen change never briefly removes the handler.
   useEffect(() => {
     window.__gtaBack = () => {
-      if (screen === 'declined') {
+      const current = screenRef.current
+      if (current === 'declined') {
         setScreen('notice')
         return 'handled'
       }
-      if (screen === 'connecting' || screen === 'video' || screen === 'final') {
+      if (current === 'connecting' || current === 'video' || current === 'final') {
         setScreen('launcher')
         return 'handled'
       }
@@ -54,7 +58,7 @@ export default function App() {
     return () => {
       delete window.__gtaBack
     }
-  }, [screen])
+  }, [])
 
   useEffect(() => {
     window.scrollTo(0, 0)

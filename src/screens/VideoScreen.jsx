@@ -64,15 +64,23 @@ export default function VideoScreen({ onEnded }) {
   const [status, setStatus] = useState('loading')
   const [showTap, setShowTap] = useState(false)
   const [tapping, setTapping] = useState(false)
+  const [showSkip, setShowSkip] = useState(false)
   const tapResetRef = useRef(null)
   const watchRef = useRef(null)
+  const skipTimerRef = useRef(null)
 
   const markStarted = () => {
+    const firstStart = !startedRef.current
     startedRef.current = true
     pendingTapRef.current = false
     setShowTap(false)
     setTapping(false)
     setStatus('playing')
+    // The song is long; let impatient friends reach the Instagram payoff.
+    if (firstStart) {
+      window.clearTimeout(skipTimerRef.current)
+      skipTimerRef.current = window.setTimeout(() => setShowSkip(true), 25000)
+    }
   }
 
   // Ads in the YouTube embed keep the API state at -1 while their clock runs.
@@ -152,6 +160,7 @@ export default function VideoScreen({ onEnded }) {
                 window.clearInterval(watchRef.current)
               }
               if (event.data === 0) {
+                window.clearTimeout(skipTimerRef.current)
                 endedRef.current()
               }
             },
@@ -176,6 +185,7 @@ export default function VideoScreen({ onEnded }) {
       cancelled = true
       timers.forEach((timer) => window.clearTimeout(timer))
       window.clearTimeout(tapResetRef.current)
+      window.clearTimeout(skipTimerRef.current)
       window.clearInterval(watchRef.current)
       const player = playerRef.current
       playerRef.current = null
@@ -238,6 +248,19 @@ export default function VideoScreen({ onEnded }) {
             </span>
           </div>
 
+          {showSkip && status === 'playing' && (
+            <button
+              type="button"
+              className="video-skip"
+              onClick={() => {
+                window.clearTimeout(skipTimerRef.current)
+                endedRef.current()
+              }}
+            >
+              SKIP TO RESULT
+            </button>
+          )}
+
           {showTap && status !== 'error' && (
             <button
               type="button"
@@ -262,14 +285,19 @@ export default function VideoScreen({ onEnded }) {
               <p className="video-fallback__copy">
                 Open the official video directly on YouTube to continue the session.
               </p>
-              <a
-                className="btn btn--primary"
-                href={WATCH_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                OPEN ON YOUTUBE
-              </a>
+              <div className="video-fallback__actions">
+                <a
+                  className="btn btn--primary"
+                  href={WATCH_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  OPEN ON YOUTUBE
+                </a>
+                <button type="button" className="btn btn--ghost" onClick={() => endedRef.current()}>
+                  CONTINUE TO RESULT
+                </button>
+              </div>
             </div>
           )}
         </div>

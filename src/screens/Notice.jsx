@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import gtaMark from '../assets/gta-vi-mark.webp'
 import Backdrop from '../components/Backdrop.jsx'
 import Disclaimer from '../components/Disclaimer.jsx'
 import { GtaLogo } from '../components/Icons.jsx'
@@ -36,8 +37,8 @@ export default function Notice({ onContinue, onCancel }) {
 
       <div className="notice-shell">
         <div className="notice__brand">
-          <img src="/assets/gta-vi-mark.webp" alt="" className="notice__mark" />
-          <span className="notice__brand-name">GTA 6 CLOUD</span>
+          <img src={gtaMark} alt="" className="notice__mark" />
+          <span className="notice__brand-name">GTA 6 EMULATOR</span>
           <span className="notice__brand-rule" aria-hidden="true" />
           <span className="notice__brand-meta">SECURITY</span>
         </div>
@@ -59,10 +60,10 @@ export default function Notice({ onContinue, onCancel }) {
               open-source interface components.
             </p>
             <p>
-              The cloud connection, server selection and queue displayed in this
-              application are <strong>simulated</strong>. This application does not run
-              or emulate GTA VI and is not connected to Rockstar Games or any actual
-              cloud gaming service.
+              The emulator, system firmware, game image and shader compilation
+              displayed in this application are <strong>simulated</strong>. This
+              application does not run or emulate GTA VI and is not connected to
+              Rockstar Games or any actual emulator or game service.
             </p>
             <p>
               No game files are downloaded, and no account credentials, payments or

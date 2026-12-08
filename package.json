@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "deploy:pages": "npm run build && rm -rf docs && cp -r dist docs"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -26,12 +26,12 @@ export default function App() {
     const titles = {
       notice: 'GTA 6 — Security Notice',
       declined: 'GTA 6 — Notice Declined',
-      launcher: 'GTA 6 — Cloud Gaming Library',
-      connecting: 'GTA 6 — Connecting to Cloud',
-      video: 'GTA 6 — Cloud Session',
+      launcher: 'GTA 6 — Emulator Library',
+      connecting: 'GTA 6 — Booting Emulator',
+      video: 'GTA 6 — Emulator Output',
       final: "GTA 6 — You've Been Rickrolled",
     }
-    document.title = titles[screen] ?? 'GTA 6 — Cloud Gaming'
+    document.title = titles[screen] ?? 'GTA 6 — Emulator'
   }, [screen])
 
   useEffect(() => {

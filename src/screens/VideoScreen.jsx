@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import gtaMark from '../assets/gta-vi-mark.webp'
+import videoPoster from '../assets/bg-desktop.jpg'
 import { PlayIcon } from '../components/Icons.jsx'
 
 const VIDEO_ID = 'dQw4w9WgXcQ'
 const WATCH_URL = `https://www.youtube.com/watch?v=${VIDEO_ID}`
-const POSTER_URL = `https://i.ytimg.com/vi/${VIDEO_ID}/maxresdefault.jpg`
 
 let apiPromise = null
 
@@ -180,23 +181,23 @@ export default function VideoScreen({ onEnded }) {
   return (
     <section className="screen screen--video" aria-label="Video playback">
       <div className="video-stage">
-        <div className="video-stage__backdrop" style={{ backgroundImage: `url(${POSTER_URL})` }} />
+        <div className="video-stage__backdrop" style={{ backgroundImage: `url(${videoPoster})` }} />
         <div className="video-stage__wash" aria-hidden="true" />
 
         <div className="video-frame">
           <div className="video-frame__mount" ref={mountRef} />
           <img
             className={`video-frame__poster ${status === 'playing' ? 'is-hidden' : ''}`}
-            src={POSTER_URL}
+            src={videoPoster}
             alt=""
             aria-hidden="true"
           />
 
           <div className="video-watermark" aria-hidden="true">
-            <img src="/assets/gta-vi-mark.webp" alt="" />
-            <span>GTA 6 CLOUD</span>
+            <img src={gtaMark} alt="" />
+            <span>GTA 6 EMULATOR</span>
             <span className="video-watermark__live">
-              <span className="status-dot" /> LIVE
+              <span className="status-dot" /> EMULATION
             </span>
           </div>
 
@@ -212,7 +213,7 @@ export default function VideoScreen({ onEnded }) {
               </span>
               <span className="tap-overlay__title">TAP TO START</span>
               <span className="tap-overlay__note">
-                {tapping ? 'STARTING SESSION…' : 'Audio enabled · Official video'}
+                {tapping ? 'STARTING EMULATOR…' : 'Audio enabled · In-app playback'}
               </span>
             </button>
           )}

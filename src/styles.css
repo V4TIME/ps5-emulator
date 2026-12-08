@@ -3,7 +3,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/fonts/barlow-condensed-500.woff2') format('woff2');
+  src: url('./assets/fonts/barlow-condensed-500.woff2') format('woff2');
 }
 
 @font-face {
@@ -11,7 +11,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('/fonts/barlow-condensed-600.woff2') format('woff2');
+  src: url('./assets/fonts/barlow-condensed-600.woff2') format('woff2');
 }
 
 @font-face {
@@ -19,7 +19,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/fonts/barlow-condensed-700.woff2') format('woff2');
+  src: url('./assets/fonts/barlow-condensed-700.woff2') format('woff2');
 }
 
 @font-face {
@@ -27,7 +27,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/inter-400.woff2') format('woff2');
+  src: url('./assets/fonts/inter-400.woff2') format('woff2');
 }
 
 @font-face {
@@ -35,7 +35,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/fonts/inter-500.woff2') format('woff2');
+  src: url('./assets/fonts/inter-500.woff2') format('woff2');
 }
 
 @font-face {
@@ -43,7 +43,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('/fonts/inter-600.woff2') format('woff2');
+  src: url('./assets/fonts/inter-600.woff2') format('woff2');
 }
 
 :root {
@@ -146,7 +146,7 @@ img {
 .backdrop__image {
   position: absolute;
   inset: -3%;
-  background-image: url('/assets/bg-desktop.jpg');
+  background-image: url('./assets/bg-desktop.jpg');
   background-size: cover;
   background-position: center 36%;
   animation: kenburns 44s ease-in-out infinite alternate;
@@ -327,6 +327,24 @@ img {
   font-weight: 600;
   letter-spacing: 0.16em;
   color: #cbc5d6;
+}
+
+.install-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-underline-offset: 3px;
+}
+
+.install-link:hover {
+  text-decoration-color: #fff;
 }
 
 /* ---------- Security notice ---------- */
@@ -604,6 +622,28 @@ img {
   color: #fff;
 }
 
+.nav-link {
+  text-decoration: none;
+}
+
+.nav-link--app {
+  color: #fff;
+}
+
+.nav-link--app::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.nav-link--app:hover::after {
+  background: #fff;
+}
+
 .nav-link--active {
   color: #fff;
 }
@@ -762,7 +802,7 @@ img {
 .game-card__art-bg {
   position: absolute;
   inset: -2%;
-  background-image: url('/assets/bg-mobile.jpg');
+  background-image: url('./assets/bg-mobile.jpg');
   background-size: cover;
   background-position: center 24%;
   transition: transform 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -918,6 +958,24 @@ img {
   color: #817b8d;
 }
 
+.game-card__apk {
+  align-self: flex-start;
+  margin-top: 14px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: #ded9e6;
+  text-decoration: none;
+}
+
+.game-card__apk:hover {
+  border-color: #fff;
+  color: #fff;
+}
+
 .launcher__footer {
   display: flex;
   align-items: flex-end;
@@ -930,8 +988,9 @@ img {
 
 .launcher__footer-left {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   font-size: 8.5px;
   font-weight: 500;
   letter-spacing: 0.15em;
@@ -1691,7 +1750,7 @@ img {
 
 @media (max-aspect-ratio: 1/1) {
   .backdrop__image {
-    background-image: url('/assets/bg-mobile.jpg');
+    background-image: url('./assets/bg-mobile.jpg');
     background-position: center 24%;
   }
 }
@@ -1807,7 +1866,7 @@ img {
   }
 
   .game-card__art-bg {
-    background-image: url('/assets/bg-desktop.jpg');
+    background-image: url('./assets/bg-desktop.jpg');
     background-position: center 32%;
   }
 
@@ -1943,6 +2002,11 @@ img {
 
   .game-card__note {
     order: 7;
+  }
+
+  .game-card__apk {
+    margin-top: 12px;
+    order: 8;
   }
 
   .game-card__session {

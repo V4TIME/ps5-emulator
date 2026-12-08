@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
+import gtaMark from '../assets/gta-vi-mark.webp'
 import Backdrop from '../components/Backdrop.jsx'
 import Disclaimer from '../components/Disclaimer.jsx'
 import { GtaLogo } from '../components/Icons.jsx'
 
 export const STAGES = [
-  { id: 'cloud', kind: 'status', label: 'CONNECTING TO CLOUD', ms: 5000 },
-  { id: 'search', kind: 'status', label: 'SEARCHING FOR AVAILABLE SERVER', ms: 4000 },
-  { id: 'switch', kind: 'status', label: 'SWITCHING TO AVAILABLE SERVER', ms: 4000 },
-  { id: 'connected', kind: 'status', label: 'SERVER CONNECTED', ms: 3000 },
-  { id: 'queue-3', kind: 'queue', label: 'WAITING IN QUEUE', count: 3, ms: 3000 },
-  { id: 'queue-2', kind: 'queue', label: 'WAITING IN QUEUE', count: 2, ms: 2000 },
-  { id: 'queue-1', kind: 'queue', label: 'WAITING IN QUEUE', count: 1, ms: 2000 },
-  { id: 'prepare', kind: 'status', label: 'PREPARING YOUR SESSION', ms: 2000 },
+  { id: 'core', kind: 'status', label: 'INITIALIZING EMULATOR', ms: 5000 },
+  { id: 'firmware', kind: 'status', label: 'LOADING SYSTEM FIRMWARE', ms: 4000 },
+  { id: 'mount', kind: 'status', label: 'MOUNTING GAME IMAGE', ms: 4000 },
+  { id: 'connected', kind: 'status', label: 'GPU ACCELERATION READY', ms: 3000 },
+  { id: 'queue-3', kind: 'queue', label: 'COMPILING SHADERS', count: 3, ms: 3000 },
+  { id: 'queue-2', kind: 'queue', label: 'COMPILING SHADERS', count: 2, ms: 2000 },
+  { id: 'queue-1', kind: 'queue', label: 'COMPILING SHADERS', count: 1, ms: 2000 },
+  { id: 'prepare', kind: 'status', label: 'LAUNCHING GRAND THEFT AUTO VI', ms: 2000 },
 ]
 
 export const TOTAL_DURATION = STAGES.reduce((total, stage) => total + stage.ms, 0)
@@ -62,12 +63,12 @@ export default function Loading({ onComplete }) {
       <div className="loading">
         <header className="loading__top">
           <div className="loading__brand">
-            <img src="/assets/gta-vi-mark.webp" alt="" className="loading__mark" />
-            <span>GTA 6 CLOUD</span>
+            <img src={gtaMark} alt="" className="loading__mark" />
+            <span>GTA 6 EMULATOR</span>
           </div>
           <div className="loading__secure">
             <span className="status-dot" aria-hidden="true" />
-            SECURE SESSION
+            EMULATION ACTIVE
           </div>
         </header>
 
@@ -81,7 +82,7 @@ export default function Loading({ onComplete }) {
 
           <div className="loading__status" key={stage.id}>
             <p className="loading__eyebrow" id="loading-title">
-              {stage.kind === 'queue' ? 'QUEUE POSITION' : 'CLOUD CONNECTION'}
+              {stage.kind === 'queue' ? 'SHADER CACHE' : 'EMULATOR CORE'}
             </p>
             <p
               className={`loading__label ${
@@ -93,7 +94,7 @@ export default function Loading({ onComplete }) {
             {stage.kind === 'queue' && (
               <div className="queue" key={stage.count}>
                 <span className="queue__number">{stage.count}</span>
-                <span className="queue__note">PLAYERS AHEAD</span>
+                <span className="queue__note">SHADERS REMAINING</span>
               </div>
             )}
           </div>

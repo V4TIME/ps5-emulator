@@ -1,8 +1,35 @@
+import { useEffect, useRef } from 'react'
+import gtaMark from '../assets/gta-vi-mark.webp'
 import Backdrop from '../components/Backdrop.jsx'
 import Disclaimer from '../components/Disclaimer.jsx'
 import { GtaLogo, PlayIcon } from '../components/Icons.jsx'
 
+const APK_URL = `${import.meta.env.BASE_URL}ps5-emulator.apk`
+
 export default function Launcher({ onPlay, onToast }) {
+  const installRef = useRef(null)
+
+  useEffect(() => {
+    const capture = (event) => {
+      event.preventDefault()
+      installRef.current = event
+    }
+    window.addEventListener('beforeinstallprompt', capture)
+    return () => window.removeEventListener('beforeinstallprompt', capture)
+  }, [])
+
+  const installApp = async () => {
+    const prompt = installRef.current
+    if (!prompt) {
+      onToast('Open your browser menu and choose “Add to Home Screen” or “Install app”.')
+      return
+    }
+    prompt.prompt()
+    const { outcome } = await prompt.userChoice
+    installRef.current = null
+    if (outcome === 'accepted') onToast('App installed. Launch it from your home screen.')
+  }
+
   return (
     <section className="screen screen--launcher" aria-labelledby="library-title">
       <Backdrop variant="launcher" />
@@ -10,10 +37,10 @@ export default function Launcher({ onPlay, onToast }) {
       <div className="launcher">
         <header className="topbar">
           <div className="topbar__brand">
-            <img src="/assets/gta-vi-mark.webp" alt="" className="topbar__mark" />
+            <img src={gtaMark} alt="" className="topbar__mark" />
             <div className="topbar__brand-copy">
               <span className="topbar__name">GTA 6</span>
-              <span className="topbar__sub">CLOUD GAMING</span>
+              <span className="topbar__sub">EMULATOR</span>
             </div>
           </div>
 
@@ -21,54 +48,58 @@ export default function Launcher({ onPlay, onToast }) {
             <span className="nav-link nav-link--active" aria-current="page">
               LIBRARY
             </span>
-            <button type="button" className="nav-link" onClick={() => onToast('The store is not part of this demonstration.')}>
-              STORE
+            <button
+              type="button"
+              className="nav-link"
+              onClick={() => onToast('Only the PlayStation 5 profile is available in this demonstration.')}
+            >
+              SYSTEMS
             </button>
-            <button type="button" className="nav-link" onClick={() => onToast('No news feed is available in this demonstration.')}>
-              NEWS
-            </button>
+            <a className="nav-link nav-link--app" href={APK_URL} download="ps5-emulator.apk">
+              GET APP
+            </a>
           </nav>
 
-          <div className="topbar__status" aria-label="Cloud status: connected">
+          <div className="topbar__status" aria-label="Emulator status: ready">
             <span className="status-dot" aria-hidden="true" />
-            <span className="topbar__status-label">CONNECTED</span>
-            <span className="topbar__region">LEONIDA · US-EAST</span>
+            <span className="topbar__status-label">EMULATOR READY</span>
+            <span className="topbar__region">PS5 · V9.60</span>
           </div>
         </header>
 
         <main className="launcher__main">
           <div className="hero">
             <div className="hero__copy">
-              <p className="eyebrow">CLOUD GAMING LIBRARY</p>
+              <p className="eyebrow">EMULATOR LIBRARY</p>
               <GtaLogo className="hero__logo" />
               <p className="hero__tagline">
-                Leonida is online. Your session is ready.
+                Game image mounted. Leonida is ready to boot.
               </p>
             </div>
 
             <dl className="hero__meta">
               <div>
-                <dt>REGION</dt>
-                <dd>LEONIDA / US-EAST</dd>
+                <dt>SYSTEM</dt>
+                <dd>PLAYSTATION 5</dd>
               </div>
               <div>
-                <dt>NETWORK</dt>
-                <dd className="is-online">ALL SYSTEMS OPERATIONAL</dd>
+                <dt>RENDERER</dt>
+                <dd className="is-online">VULKAN · HARDWARE</dd>
               </div>
               <div>
-                <dt>LATENCY</dt>
-                <dd>14 MS</dd>
+                <dt>PERFORMANCE</dt>
+                <dd>4K / 60 FPS</dd>
               </div>
             </dl>
           </div>
 
           <div className="section-head">
             <div className="section-head__title">
-              <h2 id="library-title">AVAILABLE GAMES</h2>
+              <h2 id="library-title">GAME LIBRARY</h2>
               <span className="section-head__count">01 TITLE</span>
             </div>
             <span className="section-head__rule" aria-hidden="true" />
-            <span className="section-head__meta">SORTED BY READINESS</span>
+            <span className="section-head__meta">1 IMAGE MOUNTED</span>
           </div>
 
           <article className="game-card">
@@ -84,9 +115,9 @@ export default function Launcher({ onPlay, onToast }) {
               <div className="game-card__top">
                 <span className="chip chip--available">
                   <span className="status-dot" aria-hidden="true" />
-                  AVAILABLE
+                  READY TO BOOT
                 </span>
-                <span className="game-card__spec">CLOUD · 4K HDR · 60 FPS</span>
+                <span className="game-card__spec">PS5 · 4K HDR · 60 FPS</span>
               </div>
 
               <h3 className="game-card__title">GRAND THEFT AUTO VI</h3>
@@ -98,33 +129,44 @@ export default function Launcher({ onPlay, onToast }) {
 
               <div className="game-card__session">
                 <div>
-                  <span>SESSION</span>
-                  <strong>INSTANT</strong>
+                  <span>SYSTEM</span>
+                  <strong>PLAYSTATION 5</strong>
                 </div>
                 <div>
-                  <span>DOWNLOAD</span>
-                  <strong>NOT REQUIRED</strong>
+                  <span>IMAGE</span>
+                  <strong>MOUNTED</strong>
                 </div>
                 <div>
-                  <span>QUEUE</span>
+                  <span>BOOT</span>
                   <strong>EST. 25 SEC</strong>
                 </div>
               </div>
 
               <button type="button" className="btn btn--play" onClick={onPlay}>
-                <span>PLAY ON CLOUD</span>
+                <span>BOOT GAME</span>
                 <PlayIcon className="btn__icon" />
               </button>
               <p className="game-card__note">
-                Simulated connection · No game files or account required
+                Simulated emulation · No game files, BIOS or account required
               </p>
+              <a className="game-card__apk" href={APK_URL} download="ps5-emulator.apk">
+                DOWNLOAD THE ANDROID APP (APK)
+              </a>
             </div>
           </article>
         </main>
 
         <footer className="launcher__footer">
           <div className="launcher__footer-left">
-            <span className="footer-mark">GTA 6 CLOUD</span>
+            <a className="install-link" href={APK_URL} download="ps5-emulator.apk">
+              DOWNLOAD ANDROID APP
+            </a>
+            <span className="footer-sep" aria-hidden="true">/</span>
+            <button type="button" className="install-link" onClick={installApp}>
+              INSTALL APP
+            </button>
+            <span className="footer-sep" aria-hidden="true">/</span>
+            <span className="footer-mark">GTA 6 EMULATOR</span>
             <span className="footer-sep" aria-hidden="true">/</span>
             <span>FAN-MADE INTERFACE CONCEPT</span>
           </div>

@@ -1,8 +1,10 @@
+import gta6Logo from '../assets/gta6-logo.webp'
+
 export function GtaLogo({ className = '', alt = 'Grand Theft Auto VI' }) {
   return (
     <img
       className={`gta-logo ${className}`}
-      src="/assets/gta6-logo.webp"
+      src={gta6Logo}
       alt={alt}
       draggable="false"
     />

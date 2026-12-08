@@ -19,7 +19,7 @@ export default function Final({ onReplay, onHome }) {
       <div className="final">
         <header className="final__top">
           <GtaLogo className="final__logo" />
-          <span className="final__session">SESSION COMPLETE</span>
+          <span className="final__session">EMULATION COMPLETE</span>
         </header>
 
         <main className="final__main">
@@ -72,7 +72,7 @@ export default function Final({ onReplay, onHome }) {
         </main>
 
         <footer className="final__footer">
-          <span className="footer-mark">GTA 6 CLOUD</span>
+          <span className="footer-mark">GTA 6 EMULATOR</span>
           <Disclaimer compact />
         </footer>
       </div>

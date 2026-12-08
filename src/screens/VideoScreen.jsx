@@ -109,6 +109,7 @@ export default function VideoScreen({ onEnded }) {
             },
             onStateChange: (event) => {
               if (cancelled) return
+              ;(window.__gtaEvents ||= []).push({ t: Date.now(), s: event.data })
               if (event.data === 1) {
                 startedRef.current = true
                 pendingTapRef.current = false
@@ -128,7 +129,7 @@ export default function VideoScreen({ onEnded }) {
           },
         })
         playerRef.current = player
-        if (import.meta.env.DEV) window.__gtaPlayer = player
+        window.__gtaPlayer = player
       })
       .catch(() => {
         if (!cancelled) {

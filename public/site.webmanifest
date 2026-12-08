@@ -1,0 +1,22 @@
+{
+  "name": "GTA 6 — Cloud Gaming",
+  "short_name": "GTA 6",
+  "description": "An unofficial fan-made GTA VI cloud gaming prank experience.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08070b",
+  "theme_color": "#08070b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

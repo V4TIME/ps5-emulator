@@ -14,6 +14,14 @@ function loadYouTubeApi() {
 
   apiPromise = new Promise((resolve, reject) => {
     let settled = false
+    let script = null
+
+    const ready = () => finish(() => resolve(window.YT))
+
+    const cleanup = () => {
+      if (script?.parentNode) script.parentNode.removeChild(script)
+      if (window.onYouTubeIframeAPIReady === ready) window.onYouTubeIframeAPIReady = null
+    }
 
     const finish = (fn) => {
       if (settled) return
@@ -24,6 +32,7 @@ function loadYouTubeApi() {
 
     const fail = (message) => {
       apiPromise = null
+      cleanup()
       finish(() => reject(new Error(message)))
     }
 
@@ -31,9 +40,9 @@ function loadYouTubeApi() {
       fail('YouTube player timed out')
     }, 12000)
 
-    window.onYouTubeIframeAPIReady = () => finish(() => resolve(window.YT))
+    window.onYouTubeIframeAPIReady = ready
 
-    const script = document.createElement('script')
+    script = document.createElement('script')
     script.src = 'https://www.youtube.com/iframe_api'
     script.async = true
     script.onerror = () => fail('YouTube player failed to load')

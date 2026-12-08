@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Notice from './screens/Notice.jsx'
 import Declined from './screens/Declined.jsx'
 import Launcher from './screens/Launcher.jsx'
@@ -20,6 +20,41 @@ export default function App() {
   const [screen, setScreen] = useState(initialScreen)
   const [session, setSession] = useState(0)
   const [toast, setToast] = useState(null)
+  const installPromptRef = useRef(null)
+
+  useEffect(() => {
+    const capture = (event) => {
+      event.preventDefault()
+      installPromptRef.current = event
+    }
+    const clear = () => {
+      installPromptRef.current = null
+    }
+    window.addEventListener('beforeinstallprompt', capture)
+    window.addEventListener('appinstalled', clear)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', capture)
+      window.removeEventListener('appinstalled', clear)
+    }
+  }, [])
+
+  // The Android wrapper calls this before letting Back leave the app.
+  useEffect(() => {
+    window.__gtaBack = () => {
+      if (screen === 'declined') {
+        setScreen('notice')
+        return 'handled'
+      }
+      if (screen === 'connecting' || screen === 'video' || screen === 'final') {
+        setScreen('launcher')
+        return 'handled'
+      }
+      return 'exit'
+    }
+    return () => {
+      delete window.__gtaBack
+    }
+  }, [screen])
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -55,7 +90,9 @@ export default function App() {
 
       {screen === 'declined' && <Declined onReturn={() => setScreen('notice')} />}
 
-      {screen === 'launcher' && <Launcher onPlay={startSession} onToast={showToast} />}
+      {screen === 'launcher' && (
+        <Launcher onPlay={startSession} onToast={showToast} installPromptRef={installPromptRef} />
+      )}
 
       {screen === 'connecting' && (
         <Loading key={`session-${session}`} onComplete={() => setScreen('video')} />

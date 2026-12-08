@@ -14,7 +14,7 @@ A mobile-first, installable, fan-made prank web app. It simulates a PS5 emulator
 
 ## Android APK
 
-The native Android app is a fullscreen WebView wrapper around the live site. Friends only need to download and install the APK:
+The native Android app is a fullscreen WebView wrapper around the live site, so it always shows exactly the deployed website (no reinstall needed after a web update). Inside the installed app, the APK download and PWA install prompts are hidden automatically. Friends only need to download and install the APK:
 
 - Direct download: `https://v4time.github.io/ps5-emulator/ps5-emulator.apk`
 - Or tap **GET APP** / **DOWNLOAD THE ANDROID APP** inside the site.

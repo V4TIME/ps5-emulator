@@ -1409,15 +1409,17 @@ img {
 }
 
 .video-fallback {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  justify-content: safe center;
   gap: 10px;
   padding: 28px;
+  overflow-y: auto;
   background: rgba(4, 3, 7, 0.9);
   text-align: center;
 }

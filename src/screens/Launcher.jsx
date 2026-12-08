@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import gtaMark from '../assets/gta-vi-mark.webp'
 import Backdrop from '../components/Backdrop.jsx'
 import Disclaimer from '../components/Disclaimer.jsx'
@@ -6,27 +5,19 @@ import { GtaLogo, PlayIcon } from '../components/Icons.jsx'
 
 const APK_URL = `${import.meta.env.BASE_URL}ps5-emulator.apk`
 
-export default function Launcher({ onPlay, onToast }) {
-  const installRef = useRef(null)
+const isNativeApp =
+  typeof navigator !== 'undefined' && navigator.userAgent.includes('GTA6EmulatorApp')
 
-  useEffect(() => {
-    const capture = (event) => {
-      event.preventDefault()
-      installRef.current = event
-    }
-    window.addEventListener('beforeinstallprompt', capture)
-    return () => window.removeEventListener('beforeinstallprompt', capture)
-  }, [])
-
+export default function Launcher({ onPlay, onToast, installPromptRef }) {
   const installApp = async () => {
-    const prompt = installRef.current
+    const prompt = installPromptRef?.current
     if (!prompt) {
       onToast('Open your browser menu and choose “Add to Home Screen” or “Install app”.')
       return
     }
     prompt.prompt()
     const { outcome } = await prompt.userChoice
-    installRef.current = null
+    installPromptRef.current = null
     if (outcome === 'accepted') onToast('App installed. Launch it from your home screen.')
   }
 
@@ -55,9 +46,11 @@ export default function Launcher({ onPlay, onToast }) {
             >
               SYSTEMS
             </button>
-            <a className="nav-link nav-link--app" href={APK_URL} download="ps5-emulator.apk">
-              GET APP
-            </a>
+            {!isNativeApp && (
+              <a className="nav-link nav-link--app" href={APK_URL} download="ps5-emulator.apk">
+                GET APP
+              </a>
+            )}
           </nav>
 
           <div className="topbar__status" aria-label="Emulator status: ready">
@@ -149,23 +142,29 @@ export default function Launcher({ onPlay, onToast }) {
               <p className="game-card__note">
                 Simulated emulation · No game files, BIOS or account required
               </p>
-              <a className="game-card__apk" href={APK_URL} download="ps5-emulator.apk">
-                DOWNLOAD THE ANDROID APP (APK)
-              </a>
+              {!isNativeApp && (
+                <a className="game-card__apk" href={APK_URL} download="ps5-emulator.apk">
+                  DOWNLOAD THE ANDROID APP (APK)
+                </a>
+              )}
             </div>
           </article>
         </main>
 
         <footer className="launcher__footer">
           <div className="launcher__footer-left">
-            <a className="install-link" href={APK_URL} download="ps5-emulator.apk">
-              DOWNLOAD ANDROID APP
-            </a>
-            <span className="footer-sep" aria-hidden="true">/</span>
-            <button type="button" className="install-link" onClick={installApp}>
-              INSTALL APP
-            </button>
-            <span className="footer-sep" aria-hidden="true">/</span>
+            {!isNativeApp && (
+              <>
+                <a className="install-link" href={APK_URL} download="ps5-emulator.apk">
+                  DOWNLOAD ANDROID APP
+                </a>
+                <span className="footer-sep" aria-hidden="true">/</span>
+                <button type="button" className="install-link" onClick={installApp}>
+                  INSTALL APP
+                </button>
+                <span className="footer-sep" aria-hidden="true">/</span>
+              </>
+            )}
             <span className="footer-mark">GTA 6 EMULATOR</span>
             <span className="footer-sep" aria-hidden="true">/</span>
             <span>FAN-MADE INTERFACE CONCEPT</span>

@@ -7,16 +7,23 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
   private static final String START_URL = "https://v4time.github.io/ps5-emulator/";
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.0";
+
   private WebView web;
+  private FrameLayout root;
+  private View customView;
+  private WebChromeClient.CustomViewCallback customCallback;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -37,8 +44,32 @@ public class MainActivity extends Activity {
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
     settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    // Lets the web app hide "download the APK" controls once it is installed.
+    settings.setUserAgentString(settings.getUserAgentString() + " " + APP_UA_TOKEN);
 
-    web.setWebChromeClient(new WebChromeClient());
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override
+      public void onShowCustomView(View view, CustomViewCallback callback) {
+        if (customView != null) {
+          callback.onCustomViewHidden();
+          return;
+        }
+        customView = view;
+        customCallback = callback;
+        root.addView(
+            view,
+            new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.setVisibility(View.GONE);
+        hideSystemBars();
+      }
+
+      @Override
+      public void onHideCustomView() {
+        exitFullscreen();
+      }
+    });
+
     web.setWebViewClient(new WebViewClient() {
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -67,18 +98,36 @@ public class MainActivity extends Activity {
         // target="_blank" links (Instagram, YouTube) would otherwise be dropped by WebView.
         // The observer catches links added later by the React app (e.g. the final screen).
         view.evaluateJavascript(
-            "(function(){function fix(){document.querySelectorAll('a[target=\"_blank\"]')"
+            "(function(){function fix(){document.querySelectorAll('a[target=\\\"_blank\\\"]')"
                 + ".forEach(function(a){a.target='_self'})}"
                 + "fix();new MutationObserver(fix).observe(document.body,{childList:true,subtree:true});})();",
             null);
       }
     });
 
-    setContentView(web);
+    root = new FrameLayout(this);
+    root.setBackgroundColor(Color.BLACK);
+    root.addView(
+        web,
+        new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    setContentView(root);
     hideSystemBars();
-    if (state == null) {
+    if (state == null || web.restoreState(state) == null) {
       web.loadUrl(START_URL);
     }
+  }
+
+  private void exitFullscreen() {
+    if (customView == null) return;
+    root.removeView(customView);
+    customView = null;
+    web.setVisibility(View.VISIBLE);
+    if (customCallback != null) {
+      customCallback.onCustomViewHidden();
+      customCallback = null;
+    }
+    hideSystemBars();
   }
 
   private void hideSystemBars() {
@@ -92,12 +141,57 @@ public class MainActivity extends Activity {
   }
 
   @Override
-  public void onBackPressed() {
-    if (web != null && web.canGoBack()) {
-      web.goBack();
-    } else {
-      super.onBackPressed();
+  protected void onSaveInstanceState(Bundle outState) {
+    super.onSaveInstanceState(outState);
+    if (web != null) web.saveState(outState);
+  }
+
+  @Override
+  protected void onPause() {
+    if (web != null) {
+      web.onPause();
+      web.pauseTimers();
     }
+    super.onPause();
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    if (web != null) {
+      web.resumeTimers();
+      web.onResume();
+    }
+    hideSystemBars();
+  }
+
+  @Override
+  public void onWindowFocusChanged(boolean hasFocus) {
+    super.onWindowFocusChanged(hasFocus);
+    if (hasFocus) hideSystemBars();
+  }
+
+  @Override
+  public void onBackPressed() {
+    if (customView != null) {
+      exitFullscreen();
+      return;
+    }
+    if (web == null) {
+      super.onBackPressed();
+      return;
+    }
+    if (web.canGoBack()) {
+      web.goBack();
+      return;
+    }
+    // React controls the screens, so ask the web app before closing the activity.
+    web.evaluateJavascript(
+        "(window.__gtaBack && window.__gtaBack()) || 'exit'",
+        value -> {
+          if (value != null && value.contains("handled")) return;
+          finish();
+        });
   }
 
   @Override

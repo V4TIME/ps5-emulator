@@ -56,6 +56,34 @@ export default function VideoScreen({ onEnded }) {
   const [showTap, setShowTap] = useState(false)
   const [tapping, setTapping] = useState(false)
   const tapResetRef = useRef(null)
+  const watchRef = useRef(null)
+
+  const markStarted = () => {
+    startedRef.current = true
+    pendingTapRef.current = false
+    setShowTap(false)
+    setTapping(false)
+    setStatus('playing')
+  }
+
+  // Ads in the YouTube embed keep the API state at -1 while their clock runs.
+  // Watching the clock hides the poster as soon as anything starts playing.
+  const watchPlayback = () => {
+    window.clearInterval(watchRef.current)
+    let ticks = 0
+    watchRef.current = window.setInterval(() => {
+      const player = playerRef.current
+      if (!player?.getPlayerState) return
+      const state = player.getPlayerState()
+      const time = player.getCurrentTime?.() ?? 0
+      if (state === 1 || time > 0.3) {
+        markStarted()
+        window.clearInterval(watchRef.current)
+      } else if (++ticks >= 60) {
+        window.clearInterval(watchRef.current)
+      }
+    }, 500)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -103,19 +131,16 @@ export default function VideoScreen({ onEnded }) {
                 event.target.unMute()
                 event.target.setVolume(100)
                 event.target.playVideo()
+                watchPlayback()
               } catch {
                 setShowTap(true)
               }
             },
             onStateChange: (event) => {
               if (cancelled) return
-              ;(window.__gtaEvents ||= []).push({ t: Date.now(), s: event.data })
               if (event.data === 1) {
-                startedRef.current = true
-                pendingTapRef.current = false
-                setShowTap(false)
-                setTapping(false)
-                setStatus('playing')
+                markStarted()
+                window.clearInterval(watchRef.current)
               }
               if (event.data === 0) {
                 endedRef.current()
@@ -129,7 +154,7 @@ export default function VideoScreen({ onEnded }) {
           },
         })
         playerRef.current = player
-        window.__gtaPlayer = player
+        if (import.meta.env.DEV) window.__gtaPlayer = player
       })
       .catch(() => {
         if (!cancelled) {
@@ -142,6 +167,7 @@ export default function VideoScreen({ onEnded }) {
       cancelled = true
       timers.forEach((timer) => window.clearTimeout(timer))
       window.clearTimeout(tapResetRef.current)
+      window.clearInterval(watchRef.current)
       const player = playerRef.current
       playerRef.current = null
       if (import.meta.env.DEV) delete window.__gtaPlayer
@@ -173,6 +199,7 @@ export default function VideoScreen({ onEnded }) {
       player.unMute()
       player.setVolume(100)
       player.playVideo()
+      watchPlayback()
     } catch {
       setStatus('error')
       setTapping(false)

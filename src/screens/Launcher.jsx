@@ -2,13 +2,14 @@ import gtaMark from '../assets/gta-vi-mark.webp'
 import Backdrop from '../components/Backdrop.jsx'
 import Disclaimer from '../components/Disclaimer.jsx'
 import { GtaLogo, PlayIcon } from '../components/Icons.jsx'
+import { OPERATOR } from '../system/SystemContext.jsx'
 
 const APK_URL = `${import.meta.env.BASE_URL}ps5-emulator.apk`
 
 const isNativeApp =
   typeof navigator !== 'undefined' && navigator.userAgent.includes('GTA6EmulatorApp')
 
-export default function Launcher({ onPlay, onToast, installPromptRef }) {
+export default function Launcher({ onPlay, onToast, onSettings, onControls, onSceneCheck, installPromptRef }) {
   const installApp = async () => {
     const prompt = installPromptRef?.current
     if (!prompt) {
@@ -39,12 +40,11 @@ export default function Launcher({ onPlay, onToast, installPromptRef }) {
             <span className="nav-link nav-link--active" aria-current="page">
               LIBRARY
             </span>
-            <button
-              type="button"
-              className="nav-link"
-              onClick={() => onToast('Only the PlayStation 5 profile is available in this demonstration.')}
-            >
-              SYSTEMS
+            <button type="button" className="nav-link" onClick={onControls}>
+              CONTROLS
+            </button>
+            <button type="button" className="nav-link" onClick={onSettings}>
+              SETTINGS
             </button>
             {!isNativeApp && (
               <a className="nav-link nav-link--app" href={APK_URL} download="ps5-emulator.apk">
@@ -136,7 +136,7 @@ export default function Launcher({ onPlay, onToast, installPromptRef }) {
               </div>
 
               <button type="button" className="btn btn--play" onClick={onPlay}>
-                <span>BOOT GAME</span>
+                <span>OPEN GAME</span>
                 <PlayIcon className="btn__icon" />
               </button>
               <p className="game-card__note">
@@ -149,6 +149,22 @@ export default function Launcher({ onPlay, onToast, installPromptRef }) {
               )}
             </div>
           </article>
+
+          <div className="operator-strip">
+            <span className="operator-strip__avatar" aria-hidden="true">
+              V
+            </span>
+            <div className="operator-strip__copy">
+              <span>SYSTEM OPERATOR</span>
+              <strong>{OPERATOR.name}</strong>
+            </div>
+            <span className="operator-strip__live">
+              <span className="status-dot" aria-hidden="true" /> IN SCENE
+            </span>
+            <button type="button" className="operator-strip__action" onClick={onSceneCheck}>
+              SCENE CHECK
+            </button>
+          </div>
         </main>
 
         <footer className="launcher__footer">

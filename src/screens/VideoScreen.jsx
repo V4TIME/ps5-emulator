@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import gtaMark from '../assets/gta-vi-mark.webp'
 import videoPoster from '../assets/bg-desktop.jpg'
-import { PlayIcon } from '../components/Icons.jsx'
+import {
+  ControllerIcon,
+  PauseIcon,
+  PlayIcon,
+  ReplayIcon,
+  SkipIcon,
+  VolumeIcon,
+} from '../components/Icons.jsx'
+import { useSystem } from '../system/SystemContext.jsx'
 
 const VIDEO_ID = 'dQw4w9WgXcQ'
 const WATCH_URL = `https://www.youtube.com/watch?v=${VIDEO_ID}`
@@ -53,6 +61,7 @@ function loadYouTubeApi() {
 }
 
 export default function VideoScreen({ onEnded }) {
+  const { settings, bindings, open, openCenter } = useSystem()
   const mountRef = useRef(null)
   const playerRef = useRef(null)
   const endedRef = useRef(onEnded)
@@ -60,14 +69,29 @@ export default function VideoScreen({ onEnded }) {
   const startedRef = useRef(false)
   const readyRef = useRef(false)
   const pendingTapRef = useRef(false)
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
 
   const [status, setStatus] = useState('loading')
   const [showTap, setShowTap] = useState(false)
   const [tapping, setTapping] = useState(false)
   const [showSkip, setShowSkip] = useState(false)
+  const [paused, setPaused] = useState(false)
   const tapResetRef = useRef(null)
   const watchRef = useRef(null)
   const skipTimerRef = useRef(null)
+
+  useEffect(() => {
+    const player = playerRef.current
+    if (!player?.setVolume) return
+    try {
+      player.setVolume(settings.muted ? 0 : settings.volume)
+      if (settings.muted) player.mute()
+      else player.unMute()
+    } catch {
+      /* the player may not be ready yet */
+    }
+  }, [settings.volume, settings.muted, status])
 
   const markStarted = () => {
     const firstStart = !startedRef.current
@@ -75,6 +99,7 @@ export default function VideoScreen({ onEnded }) {
     pendingTapRef.current = false
     setShowTap(false)
     setTapping(false)
+    setPaused(false)
     setStatus('playing')
     // The song is long; let impatient friends reach the Instagram payoff.
     if (firstStart) {
@@ -82,6 +107,23 @@ export default function VideoScreen({ onEnded }) {
       skipTimerRef.current = window.setTimeout(() => setShowSkip(true), 25000)
     }
   }
+
+  // The remappable skip shortcut only works once the skip action is offered.
+  useEffect(() => {
+    if (!showSkip || open) return undefined
+    const onKey = (event) => {
+      if (event.defaultPrevented || event.key !== bindings.skip) return
+      const tag = event.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      const onControl = event.target?.closest?.('button, a, [role="switch"]')
+      if (onControl && (event.key === 'Enter' || event.key === ' ')) return
+      event.preventDefault()
+      window.clearTimeout(skipTimerRef.current)
+      endedRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showSkip, open, bindings.skip])
 
   // Ads in the YouTube embed keep the API state at -1 while their clock runs.
   // Watching the clock hides the poster as soon as anything starts playing.
@@ -145,8 +187,10 @@ export default function VideoScreen({ onEnded }) {
                 /* captions module not loaded */
               }
               try {
-                event.target.unMute()
-                event.target.setVolume(100)
+                const current = settingsRef.current
+                if (current.muted) event.target.mute()
+                else event.target.unMute()
+                event.target.setVolume(current.muted ? 0 : current.volume)
                 event.target.playVideo()
                 watchPlayback()
               } catch {
@@ -156,9 +200,11 @@ export default function VideoScreen({ onEnded }) {
             onStateChange: (event) => {
               if (cancelled) return
               if (event.data === 1) {
+                setPaused(false)
                 markStarted()
                 window.clearInterval(watchRef.current)
               }
+              if (event.data === 2) setPaused(true)
               if (event.data === 0) {
                 window.clearTimeout(skipTimerRef.current)
                 endedRef.current()
@@ -215,8 +261,10 @@ export default function VideoScreen({ onEnded }) {
       return
     }
     try {
-      player.unMute()
-      player.setVolume(100)
+      const current = settingsRef.current
+      if (current.muted) player.mute()
+      else player.unMute()
+      player.setVolume(current.muted ? 0 : current.volume)
       player.playVideo()
       watchPlayback()
     } catch {
@@ -225,11 +273,42 @@ export default function VideoScreen({ onEnded }) {
     }
   }
 
+  const togglePause = () => {
+    const player = playerRef.current
+    if (!player?.pauseVideo) return
+    try {
+      if (paused) player.playVideo()
+      else player.pauseVideo()
+    } catch {
+      /* ignore a player that is still loading */
+    }
+  }
+
+  const restartPlayback = () => {
+    const player = playerRef.current
+    if (!player?.seekTo) return
+    try {
+      player.seekTo(0, true)
+      player.playVideo()
+      setShowSkip(false)
+      window.clearTimeout(skipTimerRef.current)
+      skipTimerRef.current = window.setTimeout(() => setShowSkip(true), 25000)
+    } catch {
+      /* ignore a player that is still loading */
+    }
+  }
+
   return (
     <section className="screen screen--video" aria-label="Video playback">
       <div className="video-stage">
         <div className="video-stage__backdrop" style={{ backgroundImage: `url(${videoPoster})` }} />
         <div className="video-stage__wash" aria-hidden="true" />
+        <div className="video-stage__signal" aria-hidden="true">
+          <span>
+            <span className="status-dot" /> EMULATOR OUTPUT
+          </span>
+          <span>{settings.resolution} {settings.hdr ? 'HDR' : 'SDR'} / 16:9</span>
+        </div>
 
         <div className="video-frame">
           <div className="video-frame__mount" ref={mountRef} />
@@ -247,19 +326,6 @@ export default function VideoScreen({ onEnded }) {
               <span className="status-dot" /> EMULATION
             </span>
           </div>
-
-          {showSkip && status === 'playing' && (
-            <button
-              type="button"
-              className="video-skip"
-              onClick={() => {
-                window.clearTimeout(skipTimerRef.current)
-                endedRef.current()
-              }}
-            >
-              SKIP TO RESULT
-            </button>
-          )}
 
           {showTap && status !== 'error' && (
             <button
@@ -301,6 +367,73 @@ export default function VideoScreen({ onEnded }) {
             </div>
           )}
         </div>
+
+        {status !== 'error' && (
+          <div className="player-bar">
+            <div className="player-bar__now">
+              <span className="status-dot" aria-hidden="true" />
+              <div>
+                <span>NOW PLAYING</span>
+                <strong>GRAND THEFT AUTO VI</strong>
+              </div>
+            </div>
+
+            <div className="player-bar__controls">
+              <button
+                type="button"
+                className="player-bar__btn"
+                onClick={togglePause}
+                disabled={status === 'loading'}
+                aria-label={paused ? 'Resume video' : 'Pause video'}
+              >
+                {paused ? <PlayIcon /> : <PauseIcon />}
+                <span>{paused ? 'RESUME' : 'PAUSE'}</span>
+              </button>
+              <button
+                type="button"
+                className="player-bar__btn"
+                onClick={restartPlayback}
+                disabled={status === 'loading'}
+              >
+                <ReplayIcon />
+                <span>RESTART</span>
+              </button>
+              {showSkip && (
+                <button
+                  type="button"
+                  className="player-bar__btn player-bar__btn--accent"
+                  onClick={() => {
+                    window.clearTimeout(skipTimerRef.current)
+                    endedRef.current()
+                  }}
+                >
+                  <SkipIcon />
+                  <span>SKIP TO RESULT</span>
+                </button>
+              )}
+            </div>
+
+            <div className="player-bar__right">
+              <button
+                type="button"
+                className="player-bar__btn"
+                onClick={() => openCenter('audio')}
+                aria-label="Open audio settings"
+              >
+                <VolumeIcon />
+                <span>{settings.muted ? 'MUTED' : `${settings.volume}%`}</span>
+              </button>
+              <button
+                type="button"
+                className="player-bar__btn"
+                onClick={() => openCenter('controls')}
+              >
+                <ControllerIcon />
+                <span>CONTROLS</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   )

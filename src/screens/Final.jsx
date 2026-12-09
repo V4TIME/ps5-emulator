@@ -1,12 +1,14 @@
 import Backdrop from '../components/Backdrop.jsx'
 import Disclaimer from '../components/Disclaimer.jsx'
 import {
+  CheckIcon,
   GtaLogo,
   InstagramIcon,
   ReplayIcon,
   HomeIcon,
   ArrowIcon,
 } from '../components/Icons.jsx'
+import { OPERATOR } from '../system/SystemContext.jsx'
 
 const INSTAGRAM_URL = 'https://www.instagram.com/ananda.krishnannn/'
 const INSTAGRAM_HANDLE = '@ananda.krishnannn'
@@ -58,6 +60,13 @@ export default function Final({ onReplay, onHome }) {
               <span>FOLLOW ON INSTAGRAM</span>
             </a>
           </div>
+
+          <p className="final__operator">
+            <CheckIcon className="final__operator-icon" />
+            SCENE VERIFIED BY {OPERATOR.name}
+            <span aria-hidden="true"> / </span>
+            {OPERATOR.role.toUpperCase()}
+          </p>
 
           <div className="final__actions">
             <button type="button" className="btn btn--primary" onClick={onReplay}>

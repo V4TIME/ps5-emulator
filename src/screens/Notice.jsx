@@ -38,16 +38,15 @@ export default function Notice({ onContinue, onCancel }) {
       <div className="notice-shell">
         <div className="notice__brand">
           <img src={gtaMark} alt="" className="notice__mark" />
-          <span className="notice__brand-name">GTA 6 EMULATOR</span>
+          <span className="notice__brand-name">GTA 6 Emulator</span>
           <span className="notice__brand-rule" aria-hidden="true" />
-          <span className="notice__brand-meta">SECURITY</span>
+          <span className="notice__brand-meta">Security</span>
         </div>
 
         <div className="notice">
           <div className="notice__head">
             <ShieldIcon />
             <div>
-              <p className="eyebrow">PRE-LAUNCH CHECK</p>
               <h1 id="notice-title" className="notice__title">
                 SECURITY NOTICE
               </h1>
@@ -74,7 +73,7 @@ export default function Notice({ onContinue, onCancel }) {
 
           <div className="notice__actions">
             <button type="button" className="btn btn--ghost" onClick={onCancel}>
-              CANCEL
+              Cancel
             </button>
             <button
               type="button"
@@ -82,7 +81,7 @@ export default function Notice({ onContinue, onCancel }) {
               onClick={onContinue}
               ref={continueRef}
             >
-              CONTINUE
+              Continue
             </button>
           </div>
 

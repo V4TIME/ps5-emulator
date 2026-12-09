@@ -32,67 +32,41 @@ export default function Launcher({ onPlay, onToast, onSettings, onControls, onSc
             <img src={gtaMark} alt="" className="topbar__mark" />
             <div className="topbar__brand-copy">
               <span className="topbar__name">GTA 6</span>
-              <span className="topbar__sub">EMULATOR</span>
+              <span className="topbar__sub">Emulator</span>
             </div>
           </div>
 
           <nav className="topbar__nav" aria-label="Primary">
             <span className="nav-link nav-link--active" aria-current="page">
-              LIBRARY
+              Library
             </span>
             <button type="button" className="nav-link" onClick={onControls}>
-              CONTROLS
+              Controls
             </button>
             <button type="button" className="nav-link" onClick={onSettings}>
-              SETTINGS
+              Settings
             </button>
             {!isNativeApp && (
               <a className="nav-link nav-link--app" href={APK_URL} download="ps5-emulator.apk">
-                GET APP
+                Get app
               </a>
             )}
           </nav>
 
           <div className="topbar__status" aria-label="Emulator status: ready">
             <span className="status-dot" aria-hidden="true" />
-            <span className="topbar__status-label">EMULATOR READY</span>
-            <span className="topbar__region">PS5 · V9.60</span>
+            <span className="topbar__status-label">Emulator ready</span>
+            <span className="topbar__region">PS5 · 9.60</span>
           </div>
         </header>
 
         <main className="launcher__main">
-          <div className="hero">
-            <div className="hero__copy">
-              <p className="eyebrow">EMULATOR LIBRARY</p>
-              <GtaLogo className="hero__logo" />
-              <p className="hero__tagline">
-                Game image mounted. Leonida is ready to boot.
-              </p>
+          <div className="library-head">
+            <div>
+              <h2 id="library-title">Game library</h2>
+              <p>One title installed on this console.</p>
             </div>
-
-            <dl className="hero__meta">
-              <div>
-                <dt>SYSTEM</dt>
-                <dd>PLAYSTATION 5</dd>
-              </div>
-              <div>
-                <dt>RENDERER</dt>
-                <dd className="is-online">VULKAN · HARDWARE</dd>
-              </div>
-              <div>
-                <dt>PERFORMANCE</dt>
-                <dd>4K / 60 FPS</dd>
-              </div>
-            </dl>
-          </div>
-
-          <div className="section-head">
-            <div className="section-head__title">
-              <h2 id="library-title">GAME LIBRARY</h2>
-              <span className="section-head__count">01 TITLE</span>
-            </div>
-            <span className="section-head__rule" aria-hidden="true" />
-            <span className="section-head__meta">1 IMAGE MOUNTED</span>
+            <span className="library-head__count">1 game</span>
           </div>
 
           <article className="game-card">
@@ -100,53 +74,52 @@ export default function Launcher({ onPlay, onToast, onSettings, onControls, onSc
               <div className="game-card__art-bg" role="img" aria-label="Grand Theft Auto VI key artwork" />
               <div className="game-card__art-scrim" aria-hidden="true" />
               <GtaLogo className="game-card__art-logo" alt="" />
-              <span className="game-card__art-label">LEONIDA / VICE CITY</span>
-              <span className="game-card__art-code">TITLE 001</span>
+              <span className="game-card__art-label">Leonida / Vice City</span>
             </div>
 
             <div className="game-card__body">
-              <div className="game-card__top">
-                <span className="chip chip--available">
-                  <span className="status-dot" aria-hidden="true" />
-                  READY TO BOOT
-                </span>
-                <span className="game-card__spec">PS5 · 4K HDR · 60 FPS</span>
-              </div>
+              <span className="chip chip--available">
+                <span className="status-dot" aria-hidden="true" />
+                Ready to boot
+              </span>
 
-              <h3 className="game-card__title">GRAND THEFT AUTO VI</h3>
-              <p className="game-card__meta">ACTION / ADVENTURE · SINGLE PLAYER · LEONIDA, USA</p>
+              <h3 className="game-card__title">Grand Theft Auto VI</h3>
+              <p className="game-card__meta">Action / adventure · Single player · Leonida, USA</p>
               <p className="game-card__desc">
                 Vice City, Leonida. Jason and Lucia are back in the biggest, most
                 immersive evolution of the Grand Theft Auto series yet.
               </p>
 
-              <div className="game-card__session">
+              <dl className="game-card__facts">
                 <div>
-                  <span>SYSTEM</span>
-                  <strong>PLAYSTATION 5</strong>
+                  <dt>System</dt>
+                  <dd>PlayStation 5</dd>
                 </div>
                 <div>
-                  <span>IMAGE</span>
-                  <strong>MOUNTED</strong>
+                  <dt>Image</dt>
+                  <dd>Mounted</dd>
                 </div>
                 <div>
-                  <span>BOOT</span>
-                  <strong>EST. 25 SEC</strong>
+                  <dt>Boot</dt>
+                  <dd>~25 sec</dd>
                 </div>
+              </dl>
+
+              <div className="game-card__actions">
+                <button type="button" className="btn btn--play" onClick={onPlay}>
+                  <span>Open game</span>
+                  <PlayIcon className="btn__icon" />
+                </button>
+                {!isNativeApp && (
+                  <a className="game-card__apk" href={APK_URL} download="ps5-emulator.apk">
+                    Download Android app
+                  </a>
+                )}
               </div>
 
-              <button type="button" className="btn btn--play" onClick={onPlay}>
-                <span>OPEN GAME</span>
-                <PlayIcon className="btn__icon" />
-              </button>
               <p className="game-card__note">
-                Simulated emulation · No game files, BIOS or account required
+                Simulated emulation. No game files, BIOS or account required.
               </p>
-              {!isNativeApp && (
-                <a className="game-card__apk" href={APK_URL} download="ps5-emulator.apk">
-                  DOWNLOAD THE ANDROID APP (APK)
-                </a>
-              )}
             </div>
           </article>
 
@@ -155,35 +128,31 @@ export default function Launcher({ onPlay, onToast, onSettings, onControls, onSc
               V
             </span>
             <div className="operator-strip__copy">
-              <span>SYSTEM OPERATOR</span>
+              <span>System operator</span>
               <strong>{OPERATOR.name}</strong>
             </div>
             <span className="operator-strip__live">
-              <span className="status-dot" aria-hidden="true" /> IN SCENE
+              <span className="status-dot" aria-hidden="true" /> In scene
             </span>
             <button type="button" className="operator-strip__action" onClick={onSceneCheck}>
-              SCENE CHECK
+              Scene check
             </button>
           </div>
         </main>
 
         <footer className="launcher__footer">
           <div className="launcher__footer-left">
+            <span className="footer-mark">GTA 6 Emulator</span>
+            <span className="footer-sep" aria-hidden="true">/</span>
+            <span>Fan-made interface concept</span>
             {!isNativeApp && (
               <>
-                <a className="install-link" href={APK_URL} download="ps5-emulator.apk">
-                  DOWNLOAD ANDROID APP
-                </a>
                 <span className="footer-sep" aria-hidden="true">/</span>
                 <button type="button" className="install-link" onClick={installApp}>
-                  INSTALL APP
+                  Install app
                 </button>
-                <span className="footer-sep" aria-hidden="true">/</span>
               </>
             )}
-            <span className="footer-mark">GTA 6 EMULATOR</span>
-            <span className="footer-sep" aria-hidden="true">/</span>
-            <span>FAN-MADE INTERFACE CONCEPT</span>
           </div>
           <Disclaimer compact />
         </footer>

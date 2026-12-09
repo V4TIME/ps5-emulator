@@ -21,11 +21,10 @@ export default function Final({ onReplay, onHome }) {
       <div className="final">
         <header className="final__top">
           <GtaLogo className="final__logo" />
-          <span className="final__session">EMULATION COMPLETE</span>
+          <span className="final__session">Emulation complete</span>
         </header>
 
         <main className="final__main">
-          <p className="eyebrow">PRANK DELIVERED</p>
           <h1 id="final-title" className="final__title">
             YOU&apos;VE BEEN RICKROLLED.
           </h1>
@@ -34,54 +33,42 @@ export default function Final({ onReplay, onHome }) {
           <div className="final__rule" aria-hidden="true" />
 
           <div className="follow">
-            <div className="follow__head">
-              <InstagramIcon className="follow__icon" />
-              <div>
-                <p className="follow__label">FOLLOW ME ON INSTAGRAM</p>
-                <a
-                  className="follow__handle"
-                  href={INSTAGRAM_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {INSTAGRAM_HANDLE}
-                  <ArrowIcon className="follow__arrow" />
-                </a>
-              </div>
-            </div>
-
             <a
-              className="btn btn--instagram"
+              className="btn btn--instagram follow__cta"
               href={INSTAGRAM_URL}
               target="_blank"
               rel="noopener noreferrer"
             >
               <InstagramIcon className="btn__icon" />
-              <span>FOLLOW ON INSTAGRAM</span>
+              <span className="follow__cta-label">
+                <span className="follow__cta-kicker">Follow me on Instagram</span>
+                <strong>{INSTAGRAM_HANDLE}</strong>
+              </span>
+              <ArrowIcon className="follow__arrow" />
             </a>
           </div>
 
           <p className="final__operator">
             <CheckIcon className="final__operator-icon" />
-            SCENE VERIFIED BY {OPERATOR.name}
+            Scene verified by {OPERATOR.name}
             <span aria-hidden="true"> / </span>
-            {OPERATOR.role.toUpperCase()}
+            {OPERATOR.role}
           </p>
 
           <div className="final__actions">
             <button type="button" className="btn btn--primary" onClick={onReplay}>
               <ReplayIcon className="btn__icon" />
-              <span>REPLAY</span>
+              <span>Replay</span>
             </button>
             <button type="button" className="btn btn--ghost" onClick={onHome}>
               <HomeIcon className="btn__icon" />
-              <span>HOME</span>
+              <span>Home</span>
             </button>
           </div>
         </main>
 
         <footer className="final__footer">
-          <span className="footer-mark">GTA 6 EMULATOR</span>
+          <span className="footer-mark">GTA 6 Emulator</span>
           <Disclaimer compact />
         </footer>
       </div>

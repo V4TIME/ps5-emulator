@@ -6,7 +6,6 @@ export default function Declined({ onReturn }) {
     <section className="screen screen--declined" aria-labelledby="declined-title">
       <Backdrop variant="notice" />
       <div className="declined">
-        <p className="eyebrow">EMULATION STOPPED</p>
         <h1 id="declined-title" className="declined__title">
           NOTICE DECLINED
         </h1>
@@ -15,7 +14,7 @@ export default function Declined({ onReturn }) {
           notice.
         </p>
         <button type="button" className="btn btn--primary" onClick={onReturn}>
-          RETURN TO NOTICE
+          Return to notice
         </button>
         <Disclaimer />
       </div>

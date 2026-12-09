@@ -80,6 +80,7 @@ export default function VideoScreen({ onEnded }) {
   const tapResetRef = useRef(null)
   const watchRef = useRef(null)
   const skipTimerRef = useRef(null)
+  const readyTimerRef = useRef(null)
 
   useEffect(() => {
     const player = playerRef.current
@@ -179,6 +180,7 @@ export default function VideoScreen({ onEnded }) {
           events: {
             onReady: (event) => {
               if (cancelled) return
+              window.clearTimeout(readyTimerRef.current)
               readyRef.current = true
               setStatus('ready')
               try {
@@ -191,9 +193,16 @@ export default function VideoScreen({ onEnded }) {
                 if (current.muted) event.target.mute()
                 else event.target.unMute()
                 event.target.setVolume(current.muted ? 0 : current.volume)
+                // Honor a tap made while the embed was still loading.
+                if (pendingTapRef.current) {
+                  pendingTapRef.current = false
+                  setTapping(true)
+                }
                 event.target.playVideo()
                 watchPlayback()
               } catch {
+                pendingTapRef.current = false
+                setTapping(false)
                 setShowTap(true)
               }
             },
@@ -212,18 +221,30 @@ export default function VideoScreen({ onEnded }) {
             },
             onError: () => {
               if (cancelled) return
+              window.clearTimeout(readyTimerRef.current)
               setStatus('error')
               setShowTap(false)
+              setTapping(false)
             },
           },
         })
         playerRef.current = player
         if (import.meta.env.DEV) window.__gtaPlayer = player
+
+        // A blocked or broken embed can load the API but never fire onReady.
+        // Give it a bounded window, then show the recovery actions.
+        readyTimerRef.current = window.setTimeout(() => {
+          if (cancelled || readyRef.current) return
+          setStatus('error')
+          setShowTap(false)
+          setTapping(false)
+        }, 20000)
       })
       .catch(() => {
         if (!cancelled) {
           setStatus('error')
           setShowTap(false)
+          setTapping(false)
         }
       })
 
@@ -232,6 +253,7 @@ export default function VideoScreen({ onEnded }) {
       timers.forEach((timer) => window.clearTimeout(timer))
       window.clearTimeout(tapResetRef.current)
       window.clearTimeout(skipTimerRef.current)
+      window.clearTimeout(readyTimerRef.current)
       window.clearInterval(watchRef.current)
       const player = playerRef.current
       playerRef.current = null
@@ -346,7 +368,7 @@ export default function VideoScreen({ onEnded }) {
 
           {status === 'error' && (
             <div className="video-fallback" role="alert">
-              <p className="eyebrow">PLAYBACK INTERRUPTED</p>
+              <p className="eyebrow">Playback interrupted</p>
               <p className="video-fallback__title">THE EMBEDDED PLAYER COULD NOT START</p>
               <p className="video-fallback__copy">
                 Open the official video directly on YouTube to continue the session.
@@ -358,10 +380,10 @@ export default function VideoScreen({ onEnded }) {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  OPEN ON YOUTUBE
+                  Open on YouTube
                 </a>
                 <button type="button" className="btn btn--ghost" onClick={() => endedRef.current()}>
-                  CONTINUE TO RESULT
+                  Continue to result
                 </button>
               </div>
             </div>

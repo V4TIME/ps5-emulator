@@ -4,7 +4,10 @@ import App from './App.jsx'
 import { SystemProvider } from './system/SystemContext.jsx'
 import './styles.css'
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+const isNativeApp =
+  typeof navigator !== 'undefined' && navigator.userAgent.includes('GTA6EmulatorApp')
+
+if (import.meta.env.PROD && !isNativeApp && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)

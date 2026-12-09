@@ -10,8 +10,8 @@ android {
     applicationId 'com.v4time.ps5emulator'
     minSdk 24
     targetSdk 35
-    versionCode 1
-    versionName '1.0'
+    versionCode 3
+    versionName '1.2'
   }
 
   buildTypes {
@@ -23,5 +23,11 @@ android {
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17
     targetCompatibility JavaVersion.VERSION_17
+  }
+
+  // The opening capture is served with byte ranges for checkpoint seeking.
+  // Keeping it uncompressed lets the asset loader seek with openFd().
+  aaptOptions {
+    noCompress 'mp4'
   }
 }

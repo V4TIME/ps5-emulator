@@ -129,7 +129,7 @@ function UsersPanel() {
           V
         </span>
         <div className="operator-card__copy">
-          <span className="operator-card__eyebrow">SYSTEM OPERATOR</span>
+          <span className="operator-card__eyebrow">System operator</span>
           <strong>{OPERATOR.name}</strong>
           <span className="operator-card__role">{OPERATOR.role} · in scene</span>
         </div>
@@ -145,7 +145,7 @@ function UsersPanel() {
             <span>Verify every layer the operator can see.</span>
           </div>
           <button type="button" className="btn btn--ghost btn--small" onClick={runCheck} disabled={running}>
-            {running ? 'CHECKING…' : 'RUN CHECK'}
+            {running ? 'Checking…' : 'Run check'}
           </button>
         </div>
         <ul className="cc-check__list">
@@ -247,7 +247,7 @@ function SettingsPanel() {
           notify('Display and sound settings restored.')
         }}
       >
-        RESET DISPLAY &amp; SOUND
+        Reset display &amp; sound
       </button>
     </div>
   )
@@ -304,7 +304,7 @@ function ControlsPanel() {
               className={`cc-bindings__change ${capturing === action.id ? 'is-capturing' : ''}`}
               onClick={() => setCapturing(capturing === action.id ? null : action.id)}
             >
-              {capturing === action.id ? 'CANCEL' : 'CHANGE'}
+              {capturing === action.id ? 'Cancel' : 'Change'}
             </button>
           </li>
         ))}
@@ -320,7 +320,7 @@ function ControlsPanel() {
             notify('Controls restored to defaults.')
           }}
         >
-          RESET CONTROLS
+          Reset controls
         </button>
         <span className="cc-hint">Esc cancels. Bindings apply immediately.</span>
       </div>
@@ -463,7 +463,7 @@ function StoragePanel() {
         className="btn btn--ghost"
         onClick={() => notify('No scene files can be removed while the emulator is running.')}
       >
-        FREE UP SPACE
+        Free up space
       </button>
     </div>
   )
@@ -592,7 +592,7 @@ export default function ControlCenter({ onNavigate }) {
             <span className="cc__clock">
               {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
-            <span className="cc__firmware">SYSTEM 9.60</span>
+            <span className="cc__firmware">System 9.60</span>
           </div>
           <button
             type="button"
@@ -633,9 +633,9 @@ export default function ControlCenter({ onNavigate }) {
 
         <footer className="cc__foot">
           <span>
-            <CheckIcon className="cc__check" /> SCENE VERIFIED BY {OPERATOR.name}
+            <CheckIcon className="cc__check" /> Scene verified by {OPERATOR.name}
           </span>
-          <span>PRESS ESC TO CLOSE</span>
+          <span>Press Esc to close</span>
         </footer>
       </section>
     </div>

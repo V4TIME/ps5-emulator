@@ -55,7 +55,6 @@ export default function Loading({ onComplete }) {
   return (
     <section
       className="screen screen--loading"
-      aria-live="polite"
       aria-labelledby="loading-title"
     >
       <Backdrop variant="loading" />
@@ -80,7 +79,13 @@ export default function Loading({ onComplete }) {
             <span className="loader__ring loader__ring--inner" />
           </div>
 
-          <div className="loading__status" key={stage.id}>
+          <div
+            className="loading__status"
+            key={stage.id}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             <p className="loading__eyebrow" id="loading-title">
               {stage.kind === 'queue' ? 'SHADER CACHE' : 'EMULATOR CORE'}
             </p>

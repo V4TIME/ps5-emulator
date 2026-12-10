@@ -34,14 +34,14 @@ WebView intercepts an internal `https://appassets.androidplatform.net` origin
 and reads those files directly from the APK. **It does not start a localhost
 web server or depend on the deployed website.**
 
-- Version: **1.4** (`versionCode 5`)
+- Version: **1.5** (`versionCode 6`); same application ID and debug signer as v1.4
 - Android: **7.0+** (`minSdk 24`), landscape orientation
 - Audited debug APK: [`public/ps5-emulator.apk`](public/ps5-emulator.apk)
 - Build output: `android/app/build/outputs/apk/debug/app-debug.apk`
 - Signature: Android debug key; release signing is required for production distribution.
 
 ```bash
-npm install
+# Requires already-installed dependencies, JDK, Gradle and Android SDK/cache.
 npm run apk
 ```
 
@@ -56,6 +56,11 @@ Internet permission and blocks navigation outside its bundled HTTPS origin.
 Android 13+ predictive Back and older Android Back dispatch through the same
 React-aware handler.
 
+v1.5 completes native hardening: explicit cleartext rejection, file-URL and popup
+restrictions, WebView debugging limited to debuggable packages, and renderer-loss
+cleanup that closes the Activity safely. The source artwork and available menus
+are unchanged; this is not a new game screen or a real emulator.
+
 Launcher and browser icons are derived from your supplied logo in
 `public/gta6-logo.jpg`, not a substitute VI-only mark. Regenerate them with
 `python3 scripts/make-icons.py` (requires Pillow on the build host).
@@ -63,12 +68,15 @@ Launcher and browser icons are derived from your supplied logo in
 The APK build script uses the local Android SDK, Gradle and JDK. Set `JAVA_HOME`
 and `GRADLE_BIN` if their paths differ from the script's defaults. The video is
 stored uncompressed and served with byte ranges for checkpoint seeking.
+The APK build invokes installed Vite directly, runs Gradle with `--offline`,
+and disables SDK downloads. Missing dependencies must be supplied locally; this
+build must not search online or download tools/assets. The committed Gradle
+wrapper is optional and is not used by this offline build path.
 
 ## Validation
 
 ```bash
 node scripts/check-recording.mjs
-npm run build
 npm run apk
 npm run check:native
 npm run check:artifact

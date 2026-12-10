@@ -5,7 +5,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 # Build the same React app with relative URLs so it can run from the APK.
-APP_BUILD=1 npx vite build --outDir dist-app
+APP_BUILD=1 ./node_modules/.bin/vite build --outDir dist-app
 
 # Native assets need neither a recursive APK nor GitHub Pages' hidden marker.
 rm -f dist-app/ps5-emulator.apk dist-app/.nojekyll
@@ -22,7 +22,7 @@ if [[ ! -x "$gradle_bin" ]]; then
 fi
 
 cd android
-JAVA_HOME="$jdk" "$gradle_bin" --no-daemon assembleDebug
+JAVA_HOME="$jdk" "$gradle_bin" --offline --no-daemon -Pandroid.builder.sdkDownload=false assembleDebug
 
 apk="$root/android/app/build/outputs/apk/debug/app-debug.apk"
 cp "$apk" "$root/public/ps5-emulator.apk"

@@ -31,6 +31,14 @@ check(apk.read_bytes() == (root / "android/app/build/outputs/apk/debug/app-debug
       "downloadable APK equals Gradle output")
 with ZipFile(apk) as archive:
     check(archive.testzip() is None, "APK ZIP integrity")
+    native_code = b"\n".join(archive.read(name) for name in archive.namelist()
+                             if re.fullmatch(r"classes\d*\.dex", name))
+    check(b"GTA6EmulatorApp/1.5" in native_code, "compiled native code contains the v1.5 app identity")
+    check(all(token in native_code for token in [b"onRenderProcessGone", b"onReceivedSslError",
+              b"setAllowFileAccessFromFileURLs", b"setAllowUniversalAccessFromFileURLs",
+              b"setJavaScriptCanOpenWindowsAutomatically", b"setSupportMultipleWindows",
+              b"setWebContentsDebuggingEnabled"]),
+          "compiled native code includes renderer cleanup and security settings (all DEX files inspected)")
     bundled = {name[11:]: archive.read(name) for name in archive.namelist()
                if name.startswith("assets/www/") and not name.endswith("/")}
     built = {str(p.relative_to(root / "dist-app")): p.read_bytes()
@@ -85,10 +93,25 @@ check("android.permission.INTERNET" not in manifest, "offline native manifest re
 check("uses-permission" not in manifest, "no declared native device permissions")
 gradle = (root / "android/app/build.gradle").read_text()
 java = (root / "android/app/src/main/java/com/v4time/ps5emulator/MainActivity.java").read_text()
-check("versionCode 5" in gradle and "versionName '1.4'" in gradle and "GTA6EmulatorApp/1.4" in java,
-      "versionName/versionCode/native UA agree on v1.4")
-for code in ["setAllowFileAccess(false)", "setAllowContentAccess(false)", "MIXED_CONTENT_NEVER_ALLOW"]:
+package = json.loads((root / "package.json").read_text())
+lock = json.loads((root / "package-lock.json").read_text())
+check("versionCode 6" in gradle and "versionName '1.5'" in gradle and "GTA6EmulatorApp/1.5" in java
+      and package["version"] == lock["version"] == lock["packages"][""]["version"] == "1.5.0",
+      "package/lock/native version metadata agree on v1.5, code 6")
+for code in ["setAllowFileAccess(false)", "setAllowContentAccess(false)",
+             "setAllowFileAccessFromFileURLs(false)", "setAllowUniversalAccessFromFileURLs(false)",
+             "setJavaScriptCanOpenWindowsAutomatically(false)", "setSupportMultipleWindows(false)",
+             "MIXED_CONTENT_NEVER_ALLOW"]:
     check(code in java, f"native security setting: {code}")
+check("setWebContentsDebuggingEnabled(isDebuggable)" in java
+      and "(getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0" in java,
+      "native source limits WebView debugging to debuggable packages")
+check(re.search(r"onReceivedSslError\([^)]*\)\s*\{\s*//[^\n]*\n\s*handler\.cancel\(\);\s*\}", java),
+      "native source cancels invalid TLS certificates")
+check(re.search(r"onRenderProcessGone\([^)]*\)\s*\{\s*"
+                r"if \(root != null\) root\.removeView\(view\);\s*"
+                r"if \(web == view\) web = null;\s*view\.destroy\(\);\s*finish\(\);\s*return true;\s*\}", java),
+      "native source detaches and destroys lost renderer before closing Activity (device execution untested)")
 check("return !isAppOrigin(request.getUrl())" in java and "uri.getUserInfo() == null" in java,
       "native navigation restricted to exact bundled HTTPS origin")
 check("window.__gtaPause" in java and "pauseTimers" not in java,
@@ -97,15 +120,31 @@ check('"\\\"handled\\\"".equals(value)' in java, "native Back checks exact handl
 check("OnBackInvokedCallback" in java and "registerOnBackInvokedCallback" in java
       and "enableOnBackInvokedCallback" in manifest,
       "Android 13+ predictive Back is routed to the same React-aware handler")
-aapt = os.environ.get("AAPT2_BIN", "/home/kali/tools/aapt2-bin/aapt2")
+configured_aapt = os.environ.get("AAPT2_BIN")
+sdk_root = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+aapt_candidates = [
+    configured_aapt,
+    str(root / "android-sdk/build-tools/35.0.0/aapt2"),
+    f"{sdk_root}/build-tools/35.0.0/aapt2" if sdk_root else None,
+    "/home/kali/tools/aapt2-bin/aapt2",
+]
+aapt = next((candidate for candidate in aapt_candidates if candidate and Path(candidate).is_file()), None)
+if not aapt:
+    raise SystemExit("AAPT2_BIN is not set and no aapt2 executable was found")
 badging = subprocess.check_output([aapt, "dump", "badging", str(apk)], text=True)
-check("name='com.v4time.ps5emulator' versionCode='5' versionName='1.4'" in badging,
-      "compiled APK package/version metadata matches v1.4")
+check("name='com.v4time.ps5emulator' versionCode='6' versionName='1.5'" in badging,
+      "compiled APK package/version metadata matches v1.5, code 6")
 check("minSdkVersion:'24'" in badging and "targetSdkVersion:'35'" in badging,
       "compiled APK SDK levels 24/35")
 check("uses-permission" not in badging, "compiled APK requests no device/network permissions")
 xml = subprocess.check_output([aapt, "dump", "xmltree", str(apk), "--file", "AndroidManifest.xml"], text=True)
+check(re.search(r":usesCleartextTraffic\([^)]*\)=false\b", xml),
+      "compiled application explicitly rejects cleartext traffic")
 check("screenOrientation(0x0101001e)=6" in xml, "compiled Activity uses sensorLandscape")
+build_script = (root / "scripts/build-apk.sh").read_text()
+check("./node_modules/.bin/vite" in build_script and "npx" not in build_script
+      and "--offline" in build_script and "-Pandroid.builder.sdkDownload=false" in build_script,
+      "APK build uses installed Vite and Gradle offline with SDK downloads disabled")
 for port in [5173, 4173, 4175, 8765]:
     with socket.socket() as connection:
         connection.settimeout(1)
@@ -115,7 +154,7 @@ active = "\n".join(value.decode() for name, value in bundled.items() if name.end
 check(not re.search(r"AIza[\w-]{25,}|sk-[\w-]{24,}|\d{8,12}:[\w-]{25,}", active),
       "no common API/bot credential patterns in active JavaScript")
 report = {
-    "artifact": str(apk), "version": "1.4", "versionCode": 5, "size": apk.stat().st_size,
+    "artifact": str(apk), "version": "1.5", "versionCode": 6, "size": apk.stat().st_size,
     "sha256": sha(apk.read_bytes()), "webFileCount": len(bundled), "recordingSeconds": seconds,
     "assets": {name: sha((root / "public" / name).read_bytes()) for name in ["gta6-home.jpg", "gta6-logo.jpg", "gta6-opening.mp4"]},
     "checks": checks,

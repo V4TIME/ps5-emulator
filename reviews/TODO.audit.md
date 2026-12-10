@@ -1,8 +1,10 @@
 # Recorded-console audit and completion checklist
 
-Scope: resume the unfinished local v1.3 candidate in `/home/kali/gta6-prank`,
-fix reproducible defects, rebuild and re-audit the APK. Do not publish or restore
-the deferred prank. Updated evidence and the final verdict belong in `AUDIT.md`.
+Scope: finish the supplied-recording Android app in `/home/kali/gta6-prank`,
+fix reproducible defects, rebuild and re-audit the APK. The owner now approves
+git publication, but forbids searches/downloads; keep websites/deployment and
+the deferred prank out of scope. Current candidate: v1.5/code 6. Updated evidence
+and the final verdict belong in `AUDIT.md`.
 
 Legend: `[x]` verified or explicitly dispositioned; `[ ]` outstanding.
 `BLOCKED` means unavailable hardware, not a pass. `DEFERRED` requires user approval.
@@ -16,7 +18,7 @@ For the maintainer: understand the actual workspace, tools, source of truth, and
 - [x] F04 Inventory Linux/architecture, Node, Python, JDK, Gradle, Android SDK, Playwright, and device availability.
 - [x] F05 Confirm only provided photo/video are allowed, landscape, transparent controls, no skip/toolbar.
 - [x] F06 Confirm pending controls say exactly “Update in progress”; prank is deferred.
-- [x] F07 Respect no local website servers and no docs regeneration/commit/push/deploy.
+- [x] F07 Keep website servers/docs/deploy untouched; git publication alone is now approved, without searches or downloads.
 - [x] F08 Record dependency audit and distinguish exploitable runtime issues from development-tool risks.
 - [x] F09 Reconcile original FreeLLMAPI plan and current audit planner result/failure honestly.
 - [x] F10 Record environment, skills/tools used, evidence commands, and remaining acceptance gates in final report.
@@ -99,7 +101,7 @@ For future maintainers: checks operate on the finished artifact, not only source
 - [x] P01 Add reproducible packaged-APK regression test without adding runtime dependencies or a listening server.
 - [x] P02 Demonstrate seven bugs fail on saved v1.3; demonstrate three queued-event failures on first v1.4 candidate.
 - [x] P03 Build website and native production bundles successfully without regenerating deployed docs.
-- [x] P04 Build updated local v1.4 APK with versionCode 5 and matching UA.
+- [x] P04 Build updated local v1.5 APK with versionCode 6 and matching package/lock/UA metadata using installed tools offline.
 - [x] P05 Verify APK ZIP integrity, v2 signature, signer compatibility, metadata and reproducible asset inventory.
 - [x] P06 Verify every assets/www entry equals dist-app and provided asset hashes are unchanged.
 - [x] P07 Verify downloadable APK equals Gradle output and no recursive APK is bundled.
@@ -108,6 +110,9 @@ For future maintainers: checks operate on the finished artifact, not only source
 - [x] P10 Confirm ports 5173/4173/4175/8765 stay closed.
 - [x] P11 Record final APK SHA-256, evidence locations, results count and limitations.
 - [x] P12 Owner approved commit/push on 10 December 2026; Pages regeneration, deployment and production signing remain separately deferred.
+- [x] P13 Complete native security/renderer changes, correct unavailable BuildConfig use, and verify their presence in all compiled DEX files (not just classes.dex).
+- [x] P14 Rerun 32 packaged checks, 55 artifact checks and 35 native assertions on the exact v1.5 APK; record lint 0 errors/8 warnings and unchanged signer.
+- [x] P15 Use installed Vite and Gradle offline with SDK downloads disabled; no online search, dependency audit/install, or asset retrieval under the latest restriction.
 
 ## 8. Final reconciliation loop
 For the owner: receive a professional audit, not another unfinished checklist. Depends on all local checks above.

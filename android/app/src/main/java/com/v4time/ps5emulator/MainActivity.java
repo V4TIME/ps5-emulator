@@ -2,9 +2,11 @@ package com.v4time.ps5emulator;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.pm.ApplicationInfo;
 import android.content.res.AssetFileDescriptor;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -12,6 +14,8 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -35,7 +39,7 @@ public class MainActivity extends Activity {
   // The stable HTTPS origin serves only bundled files, never a localhost server.
   private static final String APP_HOST = "appassets.androidplatform.net";
   private static final String START_URL = "https://" + APP_HOST + "/index.html";
-  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.4";
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.5";
 
   private WebView web;
   private FrameLayout root;
@@ -62,8 +66,14 @@ public class MainActivity extends Activity {
     settings.setUseWideViewPort(true);
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
+    settings.setAllowFileAccessFromFileURLs(false);
+    settings.setAllowUniversalAccessFromFileURLs(false);
     settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-    // Lets the web app hide "download the APK" controls once it is installed.
+    settings.setJavaScriptCanOpenWindowsAutomatically(false);
+    settings.setSupportMultipleWindows(false);
+    boolean isDebuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    WebView.setWebContentsDebuggingEnabled(isDebuggable);
+    // Selects the bundled-app playback and lifecycle behavior.
     settings.setUserAgentString(settings.getUserAgentString() + " " + APP_UA_TOKEN);
 
     web.setWebChromeClient(new WebChromeClient() {
@@ -103,6 +113,21 @@ public class MainActivity extends Activity {
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         return !isAppOrigin(request.getUrl());
+      }
+
+      @Override
+      public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+        // The bundled origin is HTTPS; never allow an invalid certificate.
+        handler.cancel();
+      }
+
+      @Override
+      public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        if (root != null) root.removeView(view);
+        if (web == view) web = null;
+        view.destroy();
+        finish();
+        return true;
       }
 
       @Override

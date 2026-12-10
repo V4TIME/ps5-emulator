@@ -27,8 +27,8 @@
    Do instead: intercept packaged MP4 requests with byte-range support in browser tests; do not start preview servers or use direct `file://` loading.
 3. **[2026-12-09] Browser tests need no listening server**
    Do instead: route the APK's bundled files in-memory with Playwright at the appassets HTTPS origin, including MP4 byte ranges; keep localhost servers stopped.
-4. **[2026-12-09] Lodak uploads live in Telegram cloud, not local bot uploads**
-   Do instead: use `/home/kali/tgserverless` and its documented credential-loading command; run read-only cloud queries and `api.getFileContent` without deploying. Original UI is vault photo 6, logo 7, loading-bug screenshot 8; retrieved under `/tmp/opencode/lodak-photos/`.
+4. **[2026-12-10] Supplied sources are already cached locally**
+   Do instead: use `/tmp/opencode/lodak-photos/` (original photo 6, logo 7) and `/tmp/opencode/gta6-opening-id5.mp4`, or the audited source hashes; never retrieve them remotely without new approval.
 5. **[2026-12-10] Untracked files are absent from ordinary git diff checks**
    Do instead: explicitly stage the intended files and run `git diff --cached --check` before committing; do not treat a clean unstaged diff as validation of new audit/test files.
 
@@ -49,15 +49,19 @@
    Do instead: keep the payoff deferred until approved, then trace and test reachability separately; matching video frames alone never proves that the prank works.
 
 ## User Directives
-1. **[2026-12-09] Landscape recording is the current product direction**
+1. **[2026-12-10] Publishing is allowed; searching and downloading are not**
+   Do instead: use only local files, installed tools and offline caches for builds/tests; permit git push for publication, but no web searches, remote assets, dependency downloads or fetch/pull. Use Gradle `--offline` and local Vite rather than download-capable commands.
+2. **[2026-12-10] Deliver the app, not website housekeeping**
+   Do instead: finish and provide the installable APK; keep `docs/`, Pages and local websites untouched, and do not count documentation or CI changes as app features.
+3. **[2026-12-09] Landscape recording is the current product direction**
    Do instead: use the recording directly as home/setup, keep primary controls working and mark other controls pending; keep unused older screens rather than deleting user work.
-2. **[2026-12-10] Keep git publication separate from deployment**
+4. **[2026-12-10] Keep git publication separate from deployment**
    Do instead: commit/push only when explicitly requested; that approval does not authorize regenerating `docs/`, Pages deployment or production signing. Stage app/assets/tests/audit files explicitly, leaving local skill tooling untouched.
-3. **[2026-12-09] Keep APK and Android wrapper intact**
+5. **[2026-12-09] Keep APK and Android wrapper intact**
    Do instead: preserve the bundled asset server and rebuild the self-contained APK when changing its UI. Do not restore the obsolete live-site wrapper.
-4. **[2026-12-09] Do not leave local websites running**
+6. **[2026-12-09] Do not leave local websites running**
    Do instead: keep development/preview HTTP servers stopped; ask before starting one for testing. The APK must use bundled assets without a listening web server.
-5. **[2026-12-09] Prank ending is deferred until the recorded UI works**
+7. **[2026-12-09] Prank ending is deferred until the recorded UI works**
    Do instead: validate the supplied-video interface and Play first; do not restore Rickroll footage or claim the prank is working before the user approves that later phase.
-6. **[2026-12-09] Finish local audit work before reporting**
+8. **[2026-12-09] Finish local audit work before reporting**
    Do instead: complete fixes, rerun final packaged checks, and mark blocked hardware gates honestly before replying; do not substitute an unfinished checklist for execution.

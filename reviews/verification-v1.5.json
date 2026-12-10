@@ -1,0 +1,54 @@
+{
+  "verifiedAt": "2026-12-10T15:56:20.094Z",
+  "artifact": "public/ps5-emulator.apk",
+  "applicationId": "com.v4time.ps5emulator",
+  "version": "1.5",
+  "versionCode": 6,
+  "sizeBytes": 11670064,
+  "sha256": "e270fb4e2210a14f84fe9f01da15f6724308a02529ef57a2fe4c60818aa093ad",
+  "bundledFileCount": 18,
+  "signing": {
+    "type": "Android debug",
+    "schemeV2Valid": true,
+    "certificateSha256": "c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51",
+    "sameCertificateAsPublishedV14": true
+  },
+  "build": {
+    "tools": "installed Vite 6.4.6, JDK 17, Gradle 8.10.2 and Android SDK 35",
+    "gradleOffline": true,
+    "sdkDownloadsDisabled": true,
+    "dependencyVersionsChanged": false,
+    "websiteBuiltOrDeployed": false
+  },
+  "checks": {
+    "packagedApp": { "passed": 32, "failed": 0, "selectedGroup": "all" },
+    "artifact": { "passed": 55, "failed": 0 },
+    "nativeRangeStreamAssertions": { "passed": 35, "failed": 0 },
+    "transparentHitAreas": { "validated": 49, "outOfBounds": 0, "overlaps": 0 },
+    "lint": {
+      "errors": 0,
+      "warnings": 8,
+      "reviewedWarnings": { "OldTargetApi": 1, "UnusedAttribute": 1, "DiscouragedApi": 1, "IconLauncherShape": 5 }
+    }
+  },
+  "baseline": {
+    "publishedV14Sha256": "77366e86897362cfd9f779fad7e3fc9811c67e328390d8db59f6db906736d45c",
+    "bundledUiAndAssetsByteIdentical": true,
+    "compiledManifestChanged": true,
+    "compiledNativeCodeChanged": true,
+    "allDexFilesInspected": true
+  },
+  "assetsSha256": {
+    "gta6-home.jpg": "6a35c07196bd6207b6613c0aeace849631aeebbc6b1d784d65896049529b2809",
+    "gta6-logo.jpg": "604f78c85fa13763f7fbd214e246fc58c1b77861d1bee760cafe1bd73273e33e",
+    "gta6-opening.mp4": "b4d3e88d8e1e358a8ac19fdca6aaa018a5a21139bf10044b5401586d615e7848"
+  },
+  "fullLocalEvidence": "/tmp/opencode/gta6-v1.5-audit.4FzPFC",
+  "limitations": [
+    "Chromium checks read APK assets in memory and do not execute Android WebView or Activity lifecycle.",
+    "Native security and renderer-loss callbacks were compiled and inspected, not exercised on a physical Android device.",
+    "No new game menus, replacement artwork, real emulation or deferred prank ending was added.",
+    "No current online dependency audit or comparison was run; searches and downloads are prohibited.",
+    "This is debug-signed, not a production-signed or store-approved release."
+  ]
+}

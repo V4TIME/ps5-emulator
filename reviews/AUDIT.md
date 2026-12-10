@@ -2,15 +2,28 @@
 
 **Audit date:** 10 December 2026
 
-**Candidate:** v1.4 / Android versionCode 5
+**Candidate:** v1.5 / Android versionCode 6
 
 **Workspace:** `/home/kali/gta6-prank`
 
 **Scope owner:** the supplied-photo/video interface, not a real game emulator
 
-**Release status:** local candidate; physical Android acceptance is still required.
+**Release status:** debug-signed app candidate, approved for repository publication; physical Android acceptance is still required.
 
 ## Executive finding
+
+The app-only completion pass built v1.5 from installed tools and cached
+dependencies using Gradle offline with SDK downloads disabled. It finishes the
+native security/renderer-loss changes that had previously remained unbuilt,
+fixes the unavailable `BuildConfig` reference, and gives the APK a new version
+code so it can be distinguished from v1.4. The UI/assets are byte-identical to
+the published v1.4 bundle: no new menus, game functionality, or prank payoff is
+claimed. Current verification is **32/32 packaged-app checks, 55/55 artifact
+checks, 35/35 native range assertions**, and **0 lint errors / 8 reviewed
+warnings**. No searches or remote downloads were used in this completion pass;
+only the approved git publication may use the network. See section 9.
+
+The earlier v1.4 audit is retained below for the playback-fix history:
 
 The previous response stopped at a checklist and left concrete defects unfixed.
 This pass resumed that work, saved the old v1.3 APK, reproduced seven failures
@@ -52,6 +65,9 @@ items remain unchecked rather than being misrepresented as passes.
    push, deploy or introduce production signing without approval.
 8. Finish local fixes and audit before responding. Do not claim hardware tests
    that this environment cannot perform.
+9. Latest owner direction: publishing is allowed, but network searching and
+   downloads are prohibited. Use local files/tools/caches only; do not fetch,
+   pull, install dependencies, run online audits, or retrieve source assets.
 
 ## 2. Environment, tools, and skills
 
@@ -60,8 +76,8 @@ items remain unchecked rather than being misrepresented as passes.
 | Host | Kali/Linux userspace, ARM64, Android-derived Linux kernel | Not an attached test device |
 | Source tools | File read/search/patch, non-destructive git inspection | No user changes discarded |
 | Runtime/build | Node 24.21.0, npm, Python 3.14, Pillow 13.0 | No new app dependencies |
-| Web build | Installed React 18.3.1 and Vite 6.4.6 | Static output, no preview server |
-| Android build | Temurin JDK 17.0.21+9, Gradle 8.10.2, SDK/build-tools 35, ARM64 aapt2 override | Debug candidate, not a store release |
+| Bundled UI build | Installed React 18.3.1 and Vite 6.4.6 | APK assets only in the completion pass; no website build/server |
+| Android build | Temurin JDK 17.0.21+9, installed Gradle 8.10.2, SDK/build-tools 35, ARM64 aapt2 override | `--offline -Pandroid.builder.sdkDownload=false`; debug candidate, not a store release |
 | Browser checks | Existing external Playwright installation at `/home/kali/website-audit/package.json`, headless Chromium | Not Android WebView or its hardware decoder |
 | Images/media | Pillow pixel comparisons, browser video decode, original MP4 header inspection | ffmpeg/ffprobe unavailable; no re-encoding |
 | Native logic checks | Host-JVM compilation of production AssetRange class and assert-based tests | Does not execute Android AssetManager |
@@ -157,6 +173,8 @@ installability does not imply the same offline guarantee as the bundled APK.
 | B12 | Low | Previous tests lived only under /tmp and package checks missed manifest/icon/inventory details | Repository scripts, compiled metadata/icon checks and exact inventory comparison |
 | B13 | Low | GitHub Pages hidden marker in dist-app did not appear in Android's asset inventory | Omit native-only redundant .nojekyll before packaging; enforce exact bundle equality |
 | B14 | High | Natural video end could emit `pause` before `ended`, causing the final frame callback to be missed and leaving the flow at Finish setup | Natural-end detection now accepts ended/duration-near-end state before suspension; three pause/ended ordering regressions pass |
+| B15 | Medium | Follow-up native hardening was not built; `BuildConfig.DEBUG` failed compilation because BuildConfig generation is disabled | Use the installed application's debuggable flag; verify the built DEX contains the new settings/renderer callback and manifest blocks cleartext |
+| B16 | Low | Old and updated candidates shared version 1.4/code 5; build commands could download tools | v1.5/code 6 across package/lock/Gradle/UA and tests; installed Vite invocation, Gradle offline and SDK downloads disabled |
 
 The earlier home-photo correction and native Blob-loading workaround were retained,
 not reverted. Their original physical-Android symptom is **not** declared resolved
@@ -195,12 +213,13 @@ flags, bypass controls, or extra toolbar.
 
 ### Final evidence table
 
-The final packaged suite completed **32/32** checks on
-`/tmp/opencode/gta6-v1.4-deepseek-final-3` after the natural-end checkpoint race
-fix. The added regression covers missed frame callbacks and the browser's
-natural `pause`/`ended` ordering at the last checkpoint in three event-order
-variants. The artifact hash is recorded in section 8; the independent DeepSeek
-audit found the previous 28/29 intermittent result and prompted this fix.
+The current v1.5 packaged suite completed **32/32** checks at
+`/tmp/opencode/gta6-v1.5-audit.4FzPFC/packaged`. It retains the natural-end
+regression in three event-order variants, all control/visual checks, injected
+failure/retry tests, and unaccelerated first-checkpoint playback. The previous
+v1.4 evidence at `/tmp/opencode/gta6-v1.4-deepseek-final-3` is historical: that
+independent DeepSeek audit prompted the natural-end fix, but no external audit
+was requested or run again in the offline completion pass.
 The authoritative scripts are:
 
 ```sh
@@ -208,7 +227,6 @@ node scripts/check-recording.mjs
 bash scripts/check-native.sh
 python3 scripts/check-artifact.py
 node scripts/check-apk.mjs
-npm run build
 npm run apk
 JAVA_HOME=/opt/tools/jdk-17.0.21+9 /opt/tools/sdk/build-tools/35.0.0/apksigner verify --verbose --print-certs public/ps5-emulator.apk
 git diff --check
@@ -221,8 +239,10 @@ Playwright is an existing external build-host dependency; override
 
 ## 6. Security, privacy and product limitations
 
-- npm audit reported **zero known vulnerabilities** for installed app/development
-  dependencies at audit time. This is not proof of absence of all vulnerabilities.
+- The earlier v1.4 npm audit reported **zero known vulnerabilities**. It was not
+  rerun for v1.5 because the latest owner instruction forbids online queries;
+  dependency versions are unchanged. This is not a current online security scan
+  or proof of absence of all vulnerabilities.
 - Active bundled JavaScript was scanned for common API/bot credential patterns.
   No newly supplied provider key was needed, used, added to files or bundled.
 - Runtime state is local browser storage with caught blocked/corrupt-storage
@@ -248,6 +268,10 @@ Playwright is an existing external build-host dependency; override
   they are not mounted in the active bundle. No unrelated cleanup was performed.
 - Gradle's existing experimental aapt2 override and deprecated Android API warning
   remain documented build warnings, not hidden as clean-room release validation.
+- v1.5 explicitly blocks cleartext, disables file-URL access/popups, gates WebView
+  debugging on the package's debuggable flag, and detaches/destroys a lost renderer
+  before closing the Activity. Source/DEX inspection is not runtime proof that a
+  physical WebView renderer crash recovers correctly.
 
 ### Android lint disposition
 
@@ -263,7 +287,7 @@ Reports are under `android/app/build/reports/lint-results-debug.{xml,html}`.
 | IconLauncherShape | 5 | Intentional source-preserving black-square logo at five densities; adaptive/silhouette redesign would change the supplied artwork and is not silently substituted |
 
 Re-run from the project root with
-`JAVA_HOME=/opt/tools/jdk-17.0.21+9 /opt/tools/gradle-8.10.2/bin/gradle --no-daemon -p android lintDebug`.
+`JAVA_HOME=/opt/tools/jdk-17.0.21+9 /opt/tools/gradle-8.10.2/bin/gradle --offline --no-daemon -Pandroid.builder.sdkDownload=false -p android lintDebug`.
 
 ## 7. Remaining acceptance gates
 
@@ -274,7 +298,7 @@ Re-run from the project root with
 | AssetManager/WebResourceResponse | JVM helper tests cannot instantiate Android services | Full local fetch and valid/malformed ranges through actual native loader |
 | Device layout/system UI | No cutout/gesture/navigation-bar hardware | Both landscape directions, fullscreen/Back, no clipped controls on representative devices |
 | Accessibility/controller | No TalkBack or physical pad | Announcements, focus order, compact target usability, supported input expectations |
-| Low-memory/vendor decoders | Desktop Chromium is a different runtime | Older/small Android device and at least one current vendor WebView; verify playback/audio and retry |
+| Low-memory/vendor decoders/renderer loss | Desktop Chromium is a different runtime | Older/small Android device and at least one current vendor WebView; verify playback/audio, retry and renderer-loss Activity closure |
 | Production distribution/deployment | Needs separate approval and owner-managed signing | Release key, legal/product approval and device sign-off; git publication alone does not approve distribution or Pages regeneration |
 
 These are not unchecked local coding tasks hidden behind an “all done” label.
@@ -291,11 +315,11 @@ or production signing.
 | Local APK | `public/ps5-emulator.apk` |
 | Gradle output | `android/app/build/outputs/apk/debug/app-debug.apk` (identical bytes) |
 | Application ID | `com.v4time.ps5emulator` |
-| Version | **1.4**, code **5**, UA `GTA6EmulatorApp/1.4` |
-| Size | 11,728,102 bytes |
+| Version | **1.5**, code **6**, UA `GTA6EmulatorApp/1.5` |
+| Size | 11,670,064 bytes |
 | Bundled web inventory | 18 files, exactly equal to `dist-app` |
-| SHA-256 | `77366e86897362cfd9f779fad7e3fc9811c67e328390d8db59f6db906736d45c` |
-| Signature | v2 valid, one RSA-2048 Android debug signer; compatible with saved v1.3 signer |
+| SHA-256 | `e270fb4e2210a14f84fe9f01da15f6724308a02529ef57a2fe4c60818aa093ad` |
+| Signature | v2 valid, one RSA-2048 Android debug signer; same certificate as published v1.4 and saved v1.3 |
 | Signer certificate SHA-256 | `c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51` |
 | Permissions | None in compiled manifest |
 | Publication | Git commit/push approved 10 December 2026; Pages deployment and production signing remain deferred |
@@ -307,3 +331,43 @@ home   6a35c07196bd6207b6613c0aeace849631aeebbc6b1d784d65896049529b2809
 logo   604f78c85fa13763f7fbd214e246fc58c1b77861d1bee760cafe1bd73273e33e
 video  b4d3e88d8e1e358a8ac19fdca6aaa018a5a21139bf10044b5401586d615e7848
 ```
+
+## 9. App-only v1.5 completion
+
+The earlier follow-up drifted into CI/contributor/security-document housekeeping
+without delivering a rebuilt APK. Those abandoned additions were removed; no
+website was started, built, regenerated, or deployed in the completion pass.
+`docs/` remains the older deployment and is intentionally untouched. The pinned
+Gradle wrapper files are retained as Android build tooling and match the wrapper
+embedded in the installed Gradle 8.10.2 distribution; the offline build does not
+invoke the wrapper or download a distribution.
+
+| Evidence | Result / location |
+| --- | --- |
+| Offline APK build | `build.log` in `/tmp/opencode/gta6-v1.5-audit.4FzPFC` |
+| Packaged app | **32/32**; `packaged/results.json`, hash matches section 8 |
+| Artifact checks | **55/55**; `artifact.json`, includes source hashes, compiled version/DEX, cleartext manifest and offline build settings |
+| Native ranges/stream | **35/35**; `native.log` |
+| Hit-area geometry | **49** in-bounds, nonoverlapping controls; `coordinates.log` |
+| Signature | v2 valid, unchanged certificate; `signature.log` |
+| Android lint | **0 errors, 8 warnings**; `lint-summary.json` and local Android XML report |
+| Baseline comparison | Original UI/assets identical; compiled native additions absent from old APK and present in new APK; `baseline-comparison.log` |
+
+The initial comparison incorrectly assumed all app code was in `classes.dex`;
+it is in `classes2.dex`. That assertion failed and was corrected to inspect
+**every DEX file**, rather than misreporting an unchanged app. The permanent
+artifact checker now covers that case.
+
+Previous-turn failures are not hidden: the first native build failed on the
+missing `BuildConfig`, the new manifest assertion used an incorrect resource ID,
+and a five-minute command timeout interrupted an earlier full browser run.
+Those issues were corrected; the v1.5 offline build, manifest check and complete
+32-check suite above passed. No online dependency audit/comparison, new assets,
+external model review, or device-test download was performed under the latest
+network restriction. Only approved git publication uses the network.
+
+For portability, a compact current verification record is committed at
+[`verification-v1.5.json`](verification-v1.5.json); full screenshots/logs remain
+local. The installed app is still a supplied-photo/recording prank interface,
+not GTA VI emulation. Unimplemented menus still say **Update in progress**;
+the deferred ending and physical-device acceptance are not claimed complete.

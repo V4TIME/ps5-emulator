@@ -38,7 +38,7 @@ async function test(name, run) {
 
 async function usingApp(options, run) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 751 }, serviceWorkers: 'block', hasTouch: !!options.touch, isMobile: !!options.touch,
-    ...(options.native === false ? {} : { userAgent: 'Mozilla/5.0 Chrome/145.0.0.0 GTA6EmulatorApp/1.4' }) })
+    ...(options.native === false ? {} : { userAgent: 'Mozilla/5.0 Chrome/145.0.0.0 GTA6EmulatorApp/1.5' }) })
   const external = [], errors = [], media = []
   let mediaMode = options.mediaMode
   await context.route('**/*', async route => {

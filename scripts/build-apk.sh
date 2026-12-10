@@ -7,9 +7,8 @@ cd "$root"
 # Build the same React app with relative URLs so it can run from the APK.
 APP_BUILD=1 npx vite build --outDir dist-app
 
-# The APK must not contain a copy of itself. The native build hides the
-# download link, and the file has no place inside the bundled assets.
-rm -f dist-app/ps5-emulator.apk
+# Native assets need neither a recursive APK nor GitHub Pages' hidden marker.
+rm -f dist-app/ps5-emulator.apk dist-app/.nojekyll
 
 # Ship the whole UI, fonts, artwork and opening capture inside the APK.
 rm -rf android/app/src/main/assets/www

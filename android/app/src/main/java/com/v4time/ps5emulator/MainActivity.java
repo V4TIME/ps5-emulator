@@ -2,7 +2,6 @@ package com.v4time.ps5emulator;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
 import android.graphics.Color;
 import android.net.Uri;
@@ -20,10 +19,11 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
-import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -32,17 +32,16 @@ import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends Activity {
-  // Everything is served from inside the APK. A stable HTTPS origin keeps
-  // localStorage, media playback and the YouTube embed working without the
-  // app depending on the GitHub Pages site.
+  // The stable HTTPS origin serves only bundled files, never a localhost server.
   private static final String APP_HOST = "appassets.androidplatform.net";
   private static final String START_URL = "https://" + APP_HOST + "/index.html";
-  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.1";
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.4";
 
   private WebView web;
   private FrameLayout root;
   private View customView;
   private WebChromeClient.CustomViewCallback customCallback;
+  private OnBackInvokedCallback backCallback;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -66,14 +65,6 @@ public class MainActivity extends Activity {
     settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     // Lets the web app hide "download the APK" controls once it is installed.
     settings.setUserAgentString(settings.getUserAgentString() + " " + APP_UA_TOKEN);
-
-    web.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
-      try {
-        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-      } catch (Exception ignored) {
-        // No browser installed; drop the download rather than crash.
-      }
-    });
 
     web.setWebChromeClient(new WebChromeClient() {
       @Override
@@ -103,48 +94,21 @@ public class MainActivity extends Activity {
       public WebResourceResponse shouldInterceptRequest(
           WebView view, WebResourceRequest request) {
         Uri uri = request.getUrl();
-        if (uri != null && APP_HOST.equals(uri.getHost())) {
+        if (isAppOrigin(uri) && "GET".equals(request.getMethod())) {
           return serveAsset(uri, request.getRequestHeaders());
         }
-        return super.shouldInterceptRequest(view, request);
+        return notFound();
       }
 
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-        // Load embedded content (the YouTube iframe) in place; only leave the
-        // app for real external links such as the Instagram payoff.
-        if (!request.isForMainFrame()) return false;
-        Uri uri = request.getUrl();
-        if (uri != null && APP_HOST.equals(uri.getHost())) return false;
-        String host = uri == null || uri.getHost() == null ? "" : uri.getHost();
-        String path = uri == null || uri.getLastPathSegment() == null
-            ? "" : uri.getLastPathSegment();
-        boolean external = isHost(host, "instagram.com")
-            || isHost(host, "youtube.com")
-            || isHost(host, "youtu.be")
-            || path.endsWith(".apk");
-        if (external) {
-          try {
-            startActivity(new Intent(Intent.ACTION_VIEW, uri));
-          } catch (Exception ignored) {
-            // No browser installed; keep the WebView where it is.
-          }
-          return true;
-        }
-        return false;
+        return !isAppOrigin(request.getUrl());
       }
 
       @Override
       public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);
         hideSystemBars();
-        // target="_blank" links (Instagram, YouTube) would otherwise be dropped by WebView.
-        // The observer catches links added later by the React app (e.g. the final screen).
-        view.evaluateJavascript(
-            "(function(){function fix(){document.querySelectorAll('a[target=\\\"_blank\\\"]')"
-                + ".forEach(function(a){a.target='_self'})}"
-                + "fix();new MutationObserver(fix).observe(document.body,{childList:true,subtree:true});})();",
-            null);
       }
     });
 
@@ -156,6 +120,11 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     setContentView(root);
     hideSystemBars();
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      backCallback = this::handleBack;
+      getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+          OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+    }
     if (state == null || web.restoreState(state) == null) {
       web.loadUrl(START_URL);
     }
@@ -170,63 +139,55 @@ public class MainActivity extends Activity {
     String path = uri.getPath();
     if (path == null || path.isEmpty() || "/".equals(path)) path = "/index.html";
     while (path.startsWith("/")) path = path.substring(1);
-    if (path.contains("..")) return notFound();
+    if (path.contains("..") || path.indexOf('\\') >= 0 || path.indexOf('\0') >= 0) return notFound();
 
     String assetPath = "www/" + path;
     String mime = mimeFor(path);
     String range = header(requestHeaders, "Range");
 
-    if (range != null && range.startsWith("bytes=")) {
+    if (range != null) {
       AssetFileDescriptor afd = null;
       FileInputStream stream = null;
       try {
         afd = getAssets().openFd(assetPath);
         long length = afd.getLength();
-        if (length > 0) {
-          String[] parts = range.substring(6).trim().split("-", -1);
-          long start;
-          long end;
-          if (parts[0].isEmpty()) {
-            // Suffix range: bytes=-500 means the last 500 bytes.
-            long suffix = parts.length > 1 && !parts[1].isEmpty()
-                ? Long.parseLong(parts[1]) : 0;
-            start = Math.max(0, length - suffix);
-            end = length - 1;
-          } else {
-            start = Long.parseLong(parts[0]);
-            end = parts.length > 1 && !parts[1].isEmpty()
-                ? Long.parseLong(parts[1]) : length - 1;
-          }
-          start = Math.max(0, Math.min(start, length - 1));
-          end = Math.max(start, Math.min(end, length - 1));
-
-          stream = afd.createInputStream();
-          // AssetFileDescriptor starts at the asset's offset inside the APK.
-          // skip() moves relative to that offset; getChannel().position() would
-          // expect an absolute file position and seek to the wrong bytes.
-          long skipped = 0;
-          while (skipped < start) {
-            long step = stream.skip(start - skipped);
-            if (step <= 0) throw new IOException("Unable to seek to the range start");
-            skipped += step;
-          }
-
-          Map<String, String> headers = new HashMap<>();
-          headers.put("Accept-Ranges", "bytes");
-          headers.put("Content-Range", "bytes " + start + "-" + end + "/" + length);
-          headers.put("Content-Length", Long.toString(end - start + 1));
-          headers.put("Cache-Control", "no-cache");
-          return new WebResourceResponse(
-              mime, null, 206, "Partial Content", headers,
-              new LimitedInputStream(stream, end - start + 1));
-        }
+        AssetRange selected;
         try {
-          afd.close();
-        } catch (IOException ignoredClose) {
-          // Nothing left to recover.
+          selected = AssetRange.parse(range, length);
+        } catch (IllegalArgumentException invalid) {
+          Map<String, String> headers = new HashMap<>();
+          headers.put("Content-Range", "bytes */" + length);
+          return new WebResourceResponse("text/plain", "utf-8", 416,
+              "Range Not Satisfiable", headers, new ByteArrayInputStream(new byte[0]));
         }
-      } catch (IOException | NumberFormatException ignored) {
+        long start = selected.start;
+        long end = selected.end;
+
+        stream = afd.createInputStream();
+        // AssetFileDescriptor starts at the asset's offset inside the APK.
+        // skip() is relative; a channel position would address the APK itself.
+        long skipped = 0;
+        while (skipped < start) {
+          long step = stream.skip(start - skipped);
+          if (step <= 0) throw new IOException("Unable to seek to the range start");
+          skipped += step;
+        }
+
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Accept-Ranges", "bytes");
+        headers.put("Content-Range", "bytes " + start + "-" + end + "/" + length);
+        headers.put("Content-Length", Long.toString(end - start + 1));
+        headers.put("Cache-Control", "no-cache");
+        WebResourceResponse response = new WebResourceResponse(
+            mime, null, 206, "Partial Content", headers,
+            new AssetRange.LimitedStream(stream, end - start + 1));
+        // The response stream owns the descriptor on successful hand-off.
+        afd = null;
+        stream = null;
+        return response;
+      } catch (IOException ignored) {
         // Fall through to a normal full response.
+      } finally {
         if (stream != null) {
           try {
             stream.close();
@@ -273,8 +234,10 @@ public class MainActivity extends Activity {
     }
   }
 
-  private static boolean isHost(String host, String domain) {
-    return domain.equals(host) || host.endsWith("." + domain);
+  private static boolean isAppOrigin(Uri uri) {
+    return uri != null && "https".equalsIgnoreCase(uri.getScheme())
+        && APP_HOST.equalsIgnoreCase(uri.getHost()) && uri.getUserInfo() == null
+        && (uri.getPort() == -1 || uri.getPort() == 443);
   }
 
   private static String header(Map<String, String> headers, String name) {
@@ -308,40 +271,6 @@ public class MainActivity extends Activity {
     return new WebResourceResponse(
         "text/plain", "utf-8", 404, "Not Found", null,
         new ByteArrayInputStream("Not found".getBytes(StandardCharsets.UTF_8)));
-  }
-
-  /** Caps a response body at the length promised by a 206 Content-Range. */
-  private static final class LimitedInputStream extends FilterInputStream {
-    private long remaining;
-
-    LimitedInputStream(InputStream stream, long limit) {
-      super(stream);
-      remaining = limit;
-    }
-
-    @Override
-    public int read() throws IOException {
-      if (remaining <= 0) return -1;
-      int value = super.read();
-      if (value >= 0) remaining--;
-      return value;
-    }
-
-    @Override
-    public int read(byte[] buffer, int offset, int length) throws IOException {
-      if (remaining <= 0) return -1;
-      int allowed = (int) Math.min(length, remaining);
-      int count = super.read(buffer, offset, allowed);
-      if (count > 0) remaining -= count;
-      return count;
-    }
-
-    @Override
-    public long skip(long count) throws IOException {
-      long skipped = super.skip(Math.min(count, remaining));
-      remaining -= skipped;
-      return skipped;
-    }
   }
 
   private void exitFullscreen() {
@@ -385,8 +314,10 @@ public class MainActivity extends Activity {
   @Override
   protected void onPause() {
     if (web != null) {
+      web.evaluateJavascript(
+          "window.__gtaPause && window.__gtaPause();"
+              + "document.querySelectorAll('video').forEach(function(v){v.pause()});", null);
       web.onPause();
-      web.pauseTimers();
     }
     super.onPause();
   }
@@ -395,7 +326,6 @@ public class MainActivity extends Activity {
   protected void onResume() {
     super.onResume();
     if (web != null) {
-      web.resumeTimers();
       web.onResume();
     }
     hideSystemBars();
@@ -409,6 +339,14 @@ public class MainActivity extends Activity {
 
   @Override
   public void onBackPressed() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      // Android 13+ dispatches through OnBackInvokedCallback instead.
+      return;
+    }
+    handleBack();
+  }
+
+  private void handleBack() {
     if (customView != null) {
       exitFullscreen();
       return;
@@ -421,7 +359,7 @@ public class MainActivity extends Activity {
     web.evaluateJavascript(
         "(window.__gtaBack && window.__gtaBack()) || 'exit'",
         value -> {
-          if (value != null && value.contains("handled")) return;
+          if ("\"handled\"".equals(value) || web == null || isFinishing()) return;
           if (web.canGoBack()) {
             web.goBack();
             return;
@@ -432,6 +370,10 @@ public class MainActivity extends Activity {
 
   @Override
   protected void onDestroy() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
+      getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+      backCallback = null;
+    }
     if (web != null) {
       web.destroy();
       web = null;

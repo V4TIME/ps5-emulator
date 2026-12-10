@@ -1,5 +1,5 @@
-// Coordinates are source-video pixels, never viewport pixels. The recording's
-// existing labels remain visible beneath transparent, accessible hit areas.
+// Coordinates belong to the supplied artwork, never the viewport.
+export const HOME_SIZE = [1280, 751]
 export const SCENES = [
   { id: 'home', time: 0, label: 'Game library' },
   { id: 'navigation', time: 42, label: 'Navigation experience' },
@@ -13,18 +13,17 @@ export const SCENES = [
 const control = (id, label, rect, action = 'pending') => ({ id, label, rect, action })
 
 export const HOME_CONTROLS = [
-  control('play', 'Play Game', [114, 560, 224, 54], 'continue'),
-  control('more', 'Game options', [347, 560, 50, 54]),
-  control('games', 'Games', [50, 20, 110, 44]),
-  control('media', 'Media', [180, 20, 100, 44]),
-  control('search', 'Search', [916, 18, 48, 48]),
-  control('settings', 'System settings', [986, 18, 48, 48]),
-  control('user', 'User profile', [1056, 18, 48, 48]),
-  control('explore', 'Explore', [32, 83, 74, 74]),
-  control('gta6', 'Grand Theft Auto VI', [112, 80, 120, 120], 'continue'),
-  ...['Call of Duty', 'Grand Theft Auto V', 'The Sims 4', 'Destiny 2', 'Modern Warfare', 'Modern Warfare II', 'Call of Duty WWII', 'Warzone', 'Battlefield', 'Game library']
-    .map((name, index) => control(`tile-${index}`, name, [238 + index * 76, 83, 72, 74])),
-  control('friends', 'Friends who play', [114, 655, 338, 65]),
+  control('play', 'Play Game', [114, 576, 224, 52], 'continue'),
+  control('more', 'Game options', [347, 576, 50, 52]),
+  control('games', 'Games', [50, 28, 110, 50]),
+  control('media', 'Media', [180, 28, 100, 50]),
+  control('search', 'Search', [916, 30, 48, 48]),
+  control('settings', 'System settings', [986, 30, 48, 48]),
+  control('user', 'User profile', [1056, 30, 48, 48]),
+  control('gta6', 'Grand Theft Auto VI', [110, 94, 124, 125], 'continue'),
+  control('friends', 'Friends who play', [114, 666, 265, 68]),
+  control('friend-options', 'Friend options', [383, 695, 43, 39]),
+  control('fullscreen', 'Fullscreen', [1170, 622, 65, 65]),
 ]
 
 export function sceneControls(scene) {

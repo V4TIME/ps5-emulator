@@ -1,17 +1,19 @@
 # GTA 6 — Emulator (Prank)
 
 A fan-made, recording-backed PS5-style interface. The supplied 82.416-second,
-1280×720 recording is the interface artwork; transparent buttons sit over its
-original controls. No replacement footage or stock backgrounds are shown.
+1280×720 recording and supplied home-screen photo are the interface artwork;
+transparent buttons sit over their original controls. No replacement footage
+or stock backgrounds are shown.
 
 **Unofficial fan project. Not affiliated with Rockstar Games or Sony. It does
 not actually run or emulate GTA VI.**
 
 ## Current experience
 
-- Starts on the supplied recording's game-library frame.
+- Starts on the supplied home-screen photo, with only the GTA tile visible.
 - Play Game advances playback; setup screens pause until Continue is pressed.
-- Back returns to the previous checkpoint.
+- Back returns to the previous checkpoint. During loading/playback it cancels
+  the operation and restores the current checkpoint; at home Android Back exits.
 - Navigation arrows select the three recorded navigation choices.
 - Settings on Finish Setup opens the recorded control-scheme screen.
 - Unimplemented controls display **Update in progress**.
@@ -21,8 +23,9 @@ not actually run or emulate GTA VI.**
 
 The seven checkpoints are at **0, 42, 58, 62, 70, 78 and 82.3 seconds**:
 home, navigation, UI text size, subtitles, brightness, finish setup and settings.
-Hit areas are defined in source-video coordinates in `src/system/recording.js`.
-The video remains uncropped at 16:9, with letterboxing where needed.
+Hit areas are defined in source-artwork coordinates in `src/system/recording.js`.
+The video remains uncropped at 16:9; the home photo retains its original
+1280×751 proportions. Both use letterboxing where needed.
 
 ## Android APK
 
@@ -31,9 +34,9 @@ WebView intercepts an internal `https://appassets.androidplatform.net` origin
 and reads those files directly from the APK. **It does not start a localhost
 web server or depend on the deployed website.**
 
-- Version: **1.2** (`versionCode 3`)
+- Version: **1.4** (`versionCode 5`)
 - Android: **7.0+** (`minSdk 24`), landscape orientation
-- Committed APK: [`public/ps5-emulator.apk`](public/ps5-emulator.apk)
+- Audited debug APK: [`public/ps5-emulator.apk`](public/ps5-emulator.apk)
 - Build output: `android/app/build/outputs/apk/debug/app-debug.apk`
 - Signature: Android debug key; release signing is required for production distribution.
 
@@ -41,6 +44,21 @@ web server or depend on the deployed website.**
 npm install
 npm run apk
 ```
+
+Home and its Play button do not wait for Android to decode a video frame.
+On Play, Android loads the bundled recording into a local Blob (about 11 MB)
+to avoid WebView's separate media-loader path. Loading failures show recovery
+controls rather than remaining on Loading indefinitely.
+Loading and seeking time out after 20 seconds; recovery discards failed media
+before retrying. Backgrounding cancels loading or rewinds to the current
+checkpoint, without automatically resuming. The native package requests no
+Internet permission and blocks navigation outside its bundled HTTPS origin.
+Android 13+ predictive Back and older Android Back dispatch through the same
+React-aware handler.
+
+Launcher and browser icons are derived from your supplied logo in
+`public/gta6-logo.jpg`, not a substitute VI-only mark. Regenerate them with
+`python3 scripts/make-icons.py` (requires Pillow on the build host).
 
 The APK build script uses the local Android SDK, Gradle and JDK. Set `JAVA_HOME`
 and `GRADLE_BIN` if their paths differ from the script's defaults. The video is
@@ -51,12 +69,33 @@ stored uncompressed and served with byte ranges for checkpoint seeking.
 ```bash
 node scripts/check-recording.mjs
 npm run build
+npm run apk
+npm run check:native
+npm run check:artifact
+npm run check:apk
 ```
 
-The coordinate check validates 58 named, in-bounds, nonoverlapping hit areas.
-Browser checks previously verified the full checkpoint flow and pixel identity
-between paused screens and decoded recording frames at 1280×720. Physical
-Android device testing remains outstanding.
+The coordinate check validates 49 named, in-bounds, nonoverlapping hit areas.
+The packaged-app suite verifies mouse/touch checkpoint flows, source-frame
+identity, scaled coordinates, input, lifecycle and deliberately injected media
+failures. It reads the APK ZIP and serves responses in memory, not over a
+listening server. Playwright is a build-host tool, not an app dependency; its
+default location is `/home/kali/website-audit/package.json`. Override that with
+`PLAYWRIGHT_MODULE=/absolute/path/to/package.json` where needed. Python artifact
+and image checks require Pillow; native range checks use `JAVA_HOME` or the
+documented local JDK default.
+
+Packaged-browser evidence defaults to `/tmp/opencode/gta6-final-audit/`; use
+`AUDIT_OUT` to choose another location and `APK_PATH` to test a saved candidate.
+`AUDIT_GROUP` accepts `regression`, `edge`, `flow`, or `realtime` (or `all` by
+default); `AUDIT_FILTER` narrows the selected checks. The artifact report defaults
+to `/tmp/opencode/gta6-final-artifact.json` and always inspects the current local
+APK. Physical Android behavior is a separate
+acceptance gate: Chromium simulations do not execute Android's WebView loader,
+Activity callbacks, TalkBack, or hardware media decoder.
+
+See [`reviews/TODO.audit.md`](reviews/TODO.audit.md) for the detailed checklist
+and [`reviews/AUDIT.md`](reviews/AUDIT.md) for findings, evidence and limitations.
 
 ## Website builds
 

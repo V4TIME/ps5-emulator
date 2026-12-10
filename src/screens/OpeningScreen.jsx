@@ -1,62 +1,171 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSystem } from '../system/SystemContext.jsx'
-import { SCENES, HOME_CONTROLS, sceneControls } from '../system/recording.js'
+import { SCENES, HOME_CONTROLS, HOME_SIZE, sceneControls } from '../system/recording.js'
 
 const VIDEO = `${import.meta.env.BASE_URL}gta6-opening.mp4`
+const HOME_IMAGE = `${import.meta.env.BASE_URL}gta6-home.jpg`
+const IS_NATIVE = navigator.userAgent.includes('GTA6EmulatorApp')
 
 export default function OpeningScreen({ onComplete }) {
   const { notify } = useSystem()
   const videoRef = useRef(null)
   const frameRef = useRef(null)
   const pendingRef = useRef(null)
+  const blobRef = useRef(null)
+  const loadAbortRef = useRef(null)
+  const statusRef = useRef('paused')
+  const sceneRef = useRef(0)
   const [scene, setScene] = useState(0)
-  const [status, setStatus] = useState('loading')
+  // Android may defer loadeddata until a user presses Play. Never gate the
+  // supplied home image or its Play button on video preloading.
+  const [status, setStatus] = useState('paused')
   const [navigation, setNavigation] = useState(0)
   const [buffering, setBuffering] = useState(false)
 
+  const changeStatus = useCallback((next) => {
+    statusRef.current = next
+    setStatus(next)
+  }, [])
+
+  const changeScene = useCallback((next) => {
+    sceneRef.current = next
+    setScene(next)
+  }, [])
+
+  const stop = useCallback(() => {
+    loadAbortRef.current?.abort()
+    loadAbortRef.current = null
+    pendingRef.current = null
+    videoRef.current?.pause()
+    setBuffering(false)
+  }, [])
+
+  const home = useCallback((resetSource = false) => {
+    changeStatus('paused')
+    changeScene(0)
+    stop()
+    setNavigation(0)
+    const video = videoRef.current
+    if (resetSource) {
+      video.removeAttribute('src')
+      video.load()
+      if (blobRef.current) URL.revokeObjectURL(blobRef.current)
+      blobRef.current = null
+      if (!IS_NATIVE) video.src = VIDEO
+    } else if (video.readyState >= 1) {
+      video.currentTime = 0
+    }
+  }, [changeScene, changeStatus, stop])
+
+  const fail = useCallback(() => {
+    changeStatus('error')
+    stop()
+  }, [changeStatus, stop])
+
+  useEffect(() => () => {
+    loadAbortRef.current?.abort()
+    videoRef.current?.pause()
+    if (blobRef.current) URL.revokeObjectURL(blobRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (!(status === 'seeking' || (status === 'playing' && buffering))) return undefined
+    const timer = window.setTimeout(() => {
+      fail()
+    }, 20000)
+    return () => window.clearTimeout(timer)
+  }, [status, buffering, fail])
+
   const unavailable = useCallback(() => notify('Update in progress'), [notify])
 
-  const seek = useCallback((time, nextScene = scene) => {
+  const seek = useCallback((time, nextScene = sceneRef.current) => {
     const video = videoRef.current
     if (!video) return
-    video.pause()
-    if (Math.abs(video.currentTime - time) < 0.001 && video.readyState >= 2) {
-      setScene(nextScene)
-      setStatus('paused')
+    if (nextScene === 0) return home()
+    changeStatus('seeking')
+    stop()
+    if (video.readyState < 1) return fail()
+    if (Math.abs(video.currentTime - time) < 0.001 && video.readyState >= 2 && !video.seeking) {
+      changeScene(nextScene)
+      changeStatus('paused')
       return
     }
-    pendingRef.current = nextScene
-    setBuffering(false)
-    setStatus('seeking')
-    video.currentTime = time
-  }, [scene])
+    pendingRef.current = { scene: nextScene, time }
+    try {
+      video.currentTime = time
+    } catch {
+      fail()
+    }
+  }, [changeScene, changeStatus, home, stop, fail])
+
+  const handleEnded = useCallback(() => {
+    const video = videoRef.current
+    const atNaturalEnd = video?.ended
+      || (video?.duration > 0 && video.currentTime >= video.duration - 0.05)
+    if (!atNaturalEnd || statusRef.current !== 'playing') return
+    if (sceneRef.current === SCENES.length - 2) seek(SCENES.at(-1).time, SCENES.length - 1)
+    else fail()
+  }, [seek, fail])
 
   const back = useCallback(() => {
-    if (scene === 0) return unavailable()
+    const scene = sceneRef.current
+    if (statusRef.current === 'error') {
+      home(true)
+      return 'handled'
+    }
+    if (statusRef.current !== 'paused') {
+      setNavigation(0)
+      seek(SCENES[scene].time, scene)
+      return 'handled'
+    }
+    if (scene === 0) return 'exit'
     const previous = scene - 1
     setNavigation(0)
     seek(SCENES[previous].time, previous)
-  }, [scene, seek, unavailable])
+    return 'handled'
+  }, [seek, home])
 
   const play = useCallback(async () => {
+    const scene = sceneRef.current
     const video = videoRef.current
-    if (!video || status !== 'paused') return
+    if (!video || statusRef.current !== 'paused' || document.hidden) return
     if (scene === SCENES.length - 1) return onComplete()
     // Orientation locking requires fullscreen and is not supported in every browser.
     // The Android activity is landscape; browsers that reject this retain letterboxing.
-    if (window.matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) {
+    if (!IS_NATIVE && window.matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) {
       frameRef.current?.closest('.app')?.requestFullscreen?.().then(() => {
         window.screen.orientation?.lock?.('landscape').catch(() => {})
       }).catch(() => {})
     }
-    setStatus('playing')
+    changeStatus('playing')
+    setBuffering(true)
+    const controller = new AbortController()
+    loadAbortRef.current = controller
     try {
+      if (IS_NATIVE && !blobRef.current) {
+        // A local Blob avoids Android WebView's separate media/range loader.
+        // shortcut: buffers the supplied 11 MB clip; stream if the clip grows.
+        const response = await fetch(VIDEO, { signal: controller.signal })
+        if (!response.ok) throw new Error('Recording could not be read')
+        const blob = await response.blob()
+        if (controller.signal.aborted) return
+        if (!blob.size) throw new Error('Recording is empty')
+        blobRef.current = URL.createObjectURL(blob)
+        video.src = blobRef.current
+      }
+      if (controller.signal.aborted) return
       await video.play()
-    } catch {
-      setStatus('paused')
-      notify('Tap Play Game or Continue to resume')
+    } catch (error) {
+      // Superseded work must never change the state of a newer operation.
+      if (controller.signal.aborted || loadAbortRef.current !== controller) return
+      if (error.name === 'NotAllowedError' || error.name === 'AbortError') {
+        seek(SCENES[scene].time, scene)
+        notify('Tap Play Game or Continue to resume')
+      } else {
+        fail()
+      }
     }
-  }, [scene, status, onComplete, notify])
+  }, [onComplete, notify, changeStatus, seek, fail])
 
   // Decode to the target frame before exposing its hit areas. Video-frame callbacks
   // follow media time; timers alone can race decoding or background throttling.
@@ -86,34 +195,42 @@ export default function OpeningScreen({ onComplete }) {
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.defaultPrevented || event.target?.closest('button, input')) return
-      if (event.key === 'Enter' || event.key === ' ') {
+      if (event.defaultPrevented || event.target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (event.key === 'Escape' || event.key === 'Backspace') {
+        event.preventDefault()
+        if (!event.repeat) back()
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        if (event.repeat) return event.preventDefault()
+        if (event.target?.closest('button')) return
         event.preventDefault()
         play()
-      } else if (event.key === 'Escape' || event.key === 'Backspace') {
-        event.preventDefault()
-        if (status === 'paused') back()
       }
     }
-    const onVisibility = () => {
-      if (document.hidden && status === 'playing') {
-        seek(SCENES[scene].time)
+    const suspend = () => {
+      if (videoRef.current?.ended || videoRef.current?.currentTime >= videoRef.current?.duration - 0.05) {
+        handleEnded()
+        return
+      }
+      if (statusRef.current === 'playing' || statusRef.current === 'seeking') {
+        setNavigation(0)
+        seek(SCENES[sceneRef.current].time)
       }
     }
+    const onVisibility = () => { if (document.hidden) suspend() }
     window.addEventListener('keydown', onKey)
     document.addEventListener('visibilitychange', onVisibility)
-    window.__gtaBack = () => {
-      if (status === 'paused') back()
-      return 'handled'
-    }
+    window.__gtaBack = back
+    window.__gtaPause = suspend
     return () => {
       window.removeEventListener('keydown', onKey)
       document.removeEventListener('visibilitychange', onVisibility)
       delete window.__gtaBack
+      delete window.__gtaPause
     }
-  }, [back, play, scene, seek, status])
+  }, [back, handleEnded, play, scene, seek, status])
 
   const activate = (action) => {
+    if (statusRef.current !== 'paused') return
     if (action === 'continue') return play()
     if (action === 'back') return back()
     if (action === 'settings' && scene === 5) return seek(82.3, 6)
@@ -127,6 +244,8 @@ export default function OpeningScreen({ onComplete }) {
   }
 
   const controls = scene === 0 ? HOME_CONTROLS : sceneControls(scene)
+  const showHome = scene === 0 && status === 'paused'
+  const frameHeight = showHome ? HOME_SIZE[1] : 720
 
   return (
     <section
@@ -136,31 +255,42 @@ export default function OpeningScreen({ onComplete }) {
       data-checkpoint={scene}
       data-status={status}
       data-scene={SCENES[scene].id}
+      aria-busy={status === 'seeking' || (status === 'playing' && buffering)}
     >
       <div className="video-stage">
-        <div className="video-frame opening-frame">
+        <div className={`video-frame opening-frame${showHome ? ' opening-frame--home' : ''}`}>
           <video
             ref={videoRef}
             className="opening-video"
-            src={VIDEO}
+            src={IS_NATIVE ? undefined : VIDEO}
+            poster={HOME_IMAGE}
             preload="auto"
             playsInline
-            onLoadedData={() => setStatus((current) => current === 'loading' ? 'paused' : current)}
             onSeeked={() => {
-              if (pendingRef.current === null) return
-              setScene(pendingRef.current)
+              const pending = pendingRef.current
+              const video = videoRef.current
+              if (!pending || video.seeking || Math.abs(video.currentTime - pending.time) > 0.04) return
+              changeScene(pending.scene)
               pendingRef.current = null
-              setStatus('paused')
+              changeStatus('paused')
             }}
-            onWaiting={() => setBuffering(true)}
-            onPlaying={() => setBuffering(false)}
-            onCanPlay={() => setBuffering(false)}
-            onEnded={() => {
-              if (scene === SCENES.length - 1) seek(82.3, 6)
-              else setStatus('error')
+            onWaiting={() => { if (statusRef.current === 'playing') setBuffering(true) }}
+            onPlaying={() => {
+              if (videoRef.current.paused) return
+              if (statusRef.current !== 'playing' || document.hidden) {
+                videoRef.current.pause()
+                if (document.hidden) window.__gtaPause?.()
+              } else setBuffering(false)
             }}
-            onError={() => setStatus('error')}
+            onPause={() => {
+              if (statusRef.current !== 'playing' || !videoRef.current.paused) return
+              if (videoRef.current.ended || videoRef.current.currentTime >= videoRef.current.duration - 0.05) handleEnded()
+              else window.__gtaPause?.()
+            }}
+            onEnded={handleEnded}
+            onError={() => { if (videoRef.current.error && (statusRef.current !== 'paused' || sceneRef.current !== 0)) fail() }}
           />
+          {showHome && <img className="recording-home" src={HOME_IMAGE} alt="" draggable="false" />}
           {status === 'paused' && (
             <div className="opening-hotspots" aria-label={`${SCENES[scene].label} controls`}>
               {controls.map(({ id, label, action, rect }) => (
@@ -170,7 +300,7 @@ export default function OpeningScreen({ onComplete }) {
                   className="opening-hotspot"
                   aria-label={label}
                   data-control={id}
-                  style={{ left: `${rect[0] / 12.8}%`, top: `${rect[1] / 7.2}%`, width: `${rect[2] / 12.8}%`, height: `${rect[3] / 7.2}%` }}
+                  style={{ left: `${rect[0] / 12.8}%`, top: `${rect[1] / frameHeight * 100}%`, width: `${rect[2] / 12.8}%`, height: `${rect[3] / frameHeight * 100}%` }}
                   onClick={() => activate(action)}
                 />
               ))}
@@ -178,11 +308,11 @@ export default function OpeningScreen({ onComplete }) {
           )}
           {status === 'error' && (
             <div className="recording-error" role="alert">
-              <p>The supplied recording could not be loaded.</p>
-              <button className="btn btn--primary" onClick={() => { setStatus('loading'); videoRef.current?.load() }}>Retry video</button>
+              <p>The supplied recording could not be loaded. Return home and tap Play Game to retry.</p>
+              <button className="btn btn--primary" onClick={() => home(true)}>Return home</button>
             </div>
           )}
-          {(status === 'loading' || (status === 'playing' && buffering)) && (
+          {(status === 'seeking' || (status === 'playing' && buffering)) && (
             <span className="recording-loading" role="status">Loading…</span>
           )}
         </div>

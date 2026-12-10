@@ -1,7 +1,7 @@
 {
   "name": "gta6-cloud-prank",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
@@ -9,6 +9,10 @@
     "build:app": "APP_BUILD=1 vite build --outDir dist-app",
     "preview": "vite preview --host 0.0.0.0",
     "apk": "bash scripts/build-apk.sh",
+    "check:recording": "node scripts/check-recording.mjs",
+    "check:apk": "node scripts/check-apk.mjs",
+    "check:native": "bash scripts/check-native.sh",
+    "check:artifact": "python3 scripts/check-artifact.py",
     "deploy:pages": "npm run build && rm -rf docs && cp -r dist docs"
   },
   "dependencies": {

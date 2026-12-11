@@ -33,7 +33,7 @@ with ZipFile(apk) as archive:
     check(archive.testzip() is None, "APK ZIP integrity")
     native_code = b"\n".join(archive.read(name) for name in archive.namelist()
                              if re.fullmatch(r"classes\d*\.dex", name))
-    check(b"GTA6EmulatorApp/1.5" in native_code, "compiled native code contains the v1.5 app identity")
+    check(b"GTA6EmulatorApp/1.6" in native_code, "compiled native code contains the v1.6 app identity")
     check(all(token in native_code for token in [b"onRenderProcessGone", b"onReceivedSslError",
               b"setAllowFileAccessFromFileURLs", b"setAllowUniversalAccessFromFileURLs",
               b"setJavaScriptCanOpenWindowsAutomatically", b"setSupportMultipleWindows",
@@ -95,9 +95,9 @@ gradle = (root / "android/app/build.gradle").read_text()
 java = (root / "android/app/src/main/java/com/v4time/ps5emulator/MainActivity.java").read_text()
 package = json.loads((root / "package.json").read_text())
 lock = json.loads((root / "package-lock.json").read_text())
-check("versionCode 6" in gradle and "versionName '1.5'" in gradle and "GTA6EmulatorApp/1.5" in java
-      and package["version"] == lock["version"] == lock["packages"][""]["version"] == "1.5.0",
-      "package/lock/native version metadata agree on v1.5, code 6")
+check("versionCode 7" in gradle and "versionName '1.6'" in gradle and "GTA6EmulatorApp/1.6" in java
+      and package["version"] == lock["version"] == lock["packages"][""]["version"] == "1.6.0",
+      "package/lock/native version metadata agree on v1.6, code 7")
 for code in ["setAllowFileAccess(false)", "setAllowContentAccess(false)",
              "setAllowFileAccessFromFileURLs(false)", "setAllowUniversalAccessFromFileURLs(false)",
              "setJavaScriptCanOpenWindowsAutomatically(false)", "setSupportMultipleWindows(false)",
@@ -120,6 +120,9 @@ check('"\\\"handled\\\"".equals(value)' in java, "native Back checks exact handl
 check("OnBackInvokedCallback" in java and "registerOnBackInvokedCallback" in java
       and "enableOnBackInvokedCallback" in manifest,
       "Android 13+ predictive Back is routed to the same React-aware handler")
+check("if (web != null) web.setVisibility(View.VISIBLE);" in java
+      and "exitFullscreen();\n    if (web != null) {\n      root.removeView(web);\n      web.destroy();" in java,
+      "native source guards late fullscreen cleanup and detaches WebView before destruction")
 configured_aapt = os.environ.get("AAPT2_BIN")
 sdk_root = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
 aapt_candidates = [
@@ -132,8 +135,8 @@ aapt = next((candidate for candidate in aapt_candidates if candidate and Path(ca
 if not aapt:
     raise SystemExit("AAPT2_BIN is not set and no aapt2 executable was found")
 badging = subprocess.check_output([aapt, "dump", "badging", str(apk)], text=True)
-check("name='com.v4time.ps5emulator' versionCode='6' versionName='1.5'" in badging,
-      "compiled APK package/version metadata matches v1.5, code 6")
+check("name='com.v4time.ps5emulator' versionCode='7' versionName='1.6'" in badging,
+      "compiled APK package/version metadata matches v1.6, code 7")
 check("minSdkVersion:'24'" in badging and "targetSdkVersion:'35'" in badging,
       "compiled APK SDK levels 24/35")
 check("uses-permission" not in badging, "compiled APK requests no device/network permissions")
@@ -154,7 +157,7 @@ active = "\n".join(value.decode() for name, value in bundled.items() if name.end
 check(not re.search(r"AIza[\w-]{25,}|sk-[\w-]{24,}|\d{8,12}:[\w-]{25,}", active),
       "no common API/bot credential patterns in active JavaScript")
 report = {
-    "artifact": str(apk), "version": "1.5", "versionCode": 6, "size": apk.stat().st_size,
+    "artifact": str(apk), "version": "1.6", "versionCode": 7, "size": apk.stat().st_size,
     "sha256": sha(apk.read_bytes()), "webFileCount": len(bundled), "recordingSeconds": seconds,
     "assets": {name: sha((root / "public" / name).read_bytes()) for name in ["gta6-home.jpg", "gta6-logo.jpg", "gta6-opening.mp4"]},
     "checks": checks,

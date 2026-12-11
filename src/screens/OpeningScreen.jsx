@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSystem } from '../system/SystemContext.jsx'
 import { SCENES, HOME_CONTROLS, HOME_SIZE, sceneControls } from '../system/recording.js'
 
@@ -15,6 +15,8 @@ export default function OpeningScreen({ onComplete }) {
   const loadAbortRef = useRef(null)
   const statusRef = useRef('paused')
   const sceneRef = useRef(0)
+  const keyboardRef = useRef(false)
+  const focusRef = useRef(null)
   const [scene, setScene] = useState(0)
   // Android may defer loadeddata until a user presses Play. Never gate the
   // supplied home image or its Play button on video preloading.
@@ -41,6 +43,7 @@ export default function OpeningScreen({ onComplete }) {
   }, [])
 
   const home = useCallback((resetSource = false) => {
+    focusRef.current = null
     changeStatus('paused')
     changeScene(0)
     stop()
@@ -68,13 +71,16 @@ export default function OpeningScreen({ onComplete }) {
     if (blobRef.current) URL.revokeObjectURL(blobRef.current)
   }, [])
 
-  useEffect(() => {
-    if (!(status === 'seeking' || (status === 'playing' && buffering))) return undefined
-    const timer = window.setTimeout(() => {
-      fail()
-    }, 20000)
-    return () => window.clearTimeout(timer)
-  }, [status, buffering, fail])
+  useLayoutEffect(() => {
+    if (!keyboardRef.current) return
+    const control = focusRef.current?.scene === scene ? focusRef.current.control : null
+    const target = status === 'error' ? '.recording-error button'
+      : status === 'paused' ? `[data-control="${control || (scene === 0 ? 'play' : scene === SCENES.length - 1 ? 'back' : 'continue')}"]` : null
+    if (target) {
+      frameRef.current?.querySelector(target)?.focus({ preventScroll: true })
+      focusRef.current = null
+    }
+  }, [scene, status])
 
   const unavailable = useCallback(() => notify('Update in progress'), [notify])
 
@@ -82,6 +88,7 @@ export default function OpeningScreen({ onComplete }) {
     const video = videoRef.current
     if (!video) return
     if (nextScene === 0) return home()
+    if (keyboardRef.current) focusRef.current = { scene: sceneRef.current, control: document.activeElement?.dataset.control }
     changeStatus('seeking')
     stop()
     if (video.readyState < 1) return fail()
@@ -90,7 +97,7 @@ export default function OpeningScreen({ onComplete }) {
       changeStatus('paused')
       return
     }
-    pendingRef.current = { scene: nextScene, time }
+    pendingRef.current = { scene: nextScene, time, startedAt: performance.now() }
     try {
       video.currentTime = time
     } catch {
@@ -98,12 +105,33 @@ export default function OpeningScreen({ onComplete }) {
     }
   }, [changeScene, changeStatus, home, stop, fail])
 
+  const completeSeek = useCallback(() => {
+    const pending = pendingRef.current
+    const video = videoRef.current
+    if (statusRef.current !== 'seeking' || !pending || video.seeking
+      || video.readyState < 2 || Math.abs(video.currentTime - pending.time) > 0.04) return
+    changeScene(pending.scene)
+    pendingRef.current = null
+    changeStatus('paused')
+  }, [changeScene, changeStatus])
+
+  useEffect(() => {
+    if (status !== 'seeking') return undefined
+    const timer = window.setInterval(() => {
+      completeSeek()
+      if (statusRef.current === 'seeking' && pendingRef.current
+        && performance.now() - pendingRef.current.startedAt >= 20000) fail()
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [status, completeSeek, fail])
+
   const handleEnded = useCallback(() => {
     const video = videoRef.current
     const atNaturalEnd = video?.ended
       || (video?.duration > 0 && video.currentTime >= video.duration - 0.05)
     if (!atNaturalEnd || statusRef.current !== 'playing') return
-    if (sceneRef.current === SCENES.length - 2) seek(SCENES.at(-1).time, SCENES.length - 1)
+    const next = sceneRef.current + 1
+    if (SCENES[next] && video.duration >= SCENES[next].time) seek(SCENES[next].time, next)
     else fail()
   }, [seek, fail])
 
@@ -173,29 +201,47 @@ export default function OpeningScreen({ onComplete }) {
     if (status !== 'playing') return undefined
     const video = videoRef.current
     const target = SCENES[scene + 1].time
+    const operation = loadAbortRef.current
+    let lastTime = video.currentTime
+    let lastProgressAt = performance.now()
     let callback
     let cancelled = false
+    const active = () => !cancelled && statusRef.current === 'playing'
+      && sceneRef.current === scene && loadAbortRef.current === operation && !operation?.signal.aborted
     const tick = () => {
-      if (cancelled) return
+      if (!active()) return
       if (video.currentTime >= target - 1 / 60) {
         seek(target, scene + 1)
         return
       }
-      callback = video.requestVideoFrameCallback
-        ? video.requestVideoFrameCallback(tick)
-        : requestAnimationFrame(tick)
+      if (video.currentTime > lastTime + 0.001) {
+        lastTime = video.currentTime
+        lastProgressAt = performance.now()
+        setBuffering(false)
+      } else if (performance.now() - lastProgressAt >= 20000) fail()
     }
-    tick()
+    const frame = () => {
+      tick()
+      if (!active()) return
+      callback = video.requestVideoFrameCallback
+        ? video.requestVideoFrameCallback(frame)
+        : requestAnimationFrame(frame)
+    }
+    // WebView can lose frame callbacks or stall without a waiting event.
+    const timer = window.setInterval(tick, 100)
+    frame()
     return () => {
       cancelled = true
+      window.clearInterval(timer)
       if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(callback)
       else cancelAnimationFrame(callback)
     }
-  }, [scene, status, seek])
+  }, [scene, status, seek, fail])
 
   useEffect(() => {
     const onKey = (event) => {
       if (event.defaultPrevented || event.target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      keyboardRef.current = true
       if (event.key === 'Escape' || event.key === 'Backspace') {
         event.preventDefault()
         if (!event.repeat) back()
@@ -217,12 +263,15 @@ export default function OpeningScreen({ onComplete }) {
       }
     }
     const onVisibility = () => { if (document.hidden) suspend() }
+    const onPointer = () => { keyboardRef.current = false }
     window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onPointer)
     document.addEventListener('visibilitychange', onVisibility)
     window.__gtaBack = back
     window.__gtaPause = suspend
     return () => {
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onPointer)
       document.removeEventListener('visibilitychange', onVisibility)
       delete window.__gtaBack
       delete window.__gtaPause
@@ -266,14 +315,9 @@ export default function OpeningScreen({ onComplete }) {
             poster={HOME_IMAGE}
             preload="auto"
             playsInline
-            onSeeked={() => {
-              const pending = pendingRef.current
-              const video = videoRef.current
-              if (!pending || video.seeking || Math.abs(video.currentTime - pending.time) > 0.04) return
-              changeScene(pending.scene)
-              pendingRef.current = null
-              changeStatus('paused')
-            }}
+            onSeeked={completeSeek}
+            onLoadedData={completeSeek}
+            onCanPlay={completeSeek}
             onWaiting={() => { if (statusRef.current === 'playing') setBuffering(true) }}
             onPlaying={() => {
               if (videoRef.current.paused) return

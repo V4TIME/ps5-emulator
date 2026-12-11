@@ -7,17 +7,21 @@
 - Each item includes date + "Do instead".
 
 ## Execution & Validation (Highest Priority)
-1. **[2026-12-09] Separate browser evidence from device verification**
+1. **[2026-12-11] Regress fixes against the packaged baseline**
+   Do instead: save the prior APK, prove each new test fails on that exact artifact, rebuild, repeat the targeted regressions, then run the full suite against the final APK hash.
+2. **[2026-12-11] Video callbacks and media events can go missing or arrive late**
+   Do instead: independently poll media-time progress and decoded seek state; check active scene/operation identity before accepting late frame callbacks; fail safely on silent stalls.
+3. **[2026-12-09] Separate browser evidence from device verification**
    Do instead: fix and regress loading cancellation, lifecycle and Back input against the packaged app; keep physical Android checks explicitly blocked until hardware is available.
-2. **[2026-12-10] Natural media end emits pause before ended**
+4. **[2026-12-10] Natural media end emits pause before ended**
    Do instead: keep natural-end pauses out of lifecycle suspension and recover the next exact checkpoint even when frame callbacks miss the last frames; regress with suppressed callbacks against the old APK.
-3. **[2026-12-10] Audit evidence must identify the tested artifact**
+5. **[2026-12-10] Audit evidence must identify the tested artifact**
    Do instead: save each final run in a fresh directory with its APK hash, record failures as well as reruns, reject empty test selections, and derive lint totals from the actual report.
-4. **[2026-12-09] Verify the recording-backed console**
+6. **[2026-12-09] Verify the recording-backed console**
    Do instead: test Play Game, Continue, Back, recorded navigation choices and pending-control notices in landscape; compare screenshots to decoded source frames.
-5. **[2026-12-09] Validate the packaged app, not just development source**
+7. **[2026-12-09] Validate the packaged app, not just development source**
    Do instead: rebuild the APK, verify its signature and bundled video hash, then exercise the production build at mobile and desktop sizes.
-6. **[2026-12-09] Media source changes reset playbackRate in tests**
+8. **[2026-12-09] Media source changes reset playbackRate in tests**
    Do instead: set defaultPlaybackRate as well as playbackRate before loading an accelerated test clip; demonstrate regressions against the saved old APK before claiming fixes.
 
 ## Shell & Command Reliability

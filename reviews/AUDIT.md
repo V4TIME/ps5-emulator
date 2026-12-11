@@ -1,8 +1,12 @@
 # GTA 6 recorded-console APK — engineering audit
 
-**Audit date:** 10 December 2026
+**Audit history began:** 10 December 2026
 
-**Candidate:** v1.5 / Android versionCode 6
+**Latest APK audit:** 11 December 2026
+
+**Current candidate:** v1.6 / Android versionCode 7
+
+**Historical audited candidate:** v1.5 / Android versionCode 6
 
 **Workspace:** `/home/kali/gta6-prank`
 
@@ -12,16 +16,15 @@
 
 ## Executive finding
 
-The app-only completion pass built v1.5 from installed tools and cached
+The app-only completion pass built v1.6 from installed tools and cached
 dependencies using Gradle offline with SDK downloads disabled. It finishes the
-native security/renderer-loss changes that had previously remained unbuilt,
-fixes the unavailable `BuildConfig` reference, and gives the APK a new version
-code so it can be distinguished from v1.4. The UI/assets are byte-identical to
-the published v1.4 bundle: no new menus, game functionality, or prank payoff is
-claimed. Current verification is **32/32 packaged-app checks, 55/55 artifact
-checks, 35/35 native range assertions**, and **0 lint errors / 8 reviewed
-warnings**. No searches or remote downloads were used in this completion pass;
-only the approved git publication may use the network. See section 9.
+native hardening and fixes six reproduced playback/input defects against v1.5.
+The app source/assets remain the supplied-photo/recording experience; no new
+menus, real game functionality or prank payoff is claimed. Current verification
+is **40/40 packaged-app checks, 56/56 artifact checks, 35/35 native range
+assertions**, and **0 lint errors / 8 reviewed warnings**. No searches or remote
+downloads were used; only approved git publication uses the network. See
+section 10.
 
 The earlier v1.4 audit is retained below for the playback-fix history:
 
@@ -61,8 +64,9 @@ items remain unchecked rather than being misrepresented as passes.
 5. Native orientation is landscape. No skip opening or separate player tools.
 6. The APK must be self-contained; no localhost server, Telegram, deployed site
    or third-party playback is required at runtime.
-7. Do not restore the Rickroll payoff, regenerate deployed `docs/`, commit,
-   push, deploy or introduce production signing without approval.
+7. Do not restore the deferred payoff, regenerate deployed `docs/`, deploy or
+   introduce production signing without approval. Repository publication is
+   allowed under the owner's later direction.
 8. Finish local fixes and audit before responding. Do not claim hardware tests
    that this environment cannot perform.
 9. Latest owner direction: publishing is allowed, but network searching and
@@ -175,6 +179,12 @@ installability does not imply the same offline guarantee as the bundled APK.
 | B14 | High | Natural video end could emit `pause` before `ended`, causing the final frame callback to be missed and leaving the flow at Finish setup | Natural-end detection now accepts ended/duration-near-end state before suspension; three pause/ended ordering regressions pass |
 | B15 | Medium | Follow-up native hardening was not built; `BuildConfig.DEBUG` failed compilation because BuildConfig generation is disabled | Use the installed application's debuggable flag; verify the built DEX contains the new settings/renderer callback and manifest blocks cleartext |
 | B16 | Low | Old and updated candidates shared version 1.4/code 5; build commands could download tools | v1.5/code 6 across package/lock/Gradle/UA and tests; installed Vite invocation, Gradle offline and SDK downloads disabled |
+| B17 | High | `requestVideoFrameCallback` could be lost and playback ended before the next checkpoint; no independent poll noticed | A media-time poll complements frame callbacks; full flow with deliberately missing callbacks reaches every exact checkpoint |
+| B18 | High | Decoder could stall without emitting `waiting`/`stalled`, leaving playback indefinite | Independent progress watchdog fails safely after 20 seconds; silent-stall/return-home/retry regression |
+| B19 | High | `seeked` before decoded data exposed controls too early, while a missing completion event stranded the seek | `readyState >= 2` and target-time validation; independent completion poll; both early and missing event regressions |
+| B20 | Medium | A late frame callback could race synchronous Back and mark the wrong checkpoint | Frame callback validates scene, operation identity and abort state before changing screens; reproduction fails on v1.5, passes on v1.6 |
+| B21 | Medium | Keyboard focus was lost after scene/option changes and error recovery | Keyboard-origin focus restoration for primary/back/error controls and preservation of the selected navigation arrow; focus regressions |
+| B22 | Medium | Android fullscreen cleanup could call into a destroyed WebView and left attached views during Activity destruction | Null-safe fullscreen restoration; exit fullscreen and detach WebView before destroy; static/compiled check (physical execution blocked) |
 
 The earlier home-photo correction and native Blob-loading workaround were retained,
 not reverted. Their original physical-Android symptom is **not** declared resolved
@@ -304,25 +314,29 @@ Re-run from the project root with
 These are not unchecked local coding tasks hidden behind an “all done” label.
 They are explicit boundaries of the available execution environment. At audit
 completion no commit, push, deployed-docs regeneration or publication had occurred.
-The owner subsequently approved committing and pushing the audited changes on
-10 December 2026. That approval does not include Pages regeneration, deployment,
-or production signing.
+The owner subsequently approved committing and pushing the audited changes: v1.5
+was published on 10 December 2026, and the repeated v1.6 verification on
+11 December 2026 authorizes publishing that build. That approval does not include
+Pages regeneration, deployment, or production signing.
 
-## 8. Audited artifact identity
+## 8. Current audited artifact identity (v1.6)
 
 | Field | Value |
 | --- | --- |
 | Local APK | `public/ps5-emulator.apk` |
 | Gradle output | `android/app/build/outputs/apk/debug/app-debug.apk` (identical bytes) |
 | Application ID | `com.v4time.ps5emulator` |
-| Version | **1.5**, code **6**, UA `GTA6EmulatorApp/1.5` |
-| Size | 11,670,064 bytes |
+| Version | **1.6**, code **7**, UA `GTA6EmulatorApp/1.6` |
+| Size | 11,730,029 bytes |
 | Bundled web inventory | 18 files, exactly equal to `dist-app` |
-| SHA-256 | `e270fb4e2210a14f84fe9f01da15f6724308a02529ef57a2fe4c60818aa093ad` |
-| Signature | v2 valid, one RSA-2048 Android debug signer; same certificate as published v1.4 and saved v1.3 |
+| SHA-256 | `df924f63f47ca08826c143370f668d53a5b37c7d837d79277d5b316af5bda9da` |
+| Signature | v2 valid, one RSA-2048 Android debug signer; same certificate as published v1.5/v1.4 and saved v1.3 |
 | Signer certificate SHA-256 | `c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51` |
 | Permissions | None in compiled manifest |
-| Publication | Git commit/push approved 10 December 2026; Pages deployment and production signing remain deferred |
+| Publication | v1.5 published as `ec00790`; v1.6 prepared for publication on 11 December 2026. Pages deployment and production signing remain deferred |
+
+Historical published v1.5 identity: version 1.5 / code 6, 11,670,064 bytes,
+SHA-256 `e270fb4e2210a14f84fe9f01da15f6724308a02529ef57a2fe4c60818aa093ad`.
 
 Unchanged supplied-asset SHA-256 values:
 
@@ -371,3 +385,52 @@ For portability, a compact current verification record is committed at
 local. The installed app is still a supplied-photo/recording prank interface,
 not GTA VI emulation. Unimplemented menus still say **Update in progress**;
 the deferred ending and physical-device acceptance are not claimed complete.
+
+## 10. Repeated v1.6 bug-fix and recheck loop
+
+### Reproduced failures against the saved v1.5 APK
+
+`/tmp/opencode/gta6-v1.6-audit.KKW0pt/v1.5-baseline.apk` is byte-identical to
+the published v1.5 file, SHA-256
+`e270fb4e2210a14f84fe9f01da15f6724308a02529ef57a2fe4c60818aa093ad`.
+Before fixing production code, targeted regressions exposed:
+
+| Bug | v1.5 result | v1.6 correction and later verification |
+| --- | --- | --- |
+| Lost video-frame callbacks skip checkpoints / finish at the end in error | Fail | Poll media time independently, reject stale operations; all six setup checkpoints pass with frame callbacks suppressed |
+| Silent decoder stall without waiting events | Fail (test demonstrated `playing` indefinitely) | Progress watchdog bounds it and exposes usable Return home/retry |
+| Back during playback races a pending frame callback | Fail | Validate callback's scene and exact play operation after Back/abort |
+| Seeked event before decoded data exposes the scene | Fail; `readyState=1` and target time still showed paused controls | Require decoded data (`readyState >= 2`) and matching target |
+| Omitted `seeked`/`loadeddata`/`canplay` strands completed seek | Fail | Poll current media facts and complete only at target/decoded readiness |
+| Keyboard focus lost after Continue, Back or arrow selection | Fail | Restore focus to the primary action/recovery button and retain selected navigation arrow |
+
+The focused regression batch passed **7/7** after the first fix. An expanded
+full run then uncovered a test-fixture interaction with the natural-end `pause`
+event; the fixture was corrected to suppress only the fallback poll during
+that one ordering test, and all three natural-end orderings passed afterward.
+A second pass found the missing-seek-completion case and keyboard arrow focus;
+each was fixed and rechecked. On final v1.6 APK:
+
+- Full packaged suite: **40/40** at
+  `/tmp/opencode/gta6-v1.6-audit.KKW0pt/final-full/results.json`.
+- New audit regressions repeated: **8/8** at
+  `/tmp/opencode/gta6-v1.6-audit.KKW0pt/final-audit-repeat/results.json`.
+- Complete suite repeated on 11 December 2026: **40/40** at
+  `/tmp/opencode/gta6-verify-20261211-020042/full/results.json`, same SHA-256.
+- Artifact: **56/56**, report at `/tmp/opencode/gta6-v1.6-audit.KKW0pt/artifact.json`.
+- Source coordinate validation: **49** named/in-bounds/non-overlapping controls.
+- Native byte-range and bounded-stream checks: **35/35**.
+- Android lint: **0 errors, 8 reviewed warnings**; counts derived from the XML report.
+- Signature is valid v2 with the same debug certificate as v1.5, permitting update.
+- Original supplied home image, logo and video hashes are unchanged; `docs/` was
+  not rebuilt and no site server was started.
+
+An initially incorrect APK comparison inspected only `classes.dex`; the native
+Activity resides in `classes2.dex`. The check was changed to inspect every DEX
+file. The first expanded suite then failed its pause-ordering assertion because
+the new fallback poll made the synthetic pause unobservable; this was a fixture
+issue, not a user-flow failure, and all three genuine event-order tests passed
+on rerun. Full details (including failed first runs) remain in the local audit
+directory above. Physical Android tests remain blocked by the unavailable
+compatible device/emulator; native renderer recovery and actual WebView event
+delivery must not be represented as hardware-verified.

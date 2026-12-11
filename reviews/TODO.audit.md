@@ -3,7 +3,7 @@
 Scope: finish the supplied-recording Android app in `/home/kali/gta6-prank`,
 fix reproducible defects, rebuild and re-audit the APK. The owner now approves
 git publication, but forbids searches/downloads; keep websites/deployment and
-the deferred prank out of scope. Current candidate: v1.5/code 6. Updated evidence
+the deferred prank out of scope. Current candidate: v1.6/code 7. Updated evidence
 and the final verdict belong in `AUDIT.md`.
 
 Legend: `[x]` verified or explicitly dispositioned; `[ ]` outstanding.
@@ -101,7 +101,7 @@ For future maintainers: checks operate on the finished artifact, not only source
 - [x] P01 Add reproducible packaged-APK regression test without adding runtime dependencies or a listening server.
 - [x] P02 Demonstrate seven bugs fail on saved v1.3; demonstrate three queued-event failures on first v1.4 candidate.
 - [x] P03 Build website and native production bundles successfully without regenerating deployed docs.
-- [x] P04 Build updated local v1.5 APK with versionCode 6 and matching package/lock/UA metadata using installed tools offline.
+- [x] P04 Build updated local v1.6 APK with versionCode 7 and matching package/lock/UA metadata using installed tools offline.
 - [x] P05 Verify APK ZIP integrity, v2 signature, signer compatibility, metadata and reproducible asset inventory.
 - [x] P06 Verify every assets/www entry equals dist-app and provided asset hashes are unchanged.
 - [x] P07 Verify downloadable APK equals Gradle output and no recursive APK is bundled.
@@ -113,6 +113,8 @@ For future maintainers: checks operate on the finished artifact, not only source
 - [x] P13 Complete native security/renderer changes, correct unavailable BuildConfig use, and verify their presence in all compiled DEX files (not just classes.dex).
 - [x] P14 Rerun 32 packaged checks, 55 artifact checks and 35 native assertions on the exact v1.5 APK; record lint 0 errors/8 warnings and unchanged signer.
 - [x] P15 Use installed Vite and Gradle offline with SDK downloads disabled; no online search, dependency audit/install, or asset retrieval under the latest restriction.
+- [x] P16 Reproduce missed frame, silent decoder stall, early/missing seek event, stale Back/frame callback and keyboard-focus bugs against saved v1.5; patch, rebuild and verify on v1.6.
+- [x] P17 Repeat final exact-APK suite: 40/40 packaged checks, 56 artifact checks, 35 native assertions, lint 0 errors/8 reviewed warnings; a second 8/8 targeted race/seek/focus pass passed. Exact identity is `reviews/verification-v1.6.json`.
 
 ## 8. Final reconciliation loop
 For the owner: receive a professional audit, not another unfinished checklist. Depends on all local checks above.

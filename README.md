@@ -34,7 +34,7 @@ WebView intercepts an internal `https://appassets.androidplatform.net` origin
 and reads those files directly from the APK. **It does not start a localhost
 web server or depend on the deployed website.**
 
-- Version: **1.5** (`versionCode 6`); same application ID and debug signer as v1.4
+- Version: **1.6** (`versionCode 7`); same application ID and debug signer as v1.5
 - Android: **7.0+** (`minSdk 24`), landscape orientation
 - Audited debug APK: [`public/ps5-emulator.apk`](public/ps5-emulator.apk)
 - Build output: `android/app/build/outputs/apk/debug/app-debug.apk`
@@ -56,16 +56,18 @@ Internet permission and blocks navigation outside its bundled HTTPS origin.
 Android 13+ predictive Back and older Android Back dispatch through the same
 React-aware handler.
 
-v1.5 completes native hardening: explicit cleartext rejection, file-URL and popup
-restrictions, WebView debugging limited to debuggable packages, and renderer-loss
-cleanup that closes the Activity safely. The source artwork and available menus
-are unchanged; this is not a new game screen or a real emulator.
+v1.6 fixes missed media-frame/seek-completion callbacks, recovers from silent
+decoder stalls, prevents stale frame callbacks from overriding Back, and
+preserves keyboard focus as recorded controls advance. Native hardening includes
+explicit cleartext rejection, file-URL and popup restrictions, debug-only WebView
+inspection, and renderer-loss cleanup. The supplied artwork and menus are not
+changed, and this remains a prank interface, not a real emulator.
 
 Launcher and browser icons are derived from your supplied logo in
 `public/gta6-logo.jpg`, not a substitute VI-only mark. Regenerate them with
 `python3 scripts/make-icons.py` (requires Pillow on the build host).
 
-The APK build script uses the local Android SDK, Gradle and JDK. Set `JAVA_HOME`
+The APK build script uses the installed Android SDK, Gradle and JDK. Set `JAVA_HOME`
 and `GRADLE_BIN` if their paths differ from the script's defaults. The video is
 stored uncompressed and served with byte ranges for checkpoint seeking.
 The APK build invokes installed Vite directly, runs Gradle with `--offline`,
@@ -85,8 +87,9 @@ npm run check:apk
 
 The coordinate check validates 49 named, in-bounds, nonoverlapping hit areas.
 The packaged-app suite verifies mouse/touch checkpoint flows, source-frame
-identity, scaled coordinates, input, lifecycle and deliberately injected media
-failures. It reads the APK ZIP and serves responses in memory, not over a
+identity, scaled coordinates, input, lifecycle, missing-frame/seek events,
+silent decoder stalls, focus recovery, and deliberately injected media failures.
+It reads the APK ZIP and serves responses in memory, not over a
 listening server. Playwright is a build-host tool, not an app dependency; its
 default location is `/home/kali/website-audit/package.json`. Override that with
 `PLAYWRIGHT_MODULE=/absolute/path/to/package.json` where needed. Python artifact
@@ -95,8 +98,8 @@ documented local JDK default.
 
 Packaged-browser evidence defaults to `/tmp/opencode/gta6-final-audit/`; use
 `AUDIT_OUT` to choose another location and `APK_PATH` to test a saved candidate.
-`AUDIT_GROUP` accepts `regression`, `edge`, `flow`, or `realtime` (or `all` by
-default); `AUDIT_FILTER` narrows the selected checks. The artifact report defaults
+`AUDIT_GROUP` accepts `flow`, `regression`, `edge`, `realtime`, or `audit` (or
+`all` by default); `AUDIT_FILTER` narrows the selected checks. The artifact report defaults
 to `/tmp/opencode/gta6-final-artifact.json` and always inspects the current local
 APK. Physical Android behavior is a separate
 acceptance gate: Chromium simulations do not execute Android's WebView loader,
@@ -104,6 +107,8 @@ Activity callbacks, TalkBack, or hardware media decoder.
 
 See [`reviews/TODO.audit.md`](reviews/TODO.audit.md) for the detailed checklist
 and [`reviews/AUDIT.md`](reviews/AUDIT.md) for findings, evidence and limitations.
+The exact v1.6 APK identity and final test totals are in
+[`reviews/verification-v1.6.json`](reviews/verification-v1.6.json).
 
 ## Website builds
 

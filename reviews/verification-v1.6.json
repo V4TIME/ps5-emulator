@@ -1,0 +1,56 @@
+{
+  "verifiedAt": "2026-12-11T02:19:56.955Z",
+  "artifact": "public/ps5-emulator.apk",
+  "applicationId": "com.v4time.ps5emulator",
+  "version": "1.6",
+  "versionCode": 7,
+  "sizeBytes": 11730029,
+  "sha256": "df924f63f47ca08826c143370f668d53a5b37c7d837d79277d5b316af5bda9da",
+  "bundledFileCount": 18,
+  "signing": {
+    "schemeV2Valid": true,
+    "certificateSha256": "c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51",
+    "sameCertificateAsV15": true
+  },
+  "build": {
+    "gradleOffline": true,
+    "androidSdkDownloadsDisabled": true,
+    "installedViteUsed": true,
+    "websiteBuiltOrDeployed": false,
+    "dependencyVersionsChanged": false
+  },
+  "checks": {
+    "packagedApp": { "passed": 40, "failed": 0, "group": "all" },
+    "newRaceSeekFocusRegressionRepeat": { "passed": 8, "failed": 0 },
+    "artifact": { "passed": 56, "failed": 0 },
+    "nativeRangeAndStream": { "passed": 35, "failed": 0 },
+    "sourceHitAreas": { "validated": 49, "outOfBounds": 0, "overlaps": 0 },
+    "androidLint": {
+      "errors": 0,
+      "warnings": 8,
+      "reviewedWarningTypes": {
+        "OldTargetApi": 1,
+        "UnusedAttribute": 1,
+        "DiscouragedApi": 1,
+        "IconLauncherShape": 5
+      }
+    }
+  },
+  "comparisonToV15": {
+    "v15Sha256": "e270fb4e2210a14f84fe9f01da15f6724308a02529ef57a2fe4c60818aa093ad",
+    "suppliedPhotoLogoAndVideoUnchanged": true,
+    "newRegressionCasesFailedOnV15ThenPassedOnV16": true
+  },
+  "sourceAssetSha256": {
+    "gta6-home.jpg": "6a35c07196bd6207b6613c0aeace849631aeebbc6b1d784d65896049529b2809",
+    "gta6-logo.jpg": "604f78c85fa13763f7fbd214e246fc58c1b77861d1bee760cafe1bd73273e33e",
+    "gta6-opening.mp4": "b4d3e88d8e1e358a8ac19fdca6aaa018a5a21139bf10044b5401586d615e7848"
+  },
+  "fullLocalEvidence": "/tmp/opencode/gta6-verify-20261211-020042",
+  "limitations": [
+    "Packaged tests use Chromium with files extracted from the APK in memory and do not execute Android WebView or Activity lifecycle.",
+    "Activity renderer-loss and Android media event delivery are not physical-device verified.",
+    "No searches, downloads, online dependency audit, or website deployment were run.",
+    "This is a debug-signed prank interface, not GTA VI emulation or a production-signed release."
+  ]
+}

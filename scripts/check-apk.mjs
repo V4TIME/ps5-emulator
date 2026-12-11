@@ -12,7 +12,7 @@ const apk = resolve(process.env.APK_PATH || 'public/ps5-emulator.apk')
 const out = process.env.AUDIT_OUT || '/tmp/opencode/gta6-final-audit'
 const group = process.env.AUDIT_GROUP || 'all'
 const filter = process.env.AUDIT_FILTER
-assert(['all', 'flow', 'regression', 'edge', 'realtime'].includes(group), `Unknown AUDIT_GROUP: ${group}`)
+assert(['all', 'flow', 'regression', 'edge', 'realtime', 'audit'].includes(group), `Unknown AUDIT_GROUP: ${group}`)
 const sha256 = createHash('sha256').update(await readFile(apk)).digest('hex')
 await mkdir(out, { recursive: true })
 const entries = execFileSync('python3', ['-c', `import zipfile,json,base64,sys
@@ -38,7 +38,7 @@ async function test(name, run) {
 
 async function usingApp(options, run) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 751 }, serviceWorkers: 'block', hasTouch: !!options.touch, isMobile: !!options.touch,
-    ...(options.native === false ? {} : { userAgent: 'Mozilla/5.0 Chrome/145.0.0.0 GTA6EmulatorApp/1.5' }) })
+    ...(options.native === false ? {} : { userAgent: 'Mozilla/5.0 Chrome/145.0.0.0 GTA6EmulatorApp/1.6' }) })
   const external = [], errors = [], media = []
   let mediaMode = options.mediaMode
   await context.route('**/*', async route => {
@@ -327,6 +327,9 @@ try {
           }, true)
           v.addEventListener('ended', () => { window.__endEvents.push('ended') }, true)
           v.requestVideoFrameCallback = () => 0
+          // Exercise real natural-end events even with the independent checkpoint poll.
+          const interval = window.setInterval
+          window.setInterval = (callback, delay, ...args) => delay === 100 ? 0 : interval(callback, delay, ...args)
           if (pauseMode === 'pause-first') v.playbackRate = 1
         }, pauseMode)
         await page.getByRole('button', { name: 'Continue', exact: true }).tap()
@@ -404,14 +407,20 @@ try {
     await test('stalled seek times out and late events cannot replace recovered home', () => usingApp({}, async page => {
       await navigation(page)
       await page.clock.install()
-      await page.locator('video').evaluate(v => { v.addEventListener('seeked', e => e.stopImmediatePropagation(), true) })
+      await page.locator('video').evaluate(v => {
+        v.addEventListener('seeked', e => e.stopImmediatePropagation(), true)
+        Object.defineProperty(v, 'readyState', { configurable: true, value: 1 })
+      })
       await page.getByRole('button', { name: 'Next navigation option', exact: true }).click()
       await page.locator('[data-status="seeking"]').waitFor()
       await page.clock.runFor(21000)
       await page.getByRole('alert').waitFor()
       await page.getByRole('button', { name: 'Return home', exact: true }).click()
       await waitScene(page, 'home')
-      await page.locator('video').evaluate(v => { for (const event of ['seeked', 'canplay', 'playing', 'waiting', 'error', 'ended']) v.dispatchEvent(new Event(event)) })
+      await page.locator('video').evaluate(v => {
+        delete v.readyState
+        for (const event of ['seeked', 'canplay', 'playing', 'waiting', 'error', 'ended']) v.dispatchEvent(new Event(event))
+      })
       await waitScene(page, 'home')
       assert.equal(await page.getByRole('status').count(), 0)
     }))
@@ -497,6 +506,132 @@ try {
       assert(await status.evaluate(el => document.fullscreenElement.contains(el)))
       await page.evaluate(() => document.exitFullscreen())
       await layout(page, 0, 1280, 720)
+    }))
+  }
+  if (group === 'all' || group === 'audit') {
+    await test('keyboard navigation arrows retain focus after changing their recorded option', () => usingApp({}, async page => {
+      await navigation(page)
+      const right = page.getByRole('button', { name: 'Next navigation option', exact: true })
+      await right.focus()
+      for (const time of [46, 54, 42]) {
+        await page.keyboard.press('Enter')
+        await waitScene(page, 'navigation')
+        assert(Math.abs(await videoTime(page) - time) < 0.02)
+        assert.equal(await page.evaluate(() => document.activeElement?.dataset.control), 'right')
+      }
+    }))
+    await test('synchronous Back and retry replace the playback watchdog', () => usingApp({}, async page => {
+      await page.locator('video').evaluate(v => { v.defaultPlaybackRate = v.playbackRate = 8 })
+      await start(page)
+      await page.waitForFunction(() => !document.querySelector('video').paused)
+      await page.evaluate(() => {
+        window.__gtaBack()
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      })
+      await waitScene(page, 'navigation')
+      assert(Math.abs(await videoTime(page) - 42) < 0.02)
+    }))
+    await test('decoder-ready seek that omits seeked eventually exposes the correct checkpoint', () => usingApp({}, async page => {
+      await navigation(page)
+      await page.locator('video').evaluate(v => {
+        for (const type of ['seeked', 'loadeddata', 'canplay']) v.addEventListener(type, event => event.stopImmediatePropagation(), true)
+      })
+      await page.getByRole('button', { name: 'Next navigation option', exact: true }).click()
+      await page.waitForFunction(() => {
+        const v = document.querySelector('video')
+        return !v.seeking && v.readyState >= 2 && v.currentTime === 46
+      })
+      await waitScene(page, 'navigation')
+      assert(Math.abs(await videoTime(page) - 46) < 0.02)
+    }))
+    await test('missed video-frame callbacks still stop at each recording checkpoint', () => usingApp({ touch: true }, async page => {
+      await page.locator('video').evaluate(v => { v.requestVideoFrameCallback = () => 0 })
+      await navigation(page)
+      for (const scene of SCENES.slice(2)) {
+        await page.getByRole('button', { name: 'Continue', exact: true }).tap()
+        await waitScene(page, scene.id)
+        assert(Math.abs(await videoTime(page) - scene.time) < 0.02)
+        assert(await page.locator('video').evaluate(v => v.paused))
+      }
+    }))
+    await test('silent decoder stall without waiting events has bounded recovery', () => usingApp({}, async page => {
+      await navigation(page)
+      await page.locator('video').evaluate(v => {
+        for (const type of ['waiting', 'stalled', 'pause']) v.addEventListener(type, event => event.stopImmediatePropagation(), true)
+      })
+      await page.clock.install()
+      await page.getByRole('button', { name: 'Continue', exact: true }).click()
+      await page.waitForFunction(() => !document.querySelector('video').paused)
+      await page.getByRole('status').waitFor({ state: 'hidden' })
+      await page.locator('video').evaluate(v => {
+        // Stop the decoder while retaining its reported playing facts, without waiting/stalled.
+        v.pause()
+        Object.defineProperty(v, 'paused', { configurable: true, value: false })
+        Object.defineProperty(v, 'currentTime', { configurable: true, value: 43 })
+        v.dispatchEvent(new Event('playing'))
+      })
+      await page.clock.runFor(22000)
+      await page.getByRole('alert').waitFor()
+      await page.locator('video').evaluate(v => { delete v.paused; delete v.currentTime })
+      await page.getByRole('button', { name: 'Return home', exact: true }).click()
+      await waitScene(page, 'home')
+      await navigation(page)
+    }))
+    await test('late frame callback cannot undo synchronous Android Back', () => usingApp({}, async page => {
+      await page.locator('video').evaluate(v => {
+        v.requestVideoFrameCallback = callback => { window.__queuedFrame = callback; return 0 }
+        v.cancelVideoFrameCallback = () => {}
+      })
+      await page.locator('video').evaluate(v => { v.defaultPlaybackRate = v.playbackRate = 8 })
+      await start(page)
+      await page.waitForFunction(() => !!window.__queuedFrame)
+      await page.locator('video').evaluate(v => {
+        window.__backResult = window.__gtaBack()
+        Object.defineProperty(v, 'currentTime', { configurable: true, value: 42 })
+        window.__queuedFrame()
+        delete v.currentTime
+      })
+      await waitScene(page, 'home')
+      assert.equal(await page.evaluate(() => window.__backResult), 'handled')
+    }))
+    await test('keyboard focus stays on the primary action at checkpoints and recovery', () => usingApp({}, async page => {
+      await page.locator('video').evaluate(v => { v.defaultPlaybackRate = v.playbackRate = 8 })
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Enter')
+      await waitScene(page, 'navigation')
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.control), 'continue')
+      await page.keyboard.press('Enter')
+      await waitScene(page, 'text')
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.control), 'continue')
+      await page.keyboard.press('Escape')
+      await waitScene(page, 'navigation')
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.control), 'continue')
+      await page.locator('video').evaluate(v => {
+        Object.defineProperty(v, 'error', { configurable: true, value: { code: 3 } })
+        v.dispatchEvent(new Event('error'))
+        delete v.error
+      })
+      const recover = page.getByRole('button', { name: 'Return home', exact: true })
+      await recover.waitFor()
+      assert(await recover.evaluate(button => button === document.activeElement))
+      await page.keyboard.press('Enter')
+      await waitScene(page, 'home')
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.control), 'play')
+    }))
+    await test('seeked before decoded data does not expose controls or disable recovery', () => usingApp({}, async page => {
+      await navigation(page)
+      await page.locator('video').evaluate(v => {
+        window.__seeked = 0
+        v.addEventListener('seeked', () => { window.__seeked++ }, true)
+        Object.defineProperty(v, 'readyState', { configurable: true, value: 1 })
+      })
+      await page.getByRole('button', { name: 'Next navigation option', exact: true }).click()
+      await page.waitForFunction(() => window.__seeked > 0)
+      assert.equal(await page.locator('section').getAttribute('data-status'), 'seeking')
+      assert.equal(await page.locator('.opening-hotspot').count(), 0)
+      await page.locator('video').evaluate(v => { delete v.readyState; v.dispatchEvent(new Event('loadeddata')) })
+      await waitScene(page, 'navigation')
+      assert(Math.abs(await videoTime(page) - 46) < 0.02)
     }))
   }
   if (group === 'all' || group === 'realtime') {

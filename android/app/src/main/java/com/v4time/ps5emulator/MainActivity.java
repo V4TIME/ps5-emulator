@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
   // The stable HTTPS origin serves only bundled files, never a localhost server.
   private static final String APP_HOST = "appassets.androidplatform.net";
   private static final String START_URL = "https://" + APP_HOST + "/index.html";
-  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.5";
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.6";
 
   private WebView web;
   private FrameLayout root;
@@ -302,7 +302,7 @@ public class MainActivity extends Activity {
     if (customView == null) return;
     root.removeView(customView);
     customView = null;
-    web.setVisibility(View.VISIBLE);
+    if (web != null) web.setVisibility(View.VISIBLE);
     if (customCallback != null) {
       customCallback.onCustomViewHidden();
       customCallback = null;
@@ -399,7 +399,9 @@ public class MainActivity extends Activity {
       getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
       backCallback = null;
     }
+    exitFullscreen();
     if (web != null) {
+      root.removeView(web);
       web.destroy();
       web = null;
     }

@@ -6,11 +6,12 @@ assert.ok(existsSync(file), 'missing console_core.wasm; build the release cdylib
 const core = new WebAssembly.Module(readFileSync(file))
 assert.deepEqual(WebAssembly.Module.imports(core), [])
 
-const defaults = [0, 0, 0, 17, 0, 0]
-const maxima = [2, 3, 3, 30, 1, 1]
+const defaults = [0, 0, 0, 17, 0, 0, 100, 0, 0, 0, 0, 1, 0]
+const maxima = [2, 3, 3, 30, 1, 1, 100, 1, 1, 1, 1, 2, 1]
 
 function launch(record = defaults) {
-  const { boot, get, send } = new WebAssembly.Instance(core).exports
+  const api = new WebAssembly.Instance(core).exports
+  const { boot, get, send } = api
   assert.equal(get(0), -1)
   assert.equal(send(0, 0), -1)
   assert.equal(boot(...record), 0)
@@ -18,8 +19,8 @@ function launch(record = defaults) {
   assert.ok(get(1) > 0)
   assert.equal(get(26), -1)
 
-  const prefs = (start = 10) => defaults.map((_, i) => get(start + i))
-  const snapshot = () => Array.from({ length: 26 }, (_, field) => get(field))
+  const prefs = (start = 10) => defaults.map((_, i) => get(start + (i < 6 ? i : i + 14)))
+  const snapshot = () => Array.from({ length: 63 }, (_, field) => get(field))
   function act(action, value = 0, route) {
     assert.equal(send(action, value), 0, `action ${action}(${value})`)
     if (route !== undefined) assert.equal(get(0), route)
@@ -41,7 +42,23 @@ function launch(record = defaults) {
     assert.deepEqual(prefs(20), expected)
     return token
   }
-  return { boot, get, send, prefs, act, reject, save }
+  function play() {
+    act(1, 0, 19)
+    assert.ok(get(61) > 0)
+    act(27, get(61), 2)
+  }
+  function finish(clip) {
+    assert.equal(get(60), clip)
+    const id = get(61)
+    assert.ok(id > 0 && !tokens.has(id))
+    tokens.add(id)
+    reject(28, id + 1)
+    reject(7); reject(6); reject(8); reject(9)
+    act(28, id)
+    assert.deepEqual([get(60), get(61)], [0, 0])
+    reject(28, id)
+  }
+  return { api, boot, get, send, prefs, act, reject, save, play, finish }
 }
 
 function games(record) {
@@ -52,7 +69,7 @@ function games(record) {
 
 // A callback carries its original attempt ID, even after a failure, retry or Back.
 {
-  const { get, send, act, reject } = launch()
+  const { get, send, act, reject, play, finish } = launch()
   const intro = get(1)
   reject(1)
   act(3, intro, 7)
@@ -63,7 +80,13 @@ function games(record) {
   reject(3, intro)
   act(0, 0, 1)
   reject(2, retry)
-  act(1, 0, 2)
+  act(1, 0, 19)
+  const old = get(61)
+  reject(1); reject(27, 0); reject(28, old)
+  act(0, 0, 1)
+  act(1, 0, 19)
+  reject(27, old)
+  act(27, get(61), 2)
   const first = get(1)
   reject(1)
   act(3, first, 8)
@@ -72,13 +95,14 @@ function games(record) {
   reject(3, first)
   act(0, 0, 1)
   reject(2, second)
-  act(1, 0, 2)
+  play()
   const third = get(1)
   assert.equal(new Set([intro, retry, first, second, third]).size, 5)
   reject(2, second)
   act(2, third, 3)
   reject(2, third)
   act(7)
+  finish(1)
   assert.equal(get(4), 1)
   act(0, 0, 1)
   assert.equal(get(10), 0)
@@ -87,7 +111,7 @@ function games(record) {
 
 // Setup drafts, save authorization, stale acknowledgements, and backwards review.
 {
-  const { get, boot, prefs, act, reject, save } = games()
+  const { get, boot, prefs, act, reject, save, finish } = games()
   act(14, 15, 15)
   act(5, 0, 3)
   const applied = [...defaults]
@@ -100,8 +124,10 @@ function games(record) {
     act(9, maxima[i])
     reject(7)
     act(6)
+    if (i < 2) finish([4, 11][i])
     assert.equal(get(4), maxima[i] - 1)
     act(7)
+    if (i < 2) finish([3, 10][i])
     assert.equal(get(4), maxima[i])
     assert.deepEqual(prefs(), applied)
     applied[i] = maxima[i]
@@ -126,10 +152,13 @@ function games(record) {
     assert.deepEqual(prefs(), applied)
     reject(10, retry)
     if (i === 0) {
+      finish(5)
       act(7)
+      finish(6)
       act(0, 0, 3)
       assert.equal(get(4), 2)
       act(10, save(8, 0, applied), 4)
+      finish(5)
       assert.equal(get(4), 0)
     }
   }
@@ -149,24 +178,27 @@ function games(record) {
 
 // A failed save can be cancelled or explicitly applied without any further writes.
 {
-  const { get, act, reject, save } = games()
-  act(1)
+  const { get, act, reject, save, play, finish } = games()
+  play()
   const opening = get(1)
   act(2, opening, 3)
   act(7)
-  const desired = [1, 0, 0, 17, 0, 0]
+  finish(1)
+  const desired = defaults.with(0, 1)
   const cancelled = save(8, 0, desired)
   assert.notEqual(opening, cancelled)
   reject(10, opening)
   act(11, cancelled)
   act(0, 0, 1)
   reject(10, cancelled)
-  act(1)
+  play()
   act(2, get(1), 3)
   assert.equal(get(4), 0)
   act(7)
+  finish(1)
   act(11, save(8, 0, desired))
   act(13, 0, 4)
+  finish(5)
   assert.equal(get(10), 1)
   assert.equal(get(3), 3)
   reject(8)
@@ -183,18 +215,19 @@ function games(record) {
 
 // Session-only choice after a Settings failure also controls the next opening.
 {
-  const { get, act, reject, save } = games()
+  const { get, act, reject, save, play, finish } = games()
   act(14, 12)
-  const write = save(19, 2, [2, 0, 0, 17, 0, 0])
+  const write = save(19, 2, defaults.with(0, 2))
   act(11, write)
   reject(0, 1)
   act(13, 0, 12)
   reject(10, write)
   act(0, 0, 1)
-  act(1)
+  play()
   act(2, get(1), 3)
   assert.equal(get(4), 2)
-  for (const route of [4, 5, 6, 9]) act(13, 0, route)
+  act(13, 0, 4); finish(5)
+  for (const route of [5, 6, 9]) act(13, 0, route)
   act(8, 0, 1)
   assert.equal(get(3), 3)
 }
@@ -214,38 +247,44 @@ for (const [i, max] of maxima.entries()) {
 }
 
 // Every settings group is independent; reset-all also changes future navigation drafts.
-for (const [tab, fields] of [[4], [4], [4], [3], [1, 2], [5]].entries()) {
-  const { get, prefs, act, reject, save } = games(maxima)
+for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 7], [8, 9, 12], [0]].entries()) {
+  const initial = maxima.with(6, 33)
+  const { get, prefs, act, reject, save, play } = games(initial)
   act(14, 12)
-  assert.equal(get(5), 3)
+  assert.equal(get(5), 6)
+  reject(25)
+  if (!fields) continue
   assert.equal(get(9), 0)
   act(15, tab)
   act(16, 4)
   act(18, 3)
   act(17)
   assert.deepEqual([get(5), get(6), get(7), get(8)], [tab, 4, 1, 3])
-  reject(15, 6)
+  reject(15, 10)
   reject(16, 5)
   reject(18, 4)
-  const reset = maxima.map((v, i) => fields.includes(i) ? defaults[i] : v)
+  const reset = initial.map((v, i) => fields.includes(i) ? defaults[i] : v)
   act(11, save(25, 0, reset))
   reject(26)
   act(10, save(12, 0, reset), 12)
   assert.deepEqual(prefs(), reset)
   act(10, save(26, 0, defaults), 12)
   assert.deepEqual(prefs(), defaults)
-  reject(19 + tab, -1)
-  reject(19 + tab, maxima[tab] + 1)
-  act(10, save(19 + tab, maxima[tab], defaults.with(tab, maxima[tab])))
+  for (const i of fields) {
+    const action = i < 6 ? 19 + i : 24 + i
+    reject(action, -1)
+    reject(action, maxima[i] + 1)
+    act(10, save(action, initial[i], prefs().with(i, initial[i])))
+  }
   act(0, 0, 1)
-  act(1)
+  play()
   act(2, get(1), 3)
-  assert.equal(get(4), tab === 0 ? 2 : 0)
+  assert.equal(get(4), tab === 9 ? 2 : 0)
 }
 
 // Only the documented routes can be opened. A replay is never a setup handoff.
 {
-  const { act, reject } = games()
+  const { act, reject, play } = games()
   for (const action of [-1, 5, 8, 15, 19, 25, 26, 27]) reject(action)
   for (const invalid of [-1, 1, 3, 9, 19]) reject(14, invalid)
   for (let panel = 10; panel <= 18; panel++) {
@@ -264,10 +303,75 @@ for (const [tab, fields] of [[4], [4], [4], [3], [1, 2], [5]].entries()) {
   }
   act(14, 11)
   act(14, 14)
-  act(1, 0, 2)
+  act(1, 0, 19); act(0, 0, 14)
+  play()
   act(0, 0, 14)
   act(0, 0, 11)
   act(0, 0, 1)
 }
 
-console.log('Live console Wasm: media, setup, storage, settings and panel checks passed')
+// A motion never changes the source until a matching completion. Back only cancels it.
+{
+  const { act, reject, get, finish, save } = games()
+  act(14, 15); act(5)
+  function step(clip, direction, from, to) {
+    act(direction); const old = get(61)
+    assert.deepEqual([get(60),get(4)], [clip, from])
+    act(0); assert.deepEqual([get(60),get(4)], [0, from])
+    act(direction); reject(28, old); finish(clip)
+    assert.equal(get(4), to)
+  }
+  step(1,7,0,1); step(3,7,1,2); step(4,6,2,1); step(2,6,1,0)
+  act(10,save(8,0,defaults),4); finish(5)
+  step(6,7,0,1); step(8,7,1,2); step(10,7,2,3)
+  step(11,6,3,2); step(9,6,2,1); step(7,6,1,0)
+  act(10,save(8,0,defaults),5); act(0,0,4); assert.equal(get(60),0)
+}
+for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
+  const { act, get, save } = games(prefs)
+  act(14,15); act(5); act(10,save(8,0,prefs),4)
+  assert.deepEqual([get(60), get(4)], [0, prefs[1]])
+  if (prefs[8]) { act(7); assert.deepEqual([get(60), get(4)], [0,1]) }
+}
+
+// Select a game by alias, then check that only the opening has a Play route.
+{
+  const { api, act, reject, get } = games()
+  function input(value) {
+    api.query_clear()
+    for (const c of value) api.query_push(c.codePointAt(0))
+  }
+  const text = len => new TextDecoder().decode(new Uint8Array(api.memory.buffer, api.game_ptr(), len))
+  const name = i => text(api.player_name(i))
+  const count = api.game_count()
+  assert(count >= 12)
+  const titles = Array.from({length:count},(_,i) => {
+    assert(api.game_field(i,1) > 0 && api.game_field(i,2) > 0)
+    return text(api.game_field(i,0))
+  })
+  assert.equal(titles[0],'Grand Theft Auto VI')
+  for (const q of ['gta6','G.T.A 6',' GTA vi ','Grand Theft Auto 6','theft']) {
+    input(q); assert.equal(api.game_matches(0),1,q)
+  }
+  for (const [q,title] of [['RDR2','Red Dead Redemption 2'],['minecraft','Minecraft'],['gta 5','Grand Theft Auto V']]) {
+    input(q); assert.equal(api.game_matches(titles.indexOf(title)),1); assert.equal(api.game_matches(0),0)
+  }
+  act(14,11); reject(37,-1); reject(37,count); act(37,1,14); assert.equal(get(62),1); reject(1)
+  act(0,0,11); act(0,0,1); act(14,14); assert.equal(get(62),0); act(0)
+  act(14,15); act(14,17); act(0,0,15); act(0)
+  assert.equal(api.player_active(),-1)
+  for (const invalid of ['', '  ', '✨'.repeat(21), '😀'.repeat(11)]) {
+    input(invalid); assert.equal(api.player_create(),-1)
+  }
+  input('பாலா'); assert.equal(api.player_restore(6,0),-1); assert.equal(api.player_restore(0,2**count),-1)
+  assert.equal(api.player_restore(3,1),0); assert.equal(api.player_switch(0),0)
+  input('  Mira  '); assert.equal(api.player_create(),0); assert.equal(name(1),'Mira')
+  assert.equal(api.player_active(),1); assert.equal(api.player_favorite(2),0); assert.equal(api.player_style(5),0)
+  assert.equal(api.player_switch(-1),-1); assert.equal(api.player_style(6),-1); assert.equal(api.player_favorite(count),-1)
+  input('Sam'); assert.equal(api.player_rename(2),-1); assert.equal(api.player_rename(1),0)
+  assert.deepEqual([name(0),name(1),api.player_favorites(1),api.player_avatar(1)], ['பாலா','Sam',4,5])
+  assert.equal(api.player_switch(0),0); assert.equal(api.player_favorites(0),1); assert.equal(api.player_avatar(0),3)
+  assert.equal(api.player_favorite(0),0); assert.equal(api.player_favorites(0),0)
+  act(14,13); act(37,0,14); act(0,0,13)
+}
+console.log('Live console Wasm: launch, 11 motions, media, setup, 13 preferences, storage, panels, catalog and profiles passed')

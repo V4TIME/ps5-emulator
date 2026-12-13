@@ -157,6 +157,25 @@ run installed Vite, Gradle `--offline`, and disabled SDK downloads. They produce
 debug APK, not a production-signed store release; byte-identical rebuilds are not
 claimed.
 
+### Rust console core (host development)
+
+[`console-core`](crates/console-core/) is a dependency-free Rust library for
+the live console prototype. It decides which screen opens, handles playback
+attempts and tracks draft and saved navigation choices. The caller plays media
+and writes preferences. The Android preview above still uses the recorded UI;
+its build does not require Rust.
+
+Run from the repository root with a local Rust toolchain (tested on 1.100.0).
+The second command also requires Clippy.
+
+```bash
+cargo test --offline --locked --manifest-path crates/console-core/Cargo.toml
+cargo clippy --offline --locked --manifest-path crates/console-core/Cargo.toml --all-targets -- -D warnings
+```
+
+The tests supply playback events and storage results directly. They exercise
+the state machine without running a player or writing device preferences.
+
 ### Checks
 
 ```bash
@@ -193,6 +212,7 @@ regressions remain documented instead of being overwritten by a passing rerun.
 | `src/screens/OpeningScreen.jsx` | Recording-backed home/setup and lifecycle |
 | `src/system/recording.js` | Reviewed frame times and transparent hit areas |
 | `src/system/SystemContext.jsx` | Validated local preferences |
+| `crates/console-core/` | Standalone Rust state machine and host tests |
 | `android/` | Offline wrapper, range handling and exact-profile policy |
 | `public/` | Supplied media, real-alpha branding and downloadable APK |
 | `scripts/`, `scripts/fixtures/` | Offline build, artifact/JVM/browser tests and originals |

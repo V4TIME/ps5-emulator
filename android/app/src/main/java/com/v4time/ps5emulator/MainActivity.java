@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.res.AssetFileDescriptor;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -44,7 +45,7 @@ public class MainActivity extends Activity {
   // The stable HTTPS origin serves only bundled files, never a localhost server.
   private static final String APP_HOST = "appassets.androidplatform.net";
   private static final String START_URL = "https://" + APP_HOST + "/index.html";
-  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.8";
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.9";
 
   private WebView web;
   private FrameLayout root;
@@ -83,6 +84,14 @@ public class MainActivity extends Activity {
     settings.setUserAgentString(settings.getUserAgentString() + " " + APP_UA_TOKEN);
 
     web.setWebChromeClient(new WebChromeClient() {
+      @Override
+      public Bitmap getDefaultVideoPoster() {
+        // Keep the first frame black instead of WebView's grey play icon.
+        Bitmap poster = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        poster.eraseColor(Color.BLACK);
+        return poster;
+      }
+
       @Override
       public void onShowCustomView(View view, CustomViewCallback callback) {
         if (customView != null) {
@@ -316,6 +325,7 @@ public class MainActivity extends Activity {
     if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "text/javascript";
     if (lower.endsWith(".css")) return "text/css";
     if (lower.endsWith(".json")) return "application/json";
+    if (lower.endsWith(".wasm")) return "application/wasm";
     if (lower.endsWith(".webmanifest")) return "application/manifest+json";
     if (lower.endsWith(".png")) return "image/png";
     if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";

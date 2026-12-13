@@ -47,7 +47,13 @@ export async function checkControls(page) {
   assert.equal(await button('Local players').textContent(), 'Sam')
   await click('User profile')
   assert.equal(await nickname.inputValue(), 'Sam')
-  await click('Switch'); await click('Back')
+  await click('Switch')
+  assert.equal(await nickname.inputValue(), 'Anandha', 'Switch must retarget the profile editor')
+  await nickname.fill('Alex'); await click('Save name')
+  await page.getByText('Playing as Alex', { exact: true }).waitFor()
+  await page.getByText('Sam', { exact: true }).waitFor()
+  await click('Back'); await click('User profile')
+  await nickname.fill('Anandha'); await click('Save name'); await click('Back')
   assert.equal(await button('Local players').textContent(), 'Anandha')
 
   const title = 'Grand Theft Auto VI'
@@ -60,6 +66,12 @@ export async function checkControls(page) {
   await heading('Game options')
   assert.equal(await follow.getAttribute('href'), href)
   await click('Back')
+
+  await click(title); await click('Play Game')
+  await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0)
+  await page.evaluate(() => { window.__gtaPause(); window.__gtaResume() })
+  await button('Resume playback').waitFor()
+  await click('Back'); await heading(title); await click('Back')
 
   await click('Settings'); await pressed('Display')
   const slider = page.getByRole('slider', { name: 'App brightness' })

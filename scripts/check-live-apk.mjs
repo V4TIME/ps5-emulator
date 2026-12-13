@@ -186,6 +186,10 @@ try {
     if (width === 915) await checkMatte()
     else {
       assert.equal(await page.getByRole('link').count(), 0, 'No Follow overlay without a right margin')
+      await button('Artwork view').press('ArrowRight')
+      assert(await button('Media').evaluate(el => document.activeElement === el), 'Skip hidden Follow when wrapping forward')
+      await page.keyboard.press('ArrowLeft')
+      assert(await button('Artwork view').evaluate(el => document.activeElement === el), 'Skip hidden Follow when wrapping back')
       await tap('Game options')
       assert.equal(await page.getByRole('link').getAttribute('href'), 'https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z')
       await back(); await screen('games')

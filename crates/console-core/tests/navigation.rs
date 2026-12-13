@@ -431,6 +431,18 @@ fn session_only_apply_leaves_the_prior_successful_save_for_relaunch() {
 }
 
 #[test]
+fn unreadable_save_allows_session_only_setup_without_editing_the_default() {
+    let mut console = setup(Restore::Unreadable);
+    navigation(&console, Dynamic, Dynamic, SaveStatus::SessionOnly);
+    handled(&mut console, UseForSession);
+    games(&console, Dynamic, SaveStatus::SessionOnly);
+
+    enter(&mut console);
+    navigation(&console, Dynamic, Dynamic, SaveStatus::SessionOnly);
+    rejected(&mut console, &[Continue, Retry]);
+}
+
+#[test]
 fn invalid_or_unreadable_records_never_authorize_a_write() {
     // Only the test host holds bytes. The reducer receives the decoded scalars
     // or an explicit read failure, even when the old record has extra fields.

@@ -1,6 +1,6 @@
 # What changed
 
-[Download v1.8-preview.1](https://github.com/V4TIME/ps5-emulator/releases/download/v1.8-preview.1/ps5-emulator-v1.8-preview.1.apk) · [Older APKs and source](RELEASES.md#older-apks)
+[Android release status](RELEASES.md)
 
 ## v1.8-preview.1 · 13 Dec 2026
 
@@ -8,8 +8,6 @@
 - The navigation and text-size arrows now play short animations in both directions. The three reverse text-size clips are silent.
 - Returning to **Small** text shows the same preview each time. Back cancels a transition even if you switch apps and return later.
 - **Follow Me** opens [@anandha.apk](https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z) in Instagram or your browser. The console preview itself works offline and requests no Android permissions.
-
-[Release notes and test logs](https://github.com/V4TIME/ps5-emulator/releases/tag/v1.8-preview.1)
 
 ## Earlier test builds · No public APK
 

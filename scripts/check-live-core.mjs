@@ -253,6 +253,7 @@ for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 
   act(14, 12)
   assert.equal(get(5), 6)
   reject(25)
+  reject(26)
   if (!fields) continue
   assert.equal(get(9), 0)
   act(15, tab)

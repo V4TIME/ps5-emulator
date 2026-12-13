@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
   // The stable HTTPS origin serves only bundled files, never a localhost server.
   private static final String APP_HOST = "appassets.androidplatform.net";
   private static final String START_URL = "https://" + APP_HOST + "/index.html";
-  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/2.0";
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/2.0.1";
 
   private WebView web;
   private FrameLayout root;

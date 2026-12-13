@@ -92,7 +92,10 @@ export default function App({ runtime }) {
           <div className="row"><button className="primary" onClick={() => send('retryMedia')}>{route === 'startup-error' ? 'Retry startup' : 'Retry playback'}</button>
           <button aria-describedby={route === 'opening-error' ? 'restart-help' : undefined} onClick={() => send('back')}>{route === 'startup-error' ? 'Continue to home' : 'Start from beginning'}</button></div></section> :
         setupTitles[route] ? <Setup view={view} send={send}/> :
-        route === 'settings' ? <Settings view={view} send={send} confirmReset={() => setReset(true)}/> :
+        route === 'settings' ? <Settings view={view} send={send} confirmReset={({ currentTarget }) => {
+          focus.current.set(route, currentTarget.getAttribute('aria-label') || currentTarget.textContent)
+          setReset(true)
+        }}/> :
         <Library route={route} view={view} send={send} players={view.players} games={runtime.games} search={runtime.search}
           query={query} setQuery={setQuery}
           profile={(action,value) => runtime.profile(action,value,view)} watch={i => send('open','player',i)}/>}

@@ -1,4 +1,4 @@
-"""Offline Android v2.0 gate. Print one JSON report, including on failure."""
+"""Offline Android v2.0.1 gate. Print one JSON report, including on failure."""
 import hashlib
 import json
 import os
@@ -90,8 +90,8 @@ def inspect_android(apk, report):
     orientations = re.findall(r':screenOrientation\(0x0101001e\)=(\S+)', xml)
     report.update(package=package, versionCode=int(code), version=version,
                   permissions=permissions, screenOrientations=orientations)
-    if (package, version, code) != ('com.v4time.ps5emulator', '2.0', '11'):
-        errors.append('Expected com.v4time.ps5emulator v2.0 (versionCode 11)')
+    if (package, version, code) != ('com.v4time.ps5emulator', '2.0.1', '12'):
+        errors.append('Expected com.v4time.ps5emulator v2.0.1 (versionCode 12)')
     if permissions:
         errors.append('Compiled manifest must request no permissions')
     if (orientations != ['6'] or xml.count('E: activity ') != 1 or

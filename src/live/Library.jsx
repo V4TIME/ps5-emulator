@@ -67,7 +67,9 @@ function GameList({ indexes, games, send }) {
 
 function Profiles({ dashboard, players, profile, games, send }) {
   const { names, active, avatars, favorites } = players
-  const [editing, setEditing] = useState(dashboard && names[active] ? active : -1)
+  const defaultEditor = dashboard && names[active] ? active : -1
+  const [editing, setEditing] = useState(defaultEditor)
+  const editingOther = editing >= 0 && editing !== active
   const [nickname, setName] = useState(names[editing] || '')
   const [error, setError] = useState(false)
   const input = useRef(null)
@@ -89,14 +91,15 @@ function Profiles({ dashboard, players, profile, games, send }) {
   return <div className="hub-dashboard">
     <div>
       <div className="hub-identity"><Avatar index={avatars[active]}/><strong>{names[active] ? `Playing as ${names[active]}` : 'Add a nickname to this device.'}</strong></div>
+      {editingOther && <strong className="hub-identity" id="rename-target">Renaming {names[editing]}</strong>}
       <form className="row" onSubmit={submit}>
-        <input ref={input} aria-label="Nickname" autoComplete="off" placeholder="Nickname" maxLength={20} value={nickname} onChange={e => { setName(e.target.value); setError(false) }}/>
+        <input ref={input} aria-label="Nickname" aria-describedby={editingOther ? 'rename-target' : undefined} autoComplete="off" placeholder="Nickname" maxLength={20} value={nickname} onChange={e => { setName(e.target.value); setError(false) }}/>
         <button className="primary" disabled={!nickname.trim()}>{editing < 0 ? 'Add player' : 'Save name'}</button>
-        {editing >= 0 && <button type="button" onClick={() => edit(-1)}>Cancel</button>}
+        {editing >= 0 && <button type="button" onClick={() => edit(defaultEditor)}>Cancel</button>}
       </form>
       {error && <p role="alert">Couldn’t save this nickname. Try another name.</p>}
       {players.temporary && <p role="status">Player changes are kept for this session only.</p>}
-      {names[active] && <><h2>Avatar</h2><div className="hub-avatars">{portraits.map((_, i) =>
+      {names[active] && !editingOther && <><h2>Avatar</h2><div className="hub-avatars">{portraits.map((_, i) =>
         <button key={i} aria-label={`Avatar ${i + 1}`} aria-pressed={avatars[active] === i} onClick={() => profile('style', i)}><Avatar index={i}/></button>)}</div></>}
     </div>
     <div>

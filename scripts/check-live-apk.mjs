@@ -33,7 +33,7 @@ const errors = [], requests = []
 const storageKey = 'v4time-console-v3'
 const legacyKey = 'gta6-emulator-system-v1'
 const legacy = JSON.stringify({ schemaVersion: 1, setup: { navigation: 1, textSize: 1, subtitleSize: 2, brightness: 18 } })
-const page = await browser.newPage({ viewport: { width: 844, height: 390 }, userAgent: 'Chrome/145.0.0.0 GTA6EmulatorApp/2.0', hasTouch: true, isMobile: true })
+const page = await browser.newPage({ viewport: { width: 844, height: 390 }, userAgent: 'Chrome/145.0.0.0 GTA6EmulatorApp/2.0.1', hasTouch: true, isMobile: true })
 let broken = '', hold = '', release
 page.on('pageerror', e => errors.push(e.message))
 await page.route('**/*', async route => {

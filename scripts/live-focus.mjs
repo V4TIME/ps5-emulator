@@ -53,7 +53,17 @@ export async function checkFocus(page, shot) {
     document.activeElement.matches('.settings :is(button,input):enabled')),
     'ArrowDown must leave Volume for another control without changing its value')
 
-  await click('Reset all')
+  const reset = button('Reset all')
+  for (const dismissal of ['Cancel', 'Escape', 'host Back']) {
+    await reset.click()
+    check(await button('Cancel').evaluate(el => el === document.activeElement), 'Reset confirmation must focus Cancel')
+    if (dismissal === 'Cancel') await click('Cancel')
+    else if (dismissal === 'Escape') await page.keyboard.press('Escape')
+    else check(await page.evaluate(() => window.__gtaBack()) === 'handled', 'Reset confirmation must consume host Back')
+    check(await reset.evaluate(el => el === document.activeElement) && await reset.evaluate(hit),
+      `${dismissal}: restore visible focus to Reset all`)
+  }
+  await reset.click()
   await page.evaluate(() => {
     const write = Storage.prototype.setItem
     Storage.prototype.setItem = function () {
@@ -65,6 +75,7 @@ export async function checkFocus(page, shot) {
   await button('Retry').waitFor()
   check(await button('Retry').evaluate(el => el === document.activeElement), 'A failed reset must focus Retry, not session-only')
   await page.keyboard.press('Escape')
+  check(await reset.evaluate(el => el === document.activeElement), 'Back after a failed reset must restore focus to Reset all')
   await click('UI'); await click('Next text size'); await click('Next text size')
   // Fail just the XL preference write to exercise the actual session-only dialog.
   await page.evaluate(() => {

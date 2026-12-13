@@ -241,7 +241,7 @@ impl Live {
                     record[field] = DEFAULTS[field];
                 }
             }
-            26 => record = DEFAULTS,
+            26 if self.tab != 6 => record = DEFAULTS,
             _ => return Err(Rejected),
         }
         self.submit(record)

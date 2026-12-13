@@ -19,18 +19,20 @@ for (const file of ['ps5-startup.mp4', 'transitions/loading.mp4', 'transitions/l
 }
 assert(![...files.keys()].some(n => /gta6-home|gta6-opening|\.apk$|^sw\.js/.test(n)))
 const origin = 'https://appassets.androidplatform.net/'
-const browser = await chromium.launch()
+// MainActivity sets setMediaPlaybackRequiresUserGesture(false).
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
 const errors = [], requests = []
 const storageKey = 'v4time-console-v2'
 const legacyKey = 'gta6-emulator-system-v1'
 const legacy = JSON.stringify({ schemaVersion: 1, setup: { navigation: 1, textSize: 1, subtitleSize: 2, brightness: 18 } })
 const page = await browser.newPage({ viewport: { width: 844, height: 390 }, userAgent: 'Chrome/145.0.0.0 GTA6EmulatorApp/1.9', hasTouch: true, isMobile: true })
-let broken = ''
+let broken = '', hold = '', release
 page.on('pageerror', e => errors.push(e.message))
 await page.route('**/*', async route => {
   const url = route.request().url(), name = url.slice(origin.length)
   requests.push(name)
   if (!url.startsWith(origin) || !files.has(name)) { errors.push(url); return route.abort() }
+  if (name === hold) await new Promise(resolve => { release = resolve })
   if (broken === name) return route.fulfill({ status: 503, body: 'unavailable' })
   const data = files.get(name)
   const contentType = { wasm: 'application/wasm', js: 'text/javascript', html: 'text/html', css: 'text/css', jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png', mp4: 'video/mp4', woff2: 'font/woff2' }[name.split('.').pop()]
@@ -42,7 +44,7 @@ await page.route('**/*', async route => {
 await page.addInitScript(({ legacyKey, legacy }) => {
   if (!localStorage.getItem(legacyKey)) localStorage.setItem(legacyKey, legacy)
   const real = HTMLMediaElement.prototype.play
-  HTMLMediaElement.prototype.play = function () { this.playbackRate = 10; return real.call(this) }
+  HTMLMediaElement.prototype.play = function () { this.defaultPlaybackRate = this.playbackRate = 8; return real.call(this) }
 }, { legacyKey, legacy })
 page.setDefaultTimeout(16000)
 const button = name => page.getByRole('button', { name, exact: true })
@@ -53,20 +55,63 @@ const stored = key => page.evaluate(k => localStorage.getItem(k), key)
 const shot = name => page.screenshot({ path: `${out}/${name}.png` })
 let checks = 0
 function pass(name) { console.log(`PASS ${++checks} ${name}`) }
+async function blackWhileLoading(name) {
+  await page.waitForRequest(req => req.url() === origin + hold).catch(() => {})
+  await page.locator('video').waitFor({ state: 'attached' })
+  await shot(name)
+  const max = await page.evaluate(async base64 => {
+    const image = new Image(), canvas = document.createElement('canvas')
+    image.src = 'data:image/png;base64,' + base64
+    await image.decode()
+    canvas.width = image.width; canvas.height = image.height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(image, 0, 0)
+    return ctx.getImageData(0, 0, image.width, image.height).data.some((v,i) => i % 4 !== 3 && v !== 0)
+  }, readFileSync(`${out}/${name}.png`).toString('base64'))
+  assert.equal(max, false, 'All pixels must be black while loading')
+  assert.equal(await page.locator('[aria-busy=true]').count(), 1)
+  hold = ''; release()
+}
+async function checkMatte() {
+  const link = page.getByRole('link', { name: 'Follow me on Instagram' })
+  const bounds = await link.boundingBox()
+  const { width, height } = page.viewportSize()
+  assert(bounds && bounds.x >= (width + height * 16 / 9) / 2 - 0.5 && bounds.x + bounds.width <= width + 0.5 &&
+    bounds.height >= 44 && bounds.width >= 44, `Follow must fit the right black margin: ${JSON.stringify(bounds)}`)
+  assert.equal(await link.getAttribute('href'), 'https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z')
+}
 try {
-  await page.goto(origin + 'index.html')
+  hold = 'ps5-startup.mp4'
+  await Promise.all([blackWhileLoading('startup-load'), page.goto(origin + 'index.html')])
+  await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0)
+  const intro = await page.locator('video').evaluate(v => [v.duration, v.videoWidth, v.videoHeight, v.controls])
+  assert(Math.abs(intro[0] - 7.549) < .03)
+  assert.deepEqual(intro.slice(1), [1280,720,false])
   await screen('games')
+  assert.equal(requests.filter(n => n === 'ps5-startup.mp4').length, 1)
   assert.equal(await stored(legacyKey), legacy)
   assert.equal(await stored(storageKey), null)
   assert(!requests.some(n => n.includes('loading')))
-  assert.equal(await page.locator('a').getAttribute('href'), 'https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z')
+  await checkMatte()
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Play Game')
   await shot('home')
   pass('packaged Wasm boot, preserved old storage, no opening preload, real focused Home')
-  await tap('Play Game'); await screen('opening')
+  hold = 'transitions/loading.mp4'
+  await Promise.all([blackWhileLoading('opening-load'), button('Play Game').tap()]); await screen('opening')
   await page.evaluate(() => { window.retired = document.querySelector('video') })
   assert.equal(await back(), 'handled'); await screen('games')
-  await page.evaluate(() => window.retired.dispatchEvent(new Event('ended')))
+  await page.evaluate(() => { for (const event of ['ended','error']) window.retired.dispatchEvent(new Event(event)) })
+  broken = 'transitions/loading.mp4'
+  await tap('Play Game'); await screen('opening-error'); await tap('Start from beginning'); await screen('games')
+  await tap('Play Game'); await screen('opening-error'); broken = ''; await tap('Retry playback')
+  await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0)
+  await checkMatte(); await shot('playing')
+  const frame = await page.locator('video').evaluate(v => {
+    const b = v.getBoundingClientRect()
+    return [b.x + b.width/2, b.y + b.height/2, Math.min(b.width * 9/16, b.height), getComputedStyle(v).objectFit]
+  })
+  assert.deepEqual(frame, [422,195,390,'contain'])
+  await back(); await screen('games')
   await tap('Play Game'); await screen('opening'); await page.evaluate(() => window.__gtaPause())
   await tap('Resume playback'); await screen('navigation')
   assert(requests.includes('transitions/loading-page.mp4'))
@@ -76,15 +121,22 @@ try {
   pass('cancel, stale end, pause/resume, both opening clips, live draft discard')
   await tap('Game options'); await tap('Setup'); await screen('navigation')
   await page.getByText('Minimap & Compass (Dynamic)', { exact: true }).waitFor()
-  await tap('Next choice'); await tap('Continue'); await screen('text')
+  await tap('Next choice')
+  const box = await button('Continue').boundingBox()
+  for (let i = 0; i < 2; i++) await page.touchscreen.tap(box.x + box.width/2, box.y + box.height/2)
+  assert.equal(await page.locator('main').getAttribute('data-screen'), 'text', 'Double tap must not skip Text')
   await tap('Next choice'); await back(); await screen('navigation'); await tap('Continue')
   await page.getByText('Medium', { exact: true }).first().waitFor()
   await tap('Next choice'); await tap('Next choice'); await tap('Continue'); await screen('subtitles')
+  assert.equal(JSON.parse(await stored(storageKey)).setup.textSize, 3)
+  await page.setViewportSize({width:640,height:320}); await shot('xl-subtitles')
   await tap('Next choice'); await tap('Continue'); await screen('brightness')
   await tap('Restore default'); await tap('Continue'); await screen('finish')
+  await shot('xl-finish')
   await tap('Settings'); await screen('settings'); await shot('settings'); await tap('UI')
   await tap('Restore defaults'); await back(); await screen('finish'); await tap('Finish')
   await screen('games'); assert.equal(await back(), 'exit')
+  await page.setViewportSize({width:844,height:390})
   assert(await stored(storageKey)); assert.equal(await stored(legacyKey), legacy)
   pass('setup stages, scoped restore, settings returns to Finish, explicit exit')
   await page.reload(); await screen('games'); await tap('Game options'); await tap('Setup')
@@ -108,10 +160,17 @@ try {
   pass('search, profile roster, media and artwork')
   for (const [width,height] of [[640,320],[1280,751],[915,412]]) {
     await page.setViewportSize({width,height}); await shot(`home-${width}`)
-    const obscured = await page.locator('button, a').evaluateAll(nodes => nodes.filter(el => {
+    const obscured = await page.locator('button:visible, a:visible').evaluateAll(nodes => nodes.filter(el => {
       const r = el.getBoundingClientRect(); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
     }).map(el => el.outerHTML.slice(0,100)))
     assert.deepEqual(obscured, [])
+    if (width === 915) await checkMatte()
+    else {
+      assert.equal(await page.getByRole('link').count(), 0, 'No Follow overlay without a right margin')
+      await tap('Game options')
+      assert.equal(await page.getByRole('link').getAttribute('href'), 'https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z')
+      await back(); await screen('games')
+    }
   }
   pass('all Home targets reachable at three landscape sizes')
   await page.evaluate(k => localStorage.setItem(k, '{bad'), storageKey)
@@ -122,4 +181,13 @@ try {
   assert.equal(await button('Play Game').count(), 0)
   assert.deepEqual(errors, [])
   pass('startup recovery, corrupt data preserved and missing Wasm fails closed')
+} catch (error) {
+  await shot('failure')
+  console.error('Page at failure', await page.evaluate(() => {
+    const v = document.querySelector('video')
+    return { screen: document.querySelector('main')?.dataset.screen, visible: document.visibilityState,
+      phase: v?.parentNode.dataset.phase, time: v?.currentTime, duration: v?.duration, paused: v?.paused,
+      ended: v?.ended, state: v?.readyState, error: v?.error?.message, text: document.body.innerText.slice(0, 350) }
+  }), { errors, requests: requests.slice(-8) })
+  throw error
 } finally { await browser.close() }

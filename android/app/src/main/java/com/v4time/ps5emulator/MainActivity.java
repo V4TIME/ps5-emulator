@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
   // The stable HTTPS origin serves only bundled files, never a localhost server.
   private static final String APP_HOST = "appassets.androidplatform.net";
   private static final String START_URL = "https://" + APP_HOST + "/index.html";
-  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.9";
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/2.0";
 
   private WebView web;
   private FrameLayout root;
@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
   private WebChromeClient.CustomViewCallback customCallback;
   private OnBackInvokedCallback backCallback;
   private boolean webWasPaused;
+  private String safeEdges = "[0,0,0,0]";
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -160,6 +161,7 @@ public class MainActivity extends Activity {
       @Override
       public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);
+        applySafeEdges();
         hideSystemBars();
       }
     });
@@ -182,7 +184,12 @@ public class MainActivity extends Activity {
           }
         }
       }
-      view.setPadding(left, top, right, bottom);
+      // Padding the WebView itself shifts the video by half the cutout width.
+      String edges = "[" + left + "," + top + "," + right + "," + bottom + "]";
+      if (!edges.equals(safeEdges)) {
+        safeEdges = edges;
+        applySafeEdges();
+      }
       return insets;
     });
     root.addView(
@@ -199,6 +206,14 @@ public class MainActivity extends Activity {
     if (state == null || web.restoreState(state) == null) {
       web.loadUrl(START_URL);
     }
+  }
+
+  private void applySafeEdges() {
+    if (web == null) return;
+    web.evaluateJavascript("(function(px){if (!document.documentElement) return;"
+        + "['left','top','right','bottom'].forEach(function(edge,i){"
+        + "document.documentElement.style.setProperty('--native-'+edge,px[i]/window.devicePixelRatio+'px');"
+        + "});})(" + safeEdges + ");", null);
   }
 
   /**

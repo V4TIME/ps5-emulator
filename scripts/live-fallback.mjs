@@ -121,8 +121,31 @@ export async function checkFallback(page, shot) {
     await click('Back')
   }
 
+  // Failure of the secondary, detached seek must not erase a successful transition.
+  async function endpointFallback() {
+    const click = name => page.getByRole('button', { name, exact: true }).click()
+    await click('Game options'); await click('Setup')
+    await page.waitForFunction(() => document.querySelector('canvas')?.getContext('2d').getImageData(640, 100, 1, 1).data[3] === 255)
+    await page.evaluate(() => {
+      const proto = HTMLMediaElement.prototype
+      const src = Object.getOwnPropertyDescriptor(proto, 'src')
+      Object.defineProperty(proto, 'src', { ...src, set(value) {
+        if (this.isConnected) return src.set.call(this, value)
+        Object.defineProperty(proto, 'src', src)
+        this.addEventListener('error', () => { window.failedSeek = true }, { once: true })
+        src.set.call(this, 'data:video/mp4,invalid')
+      } })
+    })
+    await click('Next choice')
+    await page.waitForFunction(() => document.querySelector('[data-motion="1"] video')?.currentTime > .1)
+    await page.waitForFunction(() => window.failedSeek)
+    await page.getByText('Minimap & Compass (Dynamic)', { exact: true }).waitFor()
+    assert.equal(await page.locator('canvas').evaluate(el => el.getContext('2d').getImageData(640, 100, 1, 1).data[3]), 255,
+      'Retain the completed clip frame on a failed destination seek')
+  }
+
   await games.waitFor()
-  for (const check of [startupFallback, transitionFallback, entryFallback]) {
+  for (const check of [startupFallback, transitionFallback, entryFallback, endpointFallback]) {
     try { await check() } catch (error) { failures.push(error) }
     if (await page.locator('[data-screen="text"]').isVisible()) await page.keyboard.press('Escape')
     if (!await games.isVisible()) await page.keyboard.press('Escape')

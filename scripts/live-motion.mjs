@@ -35,7 +35,8 @@ export async function checkMotion(page, shot) {
   }
 
   async function start(action, id, file) {
-    await click(action)
+    if (id === 5 || id === 6) await button(action).press('Enter')
+    else await click(action)
     const video = await page.waitForFunction(id => {
       const v = document.querySelector(`[data-motion="${id}"] video`)
       return v && !v.paused && v.readyState >= 2 && v.currentTime > .08 &&
@@ -59,6 +60,7 @@ export async function checkMotion(page, shot) {
       for (const type of ['timeupdate', 'pause', 'ended']) v.addEventListener(type, recordEnd, { capture: true })
       return state
     })
+    if (id === 8) await button('Back').focus()
     if (retired) {
       const paused = await video.evaluate((v, old) => {
         window.__gtaPause()
@@ -76,6 +78,10 @@ export async function checkMotion(page, shot) {
     await evidence.dispose()
     await video.dispose()
     await endpoint(id < 5 ? navigation : sizes, index)
+    if (id === 5 || id === 6) assert(await button(next).evaluate(el => el === document.activeElement),
+      `Enter should keep moving through choices after ${file}, not go Back or lose focus`)
+    if (id === 8) assert(await button('Back').evaluate(el => el === document.activeElement),
+      'Do not steal deliberately moved focus when the clip ends')
   }
 
   await click('Game options')

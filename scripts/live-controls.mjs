@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+
+export async function checkControls(page) {
+  const button = name => page.getByRole('button', { name, exact: true })
+  const click = name => button(name).click()
+  const pressed = async name => assert.equal(await button(name).getAttribute('aria-pressed'), 'true', name)
+  const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('v4time-console-v2')).setup)
+  const follow = page.getByRole('link', { name: 'Follow me on Instagram', exact: true })
+  const href = 'https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z'
+  assert.equal(await follow.getAttribute('href'), href)
+  assert.match(await follow.getByText('FOLLOW ME').evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/)
+  const logo = follow.locator('img')
+  await logo.evaluate(img => img.decode())
+  assert(await logo.evaluate(img => img === img.parentElement.firstElementChild && img.parentElement.tabIndex === 0))
+  await follow.evaluate(a => a.addEventListener('click', e => { e.preventDefault(); window.profileURL = a.href }, { once: true }))
+  await follow.press('Enter')
+  assert.equal(await page.evaluate(() => window.profileURL), href)
+  await follow.blur()
+  const { width, height } = page.viewportSize()
+  const x = Math.ceil((width + height * 16 / 9) / 2)
+  const box = await logo.boundingBox()
+  assert(box && box.x >= x && box.x + box.width <= width && box.height > 0)
+  const strip = await page.screenshot({ clip: { x, y: 0, width: width - x, height }, scale: 'css' })
+  const colors = await page.evaluate(async ({ data, box, x }) => {
+    const img = new Image(), canvas = document.createElement('canvas')
+    img.src = 'data:image/png;base64,' + data
+    await img.decode()
+    canvas.width = img.width; canvas.height = img.height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(img, 0, 0)
+    const pixels = ctx.getImageData(box.x - x, box.y, box.width, box.height).data
+    return {
+      pink: pixels.some((r, i) => i % 4 === 0 && r > 180 && pixels[i+1] < 85 && pixels[i+2] > 80),
+      gold: pixels.some((r, i) => i % 4 === 0 && r > 200 && pixels[i+1] > 130 && pixels[i+2] < 100),
+      black: ctx.getImageData(0, img.height / 2, img.width, 1).data.every((v, i) => i % 4 === 3 || v === 0)
+    }
+  }, { data: strip.toString('base64'), box, x })
+  assert.deepEqual(colors, { pink: true, gold: true, black: true })
+
+  const nickname = page.getByRole('textbox', { name: 'Nickname' })
+  await click('Player options')
+  await nickname.fill('Mira'); await click('Add player')
+  await page.getByText('Playing as Mira', { exact: true }).waitFor()
+  await button('Rename').last().click()
+  assert.equal(await nickname.inputValue(), 'Mira')
+  await nickname.fill('Sam'); await click('Save name'); await click('Back')
+  assert.equal(await button('Local players').textContent(), 'Sam')
+  await click('User profile')
+  assert.equal(await nickname.inputValue(), 'Sam')
+  await click('Switch'); await click('Back')
+  assert.equal(await button('Local players').textContent(), 'Anandha')
+
+  const title = 'Grand Theft Auto VI'
+  const heading = name => page.getByRole('heading', { name, exact: true }).waitFor()
+  await click('Search')
+  await page.getByRole('searchbox', { name: 'Search library' }).fill(' tHeFt ')
+  assert.equal(await button('Opening').count(), 0)
+  await click(title); await heading(title); await click('Back'); await heading('Search'); await click('Back')
+  await click('Game options'); await click('Details'); await heading(title); await click('Back')
+  await heading('Game options')
+  assert.equal(await follow.getAttribute('href'), href)
+  await click('Back')
+
+  await click('Settings'); await pressed('Display')
+  const slider = page.getByRole('slider', { name: 'App brightness' })
+  await click('Adjust brightness')
+  await page.keyboard.press('End')
+  assert.equal(await slider.inputValue(), '30')
+  assert.equal((await prefs()).brightness, 30)
+  await click('L1'); await pressed('Gameplay')
+  await click('L1'); await pressed('Controller')
+  await page.getByText('No controller connected').waitFor()
+  await click('Control scheme'); await pressed('Control scheme')
+  await button('× Run').waitFor(); await click('Next scheme')
+  const preview = page.locator('.practice-field')
+  for (const [context, action] of [['Aiming','Zoom'], ['Melee','Dodge'], ['Land / Water','Accelerate'], ['Aircraft','Climb'], ['On foot','Run']]) {
+    await click(context); await pressed(context)
+    await click(`○ ${action}`)
+    assert.equal(await preview.textContent(), action)
+  }
+  await click('Pause preview')
+  assert(await button('× Jump').isDisabled())
+  await click('Resume preview'); await click('× Jump')
+  assert.equal(await preview.textContent(), 'Jump')
+  await click('Restore defaults'); await button('× Run').waitFor()
+  assert.equal((await prefs()).brightness, 30, 'Group reset must preserve Display')
+  await click('Next scheme'); await click('UI'); await pressed('UI')
+  await click('Next text size'); await click('Next captions')
+  await page.getByText('Welcome to Vice City.').waitFor()
+  await click('R1'); await pressed('Camera')
+  await click('Up'); assert.equal(await preview.textContent(), 'Up')
+  await click('Invert vertical: Off'); await pressed('Invert vertical: On')
+  assert.equal(await preview.textContent(), 'Down')
+
+  const edited = await prefs()
+  await click('Reset all')
+  await page.getByRole('dialog', { name: 'Reset all app settings?' }).waitFor()
+  await click('Cancel'); await pressed('Invert vertical: On')
+  assert.deepEqual(await prefs(), edited)
+  await click('Reset all'); await click('Confirm reset')
+  await button('Invert vertical: Off').waitFor()
+  assert.deepEqual(await prefs(), { navigation: 0, textSize: 0, subtitleSize: 0, brightness: 17, scheme: 0, invert: 0 })
+  await click('Display'); assert.equal(await slider.inputValue(), '17')
+  await click('Back')
+  assert.equal(await button('Games').getAttribute('aria-current'), 'page')
+  assert.equal(await button('Local players').textContent(), 'Anandha')
+}

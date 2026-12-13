@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync } from 'node:fs'
+import { checkControls } from './live-controls.mjs'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULE || '/home/kali/website-audit/package.json')('playwright')
 const apk = process.argv[2] || 'android/app/build/outputs/apk/debug/app-debug.apk'
@@ -174,6 +175,8 @@ try {
   await back(); await screen('media'); await tap('Games')
   await tap('Artwork view'); await screen('artwork'); await back(); await screen('games')
   pass('search, profile roster, media and artwork')
+  await checkControls(page)
+  pass('Follow artwork, roster rename/switch, search, tabs, controls, camera, reset and cancel')
   for (const [width,height] of [[640,320],[1280,751],[915,412]]) {
     await page.setViewportSize({width,height}); await shot(`home-${width}`)
     const obscured = await page.locator('button:visible, a:visible').evaluateAll(nodes => nodes.filter(el => {

@@ -12,9 +12,11 @@
     "check:recording": "node scripts/check-recording.mjs",
     "check:apk": "node scripts/check-live-apk.mjs",
     "check:legacy-apk": "node scripts/check-apk.mjs",
-    "check:startup": "node scripts/check-startup.mjs",
+    "check:legacy-startup": "node scripts/check-startup.mjs",
+    "check:core": "node scripts/check-live-core.mjs",
     "check:native": "bash scripts/check-native.sh",
-    "check:artifact": "python3 scripts/check-artifact.py",
+    "check:artifact": "python3 scripts/check-live-artifact.py",
+    "check:legacy-artifact": "python3 scripts/check-artifact.py",
     "deploy:pages": "npm run build && rm -rf docs && cp -r dist docs"
   },
   "dependencies": {

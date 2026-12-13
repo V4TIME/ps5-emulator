@@ -30,11 +30,18 @@ wrapper, and a pinned offline APK build. Required local tools are:
 - Playwright on the build host for packaged-browser checks; it is not an app
   dependency
 
-The audited workflow runs offline after dependencies and SDK components are
-installed. Set `JAVA_HOME`, `GRADLE_BIN`, `PLAYWRIGHT_MODULE`, `APK_PATH` and
-`AUDIT_OUT` as described in the README when local paths differ.
+The build runs offline with installed dependencies and SDK components. Set
+`JAVA_HOME` to your JDK and `GRADLE_BIN` to the Gradle executable. For browser
+checks, point `PLAYWRIGHT_MODULE` at the host project's `package.json` and use
+a fresh `AUDIT_OUT` directory per run. Set `APK_PATH` to test a saved APK in
+those checks. The artifact checker compares the current repository APK with
+the Gradle output and `dist-app/`.
 
 ## Build and test
+
+`npm run apk` **overwrites `public/ps5-emulator.apk`** with the debug build
+from `android/app/build/outputs/apk/debug/app-debug.apk`. Preserve any baseline
+you need before rebuilding. See [the build script](scripts/build-apk.sh).
 
 Run the checks that cover your change. Before proposing a release candidate, run
 the complete set against the exact packaged APK, including
@@ -42,6 +49,8 @@ the complete set against the exact packaged APK, including
 
 ```bash
 node scripts/check-recording.mjs
+python3 scripts/prepare-branding.py --check
+python3 scripts/make-icons.py --check
 npm run apk
 npm run check:native
 npm run check:artifact
@@ -72,6 +81,21 @@ The startup hash above identifies the current **1,108,956-byte source input**,
 not the APK. Recheck its packaged bytes after rebuilding. The former
 1,104,136-byte startup (`da71f4…`) belongs to the earlier candidate history.
 
+## Rust console prototype
+
+The standalone [Rust library](crates/console-core/) models screen changes,
+playback attempts and navigation preferences. The published Android preview
+uses recorded menus and does not require Rust. From the repository root, use
+a local toolchain (tested on Rust 1.100.0) and Clippy:
+
+```bash
+cargo test --offline --locked --manifest-path crates/console-core/Cargo.toml
+cargo clippy --offline --locked --manifest-path crates/console-core/Cargo.toml --all-targets -- -D warnings
+```
+
+These tests supply playback events and storage results directly. They do not
+run the Android player or write preferences on a device.
+
 ## Pull requests
 
 Keep each pull request focused on one problem. Changes should preserve the
@@ -94,12 +118,6 @@ Before opening a pull request:
 The owner may decline changes that expand the product beyond the supplied
 artwork, conflict with the deferred payoff, or cannot be verified in the available
 environment.
-
-The owner has authorized the current repository push and debug APK pre-release;
-another approval round is not required for that scoped publication. Exact-APK
-claims remain tied to recorded checks of that artifact. This does not approve
-production signing, store distribution, Pages deployment or unverified hardware
-and media-rights claims.
 
 ## Assets, licensing and third-party material
 

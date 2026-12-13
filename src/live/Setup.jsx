@@ -1,13 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import SetupMotion from './SetupMotion.jsx'
+import { Follow } from './Follow.jsx'
+import './settings.css'
 
 const navigation = ['Minimap (Dynamic)', 'Minimap & Compass (Dynamic)', 'Minimap Always On']
 const textSizes = ['Small', 'Medium', 'Large', 'X Large']
 const captions = ['Off', 'Small', 'Medium', 'Large']
 export const setupTitles = { navigation: 'Navigation experience', text: 'Interface text', subtitles: 'Subtitles', brightness: 'Brightness', finish: 'Ready to go' }
 const pages = Object.keys(setupTitles)
-const tips = ['Choose when to show the minimap and compass.', 'Adjust the size of text in the console.',
-  'Preview dialogue captions. Text recorded in a video cannot be changed.',
-  'Adjust the picture in the app. Your phone’s brightness stays the same.', 'Review your choices or fine-tune them in Settings.']
+const tips = {
+  subtitles: 'Preview dialogue captions. Text recorded in a video cannot be changed.',
+  brightness: 'Adjust the picture in the app. Your phone’s brightness stays the same.',
+  finish: 'Review your choices or fine-tune them in Settings.',
+}
 
 function Choice({ options, value, change, label = 'choice' }) {
   return <div className="choice">
@@ -24,7 +29,7 @@ function Brightness({ value, change }) {
     <output>{value}</output></div>
 }
 
-function Sample({ nav, text, subs, brightness }) {
+function Sample({ nav, text, subs, brightness, shade }) {
   return <div className="sample" style={{ '--light': brightness == null ? 1 : light(brightness) }}>
     {nav != null && <><div className={`map ${nav < 2 ? 'dynamic' : ''}`} aria-label="Minimap preview">
       <svg viewBox="0 0 200 120" aria-hidden="true"><path d="M-5 55L74 42L90 3L150 -5M70 125L85 65L82 22M-5 88L102 66L160 72L210 40M15 -5L39 50L50 120M124 0L130 75L178 125M150 120L142 85L210 78" stroke="#e5eaf0" strokeWidth="4" fill="none"/>
@@ -32,7 +37,9 @@ function Sample({ nav, text, subs, brightness }) {
         <path d="M100 52L112 80L100 73L88 80Z" stroke="#182a41" strokeWidth="2" fill="white"/></svg></div>
       {nav === 1 && <div className="compass">NW　 ·　 <b>N</b>　 ·　 NE</div>}</>}
     {text != null && <strong className="sample-text" style={{fontSize: `max(${14 + text*2}px,${[3,3.8,4.5,5.3][text]}vh)`}}>Grand Theft Auto VI</strong>}
-    {subs > 0 && <span className="caption" style={{fontSize: `max(${12 + subs*2}px,${[0,3.1,3.8,4.5][subs]}vh)`}}>Welcome to Vice City.</span>}
+    {(subs > 0 || text != null) && <span className="caption" data-shade={shade}
+      style={{fontSize: `max(${12 + subs*2}px,${[0,3.1,3.8,4.5][subs]}vh)`}}>
+      {subs ? 'Welcome to Vice City.' : 'Subtitles off'}</span>}
   </div>
 }
 
@@ -42,26 +49,27 @@ export function Setup({ view, send }) {
   const { route, draft, prefs, save } = view
   const lastTouch = useRef(-Infinity)
   const i = pages.indexOf(route)
-  const options = [navigation, textSizes, captions][i]
   function advance(event) {
-    // The next step's button occupies the same physical spot. Ignore the second tap of a double tap.
+    // Keep the guard here: the motion player unmounts between Text and Subtitles.
     if (event.nativeEvent.pointerType === 'touch' || event.nativeEvent.sourceCapabilities?.firesTouchEvents) {
-      if (event.timeStamp - lastTouch.current < 280) return
+      const elapsed = event.timeStamp - lastTouch.current
       lastTouch.current = event.timeStamp
+      if (elapsed < 300) return
     }
     send(save === 3 && i < 4 ? 'session' : 'continue')
   }
-  return <section className="setup">
+  if (route === 'navigation' || route === 'text') return <SetupMotion view={view} send={send} advance={advance}/>
+  return <section className="setup setup-review">
     <div className="steps" aria-label={`Step ${i + 1} of 5`}>{pages.map((page, n) => <i className={i >= n ? 'done' : ''} key={page}/>)}</div>
     <div className="setup-body" key={route}><div className="question">
-      <h1>{setupTitles[route]}</h1><p>{tips[i]}</p>
-      {options && <Choice options={options} value={draft} change={n => send(n > draft ? 'next' : 'prev')} />}
+      <h1>{setupTitles[route]}</h1><p>{tips[route]}</p>
+      {i === 2 && <Choice options={captions} value={draft} change={n => send(n > draft ? 'next' : 'prev')} />}
       {i === 3 && <><Brightness value={draft} change={n => send('draft', n)} />
         <button className="subtle" onClick={() => send('draft', 17)}>Restore default</button></>}
       {i === 4 && <><p>{navigation[prefs.navigation]}<br/>Text: {textSizes[prefs.textSize]} · Subtitles: {captions[prefs.subtitleSize]}<br/>Brightness: {prefs.brightness}</p>
         <button onClick={() => send('open','settings')}>Settings</button></>}
     </div>
-    <Sample nav={i === 0 ? draft : i === 4 ? prefs.navigation : null} text={i === 1 ? draft : null}
+    <Sample nav={i === 4 ? prefs.navigation : null} shade={prefs.captionShade}
       subs={i === 2 ? draft : null} brightness={i === 3 ? draft : null} /></div>
     <footer><button onClick={() => send('back')}>Back</button>
       <button className="primary" onClick={advance}>
@@ -69,7 +77,10 @@ export function Setup({ view, send }) {
   </section>
 }
 
-const tabs = ['Control scheme', 'Controller', 'Gameplay', 'Display', 'UI', 'Camera']
+const tabs = [
+  [6, 'Credits'], [0, 'Control scheme'], [1, 'Controller'], [2, 'Gameplay'], [3, 'Display'],
+  [4, 'UI'], [5, 'Camera'], [7, 'Audio'], [8, 'Accessibility'], [9, 'Navigation'],
+]
 const contexts = ['On foot', 'Aiming', 'Melee', 'Land / Water', 'Aircraft']
 const bindings = [['Run','Jump','Look','Interact'], ['Zoom','Focus','Look','Cancel'], ['Dodge','Block','Move','Cancel'],
   ['Accelerate','Brake','Steer','Exit vehicle'], ['Climb','Descend','Bank','Landing gear']]
@@ -113,21 +124,76 @@ function Practice({ view, send }) {
   </div>
 }
 
-export function Settings({ view, send, confirmReset }) {
+function Toggle({ label, value, change, children }) {
+  return <button className="pref-switch" aria-label={label} aria-pressed={!!value} onClick={() => change(1 - value)}>
+    <span>{label}<small>{children}</small></span><span aria-hidden="true">{value ? 'On' : 'Off'}</span>
+  </button>
+}
+
+function Category({ view, send }) {
   const { tab, prefs } = view
-  return <section className="settings">
+  const edit = field => value => send(field, value)
+  switch (tab) {
+    case 6: return <div className="console-credits">
+      <div className="creator"><strong>@anandhan.apk</strong><Follow inline/></div>
+      <p><strong>GTA VI</strong> and its artwork © Rockstar Games.</p>
+      <p>Unofficial offline simulation. No gameplay. Not affiliated with or endorsed by Rockstar Games.</p>
+    </div>
+    case 3: return <>
+      <Brightness value={prefs.brightness} change={edit('brightness')} />
+      <p className="pref-hint">{tips.brightness}</p><Sample />
+    </>
+    case 4: return <>
+      <div className="pref-step"><span>Interface text</span><Choice options={textSizes} value={prefs.textSize} label="text size" change={edit('text')}/></div>
+      <div className="pref-step"><span>Subtitles</span><Choice options={captions} value={prefs.subtitleSize} label="captions" change={edit('subs')}/></div>
+      <div className="pref-step"><span>Caption shade</span><Choice options={['Clear','Dim','Solid']} value={prefs.captionShade} label="caption shade" change={edit('captionShade')}/></div>
+      <Sample text={prefs.textSize} subs={prefs.subtitleSize} shade={prefs.captionShade}/>
+      <Toggle label="12-hour clock" value={prefs.clock12} change={edit('clock12')}>Home screen · {prefs.clock12 ? '8:30 PM' : '20:30'}</Toggle>
+    </>
+    case 7: return <>
+      <label className="pref-volume">Volume <span>{prefs.volume}%</span>
+        <input type="range" aria-label="Volume" min="0" max="100" value={prefs.volume}
+          onChange={e => send('volume', e.target.valueAsNumber)} />
+      </label>
+      <Toggle label="Mute" value={prefs.mute} change={edit('mute')}>Silence videos and keep your volume setting.</Toggle>
+      <p className="pref-hint">These controls only affect audio in this app.</p>
+    </>
+    case 8: return <>
+      <Toggle label="Reduce motion" value={prefs.reduceMotion} change={edit('reduceMotion')}>Skip setup transitions and limit menu animation.</Toggle>
+      <Toggle label="High contrast" value={prefs.contrast} change={edit('contrast')}>Make text and controls stand out.</Toggle>
+      <Toggle label="Bold focus" value={prefs.focusBold} change={edit('focusBold')}>Thicken the outline on the focused control.</Toggle>
+      <p className="pref-hint">Find text size, subtitles and caption shade in UI.</p>
+    </>
+    case 9: return <>
+      <div className="nav-modes">{navigation.map((name, i) => <button key={name} aria-label={name} aria-pressed={i === prefs.navigation}
+        onClick={() => send('nav', i)}>{name}</button>)}</div>
+      <Sample nav={prefs.navigation}/>
+    </>
+    default: return <Practice view={view} send={send} />
+  }
+}
+
+export function Settings({ view, send, confirmReset }) {
+  const { tab } = view
+  const index = tabs.findIndex(([id]) => id === tab)
+  const current = useRef(null)
+  useLayoutEffect(() => {
+    current.current.scrollIntoView({ block: 'nearest' })
+  }, [tab, view.prefs.textSize])
+  return <section className="settings console-settings">
     <header><h1>Settings</h1><span className="grow"/>
-      <button disabled={!tab} onClick={() => send('tab',tab - 1)}>L1</button>
-      <button disabled={tab === 5} onClick={() => send('tab',tab + 1)}>R1</button></header>
-    <div className="settings-body"><nav>{tabs.map((name,i) => <button aria-pressed={i === tab} key={name} onClick={() => send('tab',i)}>{name}</button>)}</nav>
-      <div className="tab-content" key={tab}>
-        {tab === 3 ? <><Brightness value={prefs.brightness} change={v => send('brightness',v)} /><Sample /></>
-          : tab === 4 ? <><label>Interface text</label><Choice options={textSizes} value={prefs.textSize} label="text size" change={v => send('text',v)}/>
-            <label>Subtitles</label><Choice options={captions} value={prefs.subtitleSize} label="captions" change={v => send('subs',v)}/>
-            <Sample text={prefs.textSize} subs={prefs.subtitleSize}/></> : <Practice view={view} send={send} />}
+      <button disabled={!index} onClick={() => send('tab', tabs[index - 1][0])}>L1</button>
+      <h2 aria-live="polite">{tabs[index][1]}</h2>
+      <button disabled={index === tabs.length - 1} onClick={() => send('tab', tabs[index + 1][0])}>R1</button></header>
+    <div className="settings-body">
+      <nav aria-label="Settings categories">{tabs.map(([id, name]) => <button aria-pressed={id === tab} key={id}
+        ref={id === tab ? current : null} onClick={() => send('tab', id)}>{name}</button>)}</nav>
+      <div className="tab-content" role="region" aria-label={tabs[index][1]} key={tab}>
+        <Category view={view} send={send}/>
       </div>
     </div>
     <footer><button onClick={() => send('back')}>Back</button><span className="grow"/>
-      <button onClick={() => send('resetGroup')}>Restore defaults</button><button onClick={confirmReset}>Reset all</button></footer>
+      {tab !== 6 && <><button onClick={() => send('resetGroup')}>Restore defaults</button>
+        <button onClick={confirmReset}>Reset all</button></>}</footer>
   </section>
 }

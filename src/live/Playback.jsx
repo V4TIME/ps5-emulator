@@ -4,7 +4,7 @@ const intro = ['ps5-startup.mp4']
 const opening = ['transitions/loading.mp4', 'transitions/loading-page.mp4']
 
 // A distinct video element per clip keeps old WebView events away from its successor.
-export default function Playback({ view, send, selection, children }) {
+export default function Playback({ view, send, selection }) {
   const replay = view.route === 'player'
   const clips = view.route === 'startup' ? intro : replay ? opening.slice(selection) : opening
   const [index, setIndex] = useState(0)
@@ -17,6 +17,8 @@ export default function Playback({ view, send, selection, children }) {
   }, [phase])
   useLayoutEffect(() => {
     const player = video.current, controller = new AbortController()
+    player.volume = view.prefs.volume / 100
+    player.muted = Boolean(view.prefs.mute)
     const { signal } = controller
     let src, suspended = false, hostPaused = false, nativePaused = false
     let request = 0, last = 0, idle = 0
@@ -89,12 +91,13 @@ export default function Playback({ view, send, selection, children }) {
     window.__gtaPause = suspend
     window.__gtaResume = () => { hostPaused = false; checkError() }
     document.addEventListener('visibilitychange', () => document.hidden ? pause() : checkError(), { signal })
-    player.addEventListener('playing', () => {
+    function reveal() {
       if (suspended || document.hidden) return pause()
       if (signal.aborted || !request || player.currentSrc !== src || player.paused || player.error || player.readyState < 2) return
       nativePaused = false
       setPhase('playing')
-    }, { signal })
+    }
+    player.addEventListener('playing', reveal, { signal })
     player.addEventListener('pause', () => {
       if (!request || suspended || !player.paused || player.ended) return
       if (!replay || document.hidden) return pause()
@@ -112,6 +115,8 @@ export default function Playback({ view, send, selection, children }) {
       if (player.ended && end()) return
       if (nativePaused && player.paused && !player.ended) return
       if (src && !player.ended && !player.seeking && player.readyState >= 2 && player.currentTime !== last) {
+        // Some WebViews advance the decoder without delivering `playing`.
+        if (player.currentTime > last) reveal()
         last = player.currentTime
         idle = 0
       } else if (++idle >= 100) fail()
@@ -134,10 +139,9 @@ export default function Playback({ view, send, selection, children }) {
     }
   }, [view, index, attempt, selection])
   return <section className="playback" data-phase={phase} aria-busy={phase === 'loading'}>
-    <video key={`${index}-${attempt}`} ref={video} controls={replay} playsInline preload="auto" aria-label={view.route === 'startup' ? 'PS5 startup' : 'Opening'} />
+    <video key={`${index}-${attempt}`} ref={video} controls={replay} controlsList="nofullscreen nodownload noremoteplayback" disablePictureInPicture playsInline preload="auto" aria-label={view.route === 'startup' ? 'PS5 startup' : 'Opening'} />
     {clips.length > 1 && <canvas ref={frame} width={0} height={0} aria-hidden="true"
       style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} />}
-    {phase === 'playing' && children}
     {phase === 'paused' && <div className="recovery"><button autoFocus onClick={() => resume.current()}>
       {view.route === 'startup' ? 'Resume startup' : 'Resume playback'}</button>
       {!replay && <button onClick={() => send('back')}>{view.route === 'startup' ? 'Return home' : 'Back'}</button>}</div>}

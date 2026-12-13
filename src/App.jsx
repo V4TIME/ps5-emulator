@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Playback from './live/Playback.jsx'
-import { Follow, Library, readPlayers } from './live/Library.jsx'
+import { Library } from './live/Library.jsx'
+import { Follow } from './live/Follow.jsx'
+import Launch from './live/Launch.jsx'
 import { light, Settings, Setup, setupTitles } from './live/Setup.jsx'
 
 const video = ['startup','opening','player']
@@ -10,8 +12,8 @@ export default function App({ runtime }) {
   const view = useSyncExternalStore(runtime.subscribe, runtime.snapshot)
   const { route, prefs, save } = view
   const [selection, select] = useState(0)
+  const [query, setQuery] = useState('')
   const [applied, setApplied] = useState(null)
-  const [players, setPlayers] = useState(readPlayers)
   const [reset, setReset] = useState(false)
   const focus = useRef(new Map()), screen = useRef(null)
   const playing = video.includes(route)
@@ -23,7 +25,7 @@ export default function App({ runtime }) {
     if (clip != null) select(clip)
     const active = document.activeElement
     if (action === 'setup' || action === 'play') focus.current.delete('games')
-    if (action === 'open' && active?.matches(target)) {
+    if ((action === 'open' || action === 'game') && active?.matches(target)) {
       focus.current.set(route, active.getAttribute('aria-label') || active.textContent)
     }
     const result = runtime.dispatch(action, value, view)
@@ -39,9 +41,10 @@ export default function App({ runtime }) {
     const label = focus.current.get(route)
     const returned = label && [...el.querySelectorAll(target)].find(node => (node.getAttribute('aria-label') || node.textContent) === label)
     if (!modal) focus.current.delete(route)
-    const first = modal ? el.querySelector('dialog button') : returned || el.querySelector('[data-start],input[type=search],.choice button:enabled,.settings-body [aria-pressed=true],.primary') || el.querySelector(target)
+    const first = modal ? el.querySelector('dialog button') : returned || el.querySelector('[data-start],input[type=search],.choice button:enabled,.settings-body [aria-pressed=true],.primary:enabled') || el.querySelector('.surface')?.querySelector(target)
     first?.focus({ preventScroll: true })
-  }, [route, modal])
+    if (returned && !modal) returned.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [route, modal, reset])
   useLayoutEffect(() => {
     const back = () => {
       if (runtime.snapshot() !== view) return 'handled'
@@ -49,13 +52,15 @@ export default function App({ runtime }) {
       return send('back')
     }
     function handle(event) {
-      if (runtime.snapshot() !== view || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      if (runtime.snapshot() !== view || event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
       const input = event.target instanceof HTMLInputElement
       if (event.key === 'Escape' || (!input && event.key === 'Backspace')) {
         event.preventDefault()
         if (!event.repeat) back()
       }
-      if (input || playing || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return
+      // Horizontal arrows still edit text or change the range value.
+      if (input && !['ArrowUp','ArrowDown'].includes(event.key)) return
+      if (playing || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return
       const controls = [...screen.current.querySelectorAll(target)].filter(n => !n.closest('[inert]') && n.getClientRects().length > 0)
       const current = controls.indexOf(document.activeElement)
       const delta = ['ArrowLeft','ArrowUp'].includes(event.key) ? -1 : 1
@@ -67,19 +72,23 @@ export default function App({ runtime }) {
     return () => { window.removeEventListener('keydown', handle); delete window.__gtaBack }
   }, [view, reset])
 
-  return <main ref={screen} data-screen={route} style={{ '--scale': [1,1.08,1.16,1.24][prefs.textSize], '--brightness': route === 'brightness' ? 1 : light(prefs.brightness) }}>
+  return <main ref={screen} data-screen={route} data-session={save === 3} data-reduced={prefs.reduceMotion} data-contrast={prefs.contrast}
+    data-bold-focus={prefs.focusBold} style={{ '--scale': [1,1.08,1.16,1.24][prefs.textSize], '--brightness': route === 'brightness' ? 1 : light(prefs.brightness) }}>
     <div className="surface" inert={modal ? '' : undefined}>
-      {playing ? <Playback key={view.mediaId + ':' + route} view={view} selection={selection} send={send}>{route === 'opening' && <Follow/>}</Playback> :
+      {playing ? <Playback key={view.mediaId + ':' + route} view={view} selection={selection} send={send}/> :
+        route === 'connecting' ? <Launch view={view} send={send}/> :
         recovery ? <section className="center" role="alert"><h1>Playback interrupted</h1>
           {route === 'opening-error' && <p id="restart-help">“Start from beginning” returns you to Home. Select Play Game to start the opening from the beginning.</p>}
           <div className="row"><button className="primary" onClick={() => send('retryMedia')}>{route === 'startup-error' ? 'Retry startup' : 'Retry playback'}</button>
           <button aria-describedby={route === 'opening-error' ? 'restart-help' : undefined} onClick={() => send('back')}>{route === 'startup-error' ? 'Continue to home' : 'Start from beginning'}</button></div></section> :
         setupTitles[route] ? <Setup view={view} send={send}/> :
         route === 'settings' ? <Settings view={view} send={send} confirmReset={() => setReset(true)}/> :
-        <Library route={route} send={send} players={players} setPlayers={setPlayers} watch={i => send('open','player',i)}/>}
-      {save === 3 && !playing && <span className="session-only" role="status">{applied?.view === view ? `Applied ${applied.name} for this session only` : 'Settings apply to this session only'}</span>}
+        <Library route={route} view={view} send={send} players={view.players} games={runtime.games} search={runtime.search}
+          query={query} setQuery={setQuery}
+          profile={(action,value) => runtime.profile(action,value,view)} watch={i => send('open','player',i)}/>}
+      {save === 3 && !playing && route !== 'connecting' && <span className="session-only" role="status">{applied?.view === view ? `Applied ${applied.name} for this session only` : 'Settings apply to this session only'}</span>}
     </div>
-    {route === 'games' && <Follow/>}
+    <Follow inactive={modal}/>
     {modal && <dialog open aria-modal="true" aria-labelledby="confirm">
       <h2 id="confirm">{reset ? 'Reset all app settings?' : 'Settings could not be saved'}</h2>
       {reset ? <div className="row"><button onClick={() => setReset(false)}>Cancel</button>

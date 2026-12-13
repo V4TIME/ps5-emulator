@@ -7,7 +7,7 @@ cd "$root"
 # Build the same React app with relative URLs so it can run from the APK.
 APP_BUILD=1 ./node_modules/.bin/vite build --outDir dist-app
 
-# Only the three playable clips and live app assets belong in the APK.
+# Vite emits only the live app, its artwork and the selected startup, opening and setup clips.
 rm -rf android/app/src/main/assets/www
 mkdir -p android/app/src/main/assets
 cp -R dist-app android/app/src/main/assets/www

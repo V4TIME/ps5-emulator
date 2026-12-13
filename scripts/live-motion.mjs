@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 const navigation = ['Minimap (Dynamic)', 'Minimap & Compass (Dynamic)', 'Minimap Always On']
-const sizes = ['Small', 'Medium', 'Large', 'X Large']
+const sizes = ['Small (Default)', 'Medium', 'Large', 'X Large']
 const next = 'Next choice', previous = 'Previous choice'
 
 export async function checkMotion(page, shot) {
@@ -49,13 +49,14 @@ export async function checkMotion(page, shot) {
 
   async function move(action, id, file, index, retired) {
     const video = await start(action, id, file)
-    // Capture before React can remove the node and clear its source in the ended handler.
+    // The watchdog can clear the source between the final timeupdate/pause and ended.
     const evidence = await video.evaluateHandle(v => {
       const state = { src: v.currentSrc, start: v.currentTime, ended: false }
-      v.addEventListener('ended', event => {
-        state.ended = event.isTrusted && v.ended && !v.error && v.currentSrc === state.src &&
+      function recordEnd(event) {
+        state.ended ||= event.isTrusted && v.ended && !v.seeking && !v.error && v.currentSrc === state.src &&
           v.currentTime > state.start && Math.abs(v.duration - v.currentTime) < .05 && v.playbackRate === 1
-      }, { capture: true, once: true })
+      }
+      for (const type of ['timeupdate', 'pause', 'ended']) v.addEventListener(type, recordEnd, { capture: true })
       return state
     })
     if (retired) {

@@ -1,0 +1,99 @@
+.hub {
+  position:absolute;
+  inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  display:flex;
+  flex-direction:column;
+  padding:0 4vw 3vh;
+}
+.hub-icon {width:1.35em;flex:none}
+.hub-face {width:clamp(28px,5.6vh,48px);flex:none}
+.hub-top {
+  flex:none;
+  min-height:max(48px,13vh);
+  gap:clamp(3px,1vw,20px);
+  font-size:1.16em;
+  text-shadow:0 1px 8px #111327;
+}
+.hub-top button,.hub-roster button {background:transparent;padding:0 .35em}
+.hub-top button {font-weight:400;text-shadow:inherit}
+.hub-top button:hover:enabled {text-shadow:none}
+.hub-top [aria-current] {opacity:1;font-weight:600}
+.hub-top time {font-variant-numeric:tabular-nums;margin-left:.45em}
+.hub-home {
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  margin-left:4vw;
+  gap:2.5vh;
+  padding-top:1.6vh;
+}
+.hub-selection {display:flex;align-items:flex-end;gap:2vh}
+.hub-selection span {padding-bottom:.45em;text-shadow:0 1px 7px #111327}
+.hub-selection b {background:white;color:#111327;font-size:.72em;padding:.1em .4em;border-radius:.25em;margin-right:.4em;text-shadow:none}
+.hub-cover {
+  width:clamp(44px,15vh,150px);
+  aspect-ratio:1;
+  padding:0;
+  overflow:hidden;
+  border-radius:20%;
+  box-shadow:0 0 0 2px #111327,0 0 0 4px #ffffffe0,0 6px 20px #08091570;
+}
+.hub-cover img {width:100%;height:100%;object-fit:cover}
+.hub-logo {height:clamp(46px,24vh,245px);margin-top:auto;filter:drop-shadow(0 4px 8px #11132777)}
+.hub-home .play {width:clamp(155px,19vw,305px);font-size:1.04em}
+.hub-more {padding:0;letter-spacing:.08em;background:#111327bd}
+.hub-roster {display:flex;align-items:center;gap:.35em;background:#0c0d1cd9;border-radius:2em;padding:0 .25em;font-size:.9em}
+.hub-roster span {max-width:24vw;overflow:hidden;text-overflow:ellipsis}
+.hub-page {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  padding:3vh max(44px,calc(78px - 4vw)) 0 1vw;
+  gap:2vh;
+}
+.hub-page>header {justify-content:space-between;padding:0 7px}
+.hub-body {overflow:auto;min-height:0;padding:7px;scroll-padding:7px}
+.hub-body h2 {font-size:1.08em;margin:1em 0 .55em;color:#88dfff}
+.hub-body h2:first-child {margin-top:0}
+.hub-body input[type=search] {width:min(100%,29em)}
+.hub-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:var(--gap)}
+.hub-list button {
+  justify-content:flex-start;
+  text-align:left;
+  white-space:normal;
+  padding:.6em .85em;
+  border-radius:.6em;
+  background:#272941de;
+}
+.hub-list img,.hub-list .hub-icon {width:2em;border-radius:.3em}
+.hub-list small {display:block;font-weight:400;opacity:.8;margin-top:.18em}
+.hub-options {max-width:34em}
+.hub-details {display:flex;align-items:center;gap:4vw;min-height:60vh}
+.hub-details>img {width:min(22vw,40vh);border-radius:7%;box-shadow:0 1em 4em #0006}
+.hub-details strong,.hub-body [role=alert] {color:#ff92b7}
+.hub-details p {margin:.7em 0}
+.hub-details [aria-pressed=true] svg {fill:#ff92b7}
+.hub-dashboard {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20em),1fr));gap:3vw}
+.hub-identity {display:flex;align-items:center;gap:1em;margin-bottom:1em;overflow-wrap:anywhere}
+.hub-identity .hub-face {width:3.5em}
+.hub-dashboard button {padding:.4em .75em;font-size:.91em}
+.hub-dashboard input:not([type=range]) {flex:1;min-width:min(9em,100%)}
+.hub-avatars {display:flex;gap:var(--gap);flex-wrap:wrap}
+.hub-avatars button {padding:.25em;background:transparent}
+.hub-avatars .hub-face {width:clamp(34px,6.5vh,56px)}
+.hub-avatars button[aria-pressed=true] {background:transparent;box-shadow:inset 0 0 0 2px #88dfff}
+.hub-player {border-top:1px solid #ffffff30;padding:.4em 0}
+.hub-player b {flex:1;overflow-wrap:anywhere}
+@media (max-height:410px) {
+  .hub {padding:0 2vw 2vh}
+  .hub-top {font-size:1em;gap:4px}
+  .hub-home {gap:1.8vh}
+  .hub-page {padding:1vh calc(78px - 2vw) 0 1vw;gap:1vh}
+  .hub-identity {margin-bottom:.45em}
+  .hub-identity .hub-face {width:2.5em}
+}
+@media (max-height:360px) {
+  .hub-logo {height:19vh}
+  .hub-home {gap:1.5vh}
+}

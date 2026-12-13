@@ -1,139 +1,177 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import cover from '../assets/cover.jpg'
+import './library.css'
 
-const localKey = 'v4time-local-players-v1'
-const title = 'Grand Theft Auto VI'
 const logo = `${import.meta.env.BASE_URL}gta6-logo.png`
+const clips = ['Opening', 'Welcome screen']
 const icons = {
   search: <><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></>,
   settings: <><circle cx="12" cy="12" r="3"/><path d="m10 2-1 3-2 1-3-1-2 4 3 2v2l-3 2 2 4 3-1 2 1 1 3h4l1-3 2-1 3 1 2-4-3-2v-2l3-2-2-4-3 1-2-1-1-3z"/></>,
-  profile: <><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 9h.5m7 0h.5M8 14q4 5 8 0"/></>,
-  expand: <path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>,
-  players: <><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M15 5a3 3 0 0 1 0 6m2 2q4 1 4 7"/></>,
+  heart: <path d="M12 21 3 12C-3 5 7 0 12 7c5-7 15-2 9 5Z"/>,
+  video: <><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></>,
+  game: <><path d="M7 6h10c4 0 5 8 5 11s-3 3-6-1H8c-3 4-6 4-6 1S3 6 7 6Z"/><path d="M6 11h4m-2-2v4m7-1h.1M18 10h.1"/></>,
 }
 function Icon({ name }) {
-  return <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>
+  return <svg className="hub-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>
 }
-function Clock() {
-  const [time, setTime] = useState(new Date())
+
+const portraits = [
+  ['#88dfff', <path d="M18 14V9m-2 0h4M8 17v10h20V17Q18 11 8 17ZM14 21v2m8-2v2"/>],
+  ['#ff92b7', <path d="M8 22V9l7 5h6l7-5v13q-10 11-20 0Zm5-3v1m10-1v1m-6 2h2"/>],
+  ['#ffd78a', <path d="m18 6 3.6 7.2 8 .9-6 5.7 1.6 8L18 24l-7.2 3.8 1.6-8-6-5.7 8-.9Z"/>],
+  ['#b5a0ff', <><circle cx="18" cy="18" r="9"/><ellipse cx="18" cy="18" rx="15" ry="4" transform="rotate(-30 18 18)"/></>],
+  ['#79efc3', <path d="M8 28V17a10 10 0 0 1 20 0v11l-5-4-5 4-5-4Zm6-12v2m8-2v2"/>],
+  ['#ff997f', <path d="m21 5-14 15h9l-1 11 14-16h-10Z"/>],
+]
+function Avatar({ index = 0 }) {
+  const [color, face] = portraits[index]
+  return <svg className="hub-face" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#111327" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
+    <circle cx="18" cy="18" r="18" fill={color} stroke="none"/>{face}
+  </svg>
+}
+
+function Clock({ clock12 }) {
+  const [time, setTime] = useState(() => new Date())
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000)
     return () => clearInterval(timer)
   }, [])
-  return <time>{time.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:false })}</time>
-}
-function readPlayers() {
-  try {
-    const raw = localStorage.getItem(localKey)
-    if (raw === null) return { names: [], active: -1 }
-    const { names, active } = JSON.parse(raw)
-    if (Array.isArray(names) && names.every(n => typeof n === 'string' && n.trim() && n.length <= 20) &&
-        Number.isInteger(active) && names[active]) return { names, active }
-  } catch { /* Preserve unreadable data. */ }
-  return { names: [], active: -1, temporary: true }
+  return <time>{time.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:Boolean(clock12) })}</time>
 }
 
-function Profiles({ profile, players, setPlayers }) {
-  const { names, active } = players
-  const [editing, setEditing] = useState(profile ? active : -1)
+function Home({ players, title, open, send }) {
+  const { names, active, avatars } = players
+  return <section className="hub-home">
+    <div className="hub-selection">
+      <button className="hub-cover" aria-label={title} onClick={() => open('details')}><img src={cover} alt=""/></button>
+      <span><b>PS5</b> {title}</span>
+    </div>
+    <img src={logo} className="hub-logo" alt={title}/>
+    <div className="row">
+      <button className="play primary" data-start onClick={() => send('play')}>Play Game</button>
+      <button aria-label="Game options" className="hub-more" onClick={() => open('options')}>•••</button>
+    </div>
+    <div className="hub-roster">
+      <button aria-label="Local players" onClick={() => open('roster')}><Avatar index={avatars[active]}/><span>{names[active] || 'Local players'}</span></button>
+      <button aria-label="Player options" onClick={() => open('roster')}>•••</button>
+    </div>
+  </section>
+}
+
+function GameList({ indexes, games, send }) {
+  return <div className="hub-list">{indexes.map(i => <button key={i} aria-label={games[i].title} onClick={() => send('game', i)}>
+    {i === 0 ? <img src={cover} alt=""/> : <Icon name="game"/>}
+    <span>{games[i].title}<small>{i === 0 ? 'Opening & setup' : 'Catalog only'}</small></span>
+  </button>)}</div>
+}
+
+function Profiles({ dashboard, players, profile, games, send }) {
+  const { names, active, avatars, favorites } = players
+  const [editing, setEditing] = useState(dashboard && names[active] ? active : -1)
   const [nickname, setName] = useState(names[editing] || '')
-  function save(next) {
-    const record = { ...next, temporary: players.temporary }
-    if (!record.temporary) {
-      try { localStorage.setItem(localKey, JSON.stringify(next)) }
-      catch { record.temporary = true }
-    }
-    setPlayers(record)
+  const [error, setError] = useState(false)
+  const input = useRef(null)
+  const saved = games.flatMap((_, i) => favorites[active] & (1 << i) ? [i] : [])
+  function edit(index, name = names[index] || '') {
+    setEditing(index)
+    setName(name)
+    setError(false)
   }
-  function edit(index) { setEditing(index); setName(names[index] || '') }
-  function switchPlayer(index) {
-    save({ names, active: index })
-    if (profile) edit(index)
-    else if (editing >= 0) edit(-1)
-  }
-  function submit(e) {
-    e.preventDefault()
+  function submit(event) {
+    event.preventDefault()
     const name = nickname.trim()
-    if (!name) return
-    const updated = names.slice(), index = editing < 0 ? names.length : editing
-    updated[index] = name
-    save({ names: updated, active: editing < 0 ? index : active })
-    edit(-1)
+    const ok = editing < 0 ? profile('create', name) : profile('rename', { index: editing, name })
+    if (!ok) return setError(true)
+    if (!dashboard) edit(-1)
+    else if (editing < 0 || editing === active) edit(editing < 0 ? names.length : active, name)
+    else edit(active)
   }
+  return <div className="hub-dashboard">
+    <div>
+      <div className="hub-identity"><Avatar index={avatars[active]}/><strong>{names[active] ? `Playing as ${names[active]}` : 'Add a nickname to this device.'}</strong></div>
+      <form className="row" onSubmit={submit}>
+        <input ref={input} aria-label="Nickname" autoComplete="off" placeholder="Nickname" maxLength={20} value={nickname} onChange={e => { setName(e.target.value); setError(false) }}/>
+        <button className="primary" disabled={!nickname.trim()}>{editing < 0 ? 'Add player' : 'Save name'}</button>
+        {editing >= 0 && <button type="button" onClick={() => edit(-1)}>Cancel</button>}
+      </form>
+      {error && <p role="alert">Couldn’t save this nickname. Try another name.</p>}
+      {players.temporary && <p role="status">Player changes are kept for this session only.</p>}
+      {names[active] && <><h2>Avatar</h2><div className="hub-avatars">{portraits.map((_, i) =>
+        <button key={i} aria-label={`Avatar ${i + 1}`} aria-pressed={avatars[active] === i} onClick={() => profile('style', i)}><Avatar index={i}/></button>)}</div></>}
+    </div>
+    <div>
+      {names.length > 0 && <h2>Players</h2>}
+      {names.map((name, i) => <div key={i} className="row hub-player">
+        <Avatar index={avatars[i]}/><b>{name}</b>
+        <button disabled={active === i} onClick={() => { if (profile('switch', i)) edit(dashboard ? i : -1) }}>{active === i ? 'Active' : 'Switch'}</button>
+        <button onClick={() => { edit(i); input.current.focus() }}>Rename</button>
+      </div>)}
+      {dashboard && <><h2>Favorites</h2>{saved.length ? <GameList games={games} send={send} indexes={saved}/> : <p>Open a game in Search to add it here.</p>}</>}
+    </div>
+  </div>
+}
+
+function Browse({ media, search, query, setQuery, games, send, watch }) {
+  const matches = media ? [] : search(query)
+  const videos = clips.filter(name => media || name.toLowerCase().includes(query.trim().toLowerCase()))
   return <>
-    <h1>{profile ? 'User profile' : 'Local players'}</h1>
-    <p>{active < 0 ? 'Add a nickname to this device.' : `Playing as ${names[active]}`}</p>
-    <form className="row" onSubmit={submit}>
-      <input aria-label="Nickname" autoComplete="off" placeholder="Nickname" maxLength={20} value={nickname} onChange={e => setName(e.target.value)} />
-      <button className="primary" disabled={!nickname.trim()}>{editing < 0 ? 'Add player' : 'Save name'}</button>
-      {editing >= 0 && <button type="button" onClick={() => edit(-1)}>Cancel</button>}
-    </form>
-    {players.temporary && <p role="status">Player names are kept for this session only.</p>}
-    {names.map((name,i) => <div key={i} className="row player-row"><b>{name}</b>
-      <button disabled={active === i} onClick={() => switchPlayer(i)}>{active === i ? 'Active' : 'Switch'}</button>
-      <button onClick={() => edit(i)}>Rename</button></div>)}
+    {!media && <input type="search" aria-label="Search library" placeholder="Search games and videos" value={query} onChange={e => setQuery(e.target.value)}/>}
+    {matches.length > 0 && <><h2>Games</h2><GameList games={games} send={send} indexes={matches}/></>}
+    {videos.length > 0 && <><h2>Videos</h2><div className="hub-list">{videos.map(name => <button key={name}
+      onClick={() => watch(clips.indexOf(name))}><Icon name="video"/>{name}</button>)}</div></>}
+    {!matches.length && !videos.length && <p role="status">No matches</p>}
   </>
 }
 
-const clips = ['Opening', 'Welcome screen']
-function Browse({ search, open, watch }) {
-  const [query, setQuery] = useState('')
-  const results = [...clips, ...(search ? [title] : [])].filter(name => name.toLowerCase().includes(query.trim().toLowerCase()))
-  return <>
-    <h1>{search ? 'Search' : 'Media'}</h1>
-    {search && <input type="search" aria-label="Search library" placeholder="Search games and videos" value={query} onChange={e => setQuery(e.target.value)} />}
-    <div className="results">{results.map(name => <button key={name} onClick={() => name === title ? open('details') : watch(clips.indexOf(name))}>
-      <span aria-hidden="true">{name === title ? '✧' : '▷'}</span>{name}</button>)}</div>
-    {!results.length && <p>No matches</p>}
-  </>
+function Details({ index, game, players, profile, send }) {
+  const favorite = Boolean(players.favorites[players.active] & (1 << index))
+  return <div className="hub-details">
+    {index === 0 && <img src={cover} alt=""/>}
+    <div>
+      <strong>{game.genre}</strong>
+      <p>{game.description}</p>
+      {index !== 0 && <p>Catalog only</p>}
+      <div className="row">
+        {index === 0 && <button className="primary" onClick={() => send('play')}>Play Game</button>}
+        {players.names.length ? <button aria-pressed={favorite} onClick={() => profile('favorite', index)}><Icon name="heart"/>{favorite ? 'Remove from favorites' : 'Add to favorites'}</button>
+          : <p>Add a local player on Home to save favorites.</p>}
+      </div>
+      {players.temporary && <p role="status">Favorites are kept for this session only.</p>}
+    </div>
+  </div>
 }
 
-export function Follow({ inOptions = false }) {
-  const link = <a className="follow" aria-label="Follow me on Instagram" href="https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z" target={navigator.userAgent.includes('GTA6EmulatorApp') ? '_self' : '_blank'} rel="noopener noreferrer">
-    <img src={`${import.meta.env.BASE_URL}instagram-logo.png`} alt=""/><span>FOLLOW ME</span></a>
-  return inOptions ? link : <aside className="matte">{link}</aside>
-}
-
-export function Library({ route, send, watch, players, setPlayers }) {
+const headings = { search:'Search', media:'Media', options:'Game options', roster:'Local players', profile:'User profile' }
+export function Library({ view, route, send, watch, players, profile, search, games, query, setQuery }) {
   const open = target => send('open', target)
   const home = route === 'games'
-  return <>
-    {(home || route === 'media') && <header className="topbar">
+  if (route === 'artwork') return <button className="close" onClick={() => send('back')}>Close</button>
+  return <div className="hub">
+    {(home || route === 'media') && <header className="hub-top">
       <button aria-current={home ? 'page' : undefined} disabled={home} onClick={() => send('back')}>Games</button>
       <button aria-current={!home ? 'page' : undefined} disabled={!home} onClick={() => open('media')}>Media</button>
       <span className="grow"/>
       {home && <>
-        <button aria-label="Search" onClick={() => open('search')}><Icon name="search"/></button>
+        <button aria-label="Search" onClick={() => { setQuery(''); open('search') }}><Icon name="search"/></button>
         <button aria-label="Settings" onClick={() => open('settings')}><Icon name="settings"/></button>
-        <button aria-label="User profile" className="avatar" onClick={() => open('profile')}><Icon name="profile"/></button>
+        <button aria-label="User profile" onClick={() => open('profile')}><Avatar index={players.avatars[players.active]}/></button>
       </>}
-      <Clock />
+      <Clock clock12={view.prefs.clock12}/>
     </header>}
-    {home && <section className="library">
-      <div className="title-row"><button className="cover" aria-label={title} onClick={() => open('details')}><img src={cover} alt=""/></button>
-        <span><b>PS5</b> {title}</span></div>
-      <div className="hero"><img src={logo} className="title-logo" alt="Grand Theft Auto VI"/>
-        <p>Watch the opening and customize your experience.</p>
-        <div className="row"><button className="play" data-start onClick={() => send('play')}>Play Game</button>
-          <button aria-label="Game options" className="more" onClick={() => open('options')}>•••</button></div>
-      </div>
-      <div className="roster-card"><button aria-label="Local players" onClick={() => open('roster')}><Icon name="players"/>
-        <span>{players.names[players.active] || 'Local players'}</span></button>
-        <button aria-label="Player options" onClick={() => open('roster')}>•••</button></div>
-      <button aria-label="Artwork view" className="expand" onClick={() => open('artwork')}><Icon name="expand"/></button>
-    </section>}
-    {route === 'artwork' && <button className="close" onClick={() => send('back')}>Close</button>}
-    {!home && route !== 'artwork' && <section className="panel" key={route}>
-      <div className="panel-body">
-        {route === 'details' && <><h1>{title}</h1><p>Watch the opening and customize navigation, text, subtitles and brightness. This fan preview does not include gameplay.</p>
-          <button className="primary" onClick={() => send('play')}>Play Game</button></>}
-        {route === 'options' && <><h1>Game options</h1><div className="results"><button onClick={() => open('details')}>Details</button>
-          <button onClick={() => watch(0)}>Replay opening</button><button onClick={() => send('setup')}>Setup</button></div><Follow inOptions/></>}
-        {['search','media'].includes(route) && <Browse search={route === 'search'} open={open} watch={watch}/>}
-        {['roster','profile'].includes(route) && <Profiles profile={route === 'profile'} players={players} setPlayers={setPlayers}/>}
-      </div><button className="back" onClick={() => send('back')}>Back</button>
-    </section>}
-  </>
+    {home ? <Home players={players} title={games[0].title} open={open} send={send}/> :
+      <section className="hub-page" key={route}>
+        <header><h1>{headings[route] || games[view.game].title}</h1><button onClick={() => send('back')}>Back</button></header>
+        <div className="hub-body">
+          {route === 'details' && <Details game={games[view.game]} index={view.game} players={players} profile={profile} send={send}/>}
+          {route === 'options' && <div className="hub-list hub-options">
+            <button data-start onClick={() => open('details')}>Details</button>
+            <button onClick={() => watch(0)}>Replay opening</button>
+            <button onClick={() => send('setup')}>Setup</button>
+            <button onClick={() => open('artwork')}>Artwork view</button>
+          </div>}
+          {['search','media'].includes(route) && <Browse media={route === 'media'} search={search} query={query} setQuery={setQuery} games={games} send={send} watch={watch}/>}
+          {['roster','profile'].includes(route) && <Profiles dashboard={route === 'profile'} players={players} profile={profile} games={games} send={send}/>}
+        </div>
+      </section>}
+  </div>
 }
-
-export { readPlayers }

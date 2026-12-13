@@ -22,6 +22,12 @@ export async function checkFocus(page, shot) {
   }
 
   await click('Search')
+  const search = page.getByRole('searchbox')
+  await search.focus()
+  check(await search.evaluate(el => {
+    const composing = new KeyboardEvent('keydown', { key:'ArrowDown', bubbles:true, cancelable:true, isComposing:true })
+    return el.dispatchEvent(composing) && el === document.activeElement
+  }), 'Search: let the keyboard handle composition candidates')
   const last = page.locator('.hub-list button[aria-label]').last()
   const title = await last.getAttribute('aria-label')
   await last.click()
@@ -47,6 +53,18 @@ export async function checkFocus(page, shot) {
     document.activeElement.matches('.settings :is(button,input):enabled')),
     'ArrowDown must leave Volume for another control without changing its value')
 
+  await click('Reset all')
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function () {
+      Storage.prototype.setItem = write
+      throw new DOMException('Storage full', 'QuotaExceededError')
+    }
+  })
+  await button('Confirm reset').press('Enter')
+  await button('Retry').waitFor()
+  check(await button('Retry').evaluate(el => el === document.activeElement), 'A failed reset must focus Retry, not session-only')
+  await page.keyboard.press('Escape')
   await click('UI'); await click('Next text size'); await click('Next text size')
   // Fail just the XL preference write to exercise the actual session-only dialog.
   await page.evaluate(() => {
@@ -60,6 +78,8 @@ export async function checkFocus(page, shot) {
   await page.getByText('X Large', { exact: true }).waitFor()
   await page.getByRole('status').filter({ hasText: /session only/i }).waitFor()
   await shot('focus-xl-session-footer')
+  check(await page.locator('.session-only').evaluate(el => el.getBoundingClientRect().top >=
+    document.querySelector('footer').getBoundingClientRect().bottom), 'Session notice obscures the Settings footer')
   for (const name of ['Back', 'Restore defaults', 'Reset all']) {
     check(await button(name).evaluate(hit), `640x320 XL: session-only footer blocks ${name}`)
   }

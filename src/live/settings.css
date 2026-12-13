@@ -1,0 +1,170 @@
+/* The canvas stays full bleed. Only the controls clear the fixed Follow mark. */
+.settings.console-settings, .setup.setup-review {
+  --edge: clamp(12px, 4vw, 96px);
+  --inset: clamp(7px, 2.6vh, 38px);
+  padding: calc(var(--safe-top, 0px) + var(--inset))
+           calc(var(--safe-right, 0px) + max(76px, var(--edge)))
+           calc(var(--safe-bottom, 0px) + var(--inset))
+           calc(var(--safe-left, 0px) + var(--edge));
+  gap: clamp(5px, 1.7vh, 24px);
+  background: linear-gradient(105deg, #111327fa 8%, #111327d9 46%, #11132787);
+}
+.console-settings header h2 {
+  width: 9em;
+  font-size: 1em;
+  text-align: center;
+  font-weight: 500;
+}
+.console-settings header button {
+  padding: 0 .7em;
+  font-size: .9em;
+  border-radius: .8em .8em .3em .3em;
+  box-shadow: inset 0 -3px #ffffff30;
+}
+.console-settings footer button { min-width: var(--tap) }
+[data-session=true] :is(.settings.console-settings, .setup.setup-review) {
+  padding-bottom: calc(var(--safe-bottom) + max(28px, 3.5vh));
+}
+[data-session=true] :is(.settings, .setup-review) + .session-only {
+  bottom: calc(var(--safe-bottom) + 2px);
+}
+.console-settings footer button:last-child:not(:first-child) { background: none; color: #ffb9d0 }
+.console-settings .settings-body { gap: clamp(8px, 2.5vw, 60px) }
+.console-settings nav, .console-settings .tab-content, .setup-review .question {
+  overscroll-behavior: contain;
+  scroll-padding: 8px;
+  scrollbar-color: #ffffff56 transparent;
+  scrollbar-width: thin;
+  padding: 8px;
+}
+.console-settings nav {
+  flex: 0 0 28%;
+  min-width: 0;
+  gap: 2px;
+  padding-right: 1.3vw;
+}
+.console-settings nav button {
+  flex: none;
+  min-height: clamp(44px, 6.6vh, 72px);
+  text-align: left;
+  white-space: normal;
+  padding: .45em .75em;
+  font-weight: 400;
+  color: #e1e4f2;
+  border-radius: .4em;
+}
+.console-settings nav button[aria-pressed=true] {
+  color: #111327;
+  font-weight: 600;
+  box-shadow: inset .23em 0 #88dfff;
+}
+.console-settings nav button[aria-pressed=false]:hover { background: #ffffff18 }
+.console-settings .tab-content { max-width: none; gap: 0 }
+.console-settings .tab-content > * { flex-shrink: 0; width: 100% }
+.console-settings .tab-content .sample {
+  min-height: max(8em, 27vh);
+  margin-block: var(--gap);
+  max-height: none;
+}
+.console-settings .sample-text { width: max-content }
+.sample .caption {
+  white-space: normal;
+  width: max-content;
+  max-width: 96%;
+  text-shadow: 0 1px 3px #000, 0 0 5px #000;
+}
+.sample .caption[data-shade="0"] { background: transparent }
+.sample .caption[data-shade="1"] { background: #111327ad }
+.sample .caption[data-shade="2"] { background: black }
+.setup-review .setup-body { gap: 2vw }
+.setup-review .sample { min-width: 0 }
+.setup-review .question { flex: 1.1 }
+.setup-review .question > * { flex-shrink: 0 }
+.setup-review .brightness button { min-width: 6em }
+
+.console-credits { display: grid; gap: .8em }
+.console-credits p { max-width: 58ch; font-size: .95em }
+.console-credits p strong { color: white }
+.console-credits .creator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 21vh;
+  padding: 1em 1.25em;
+  gap: .5em;
+  background: linear-gradient(95deg, #111327e6, #20173322),
+              url(../assets/bg-desktop.jpg) center 31% / cover;
+  border-radius: .55em;
+}
+.creator strong {
+  font-size: 1.5em;
+  letter-spacing: -.04em;
+  text-shadow: 0 .1em .6em #111327;
+}
+.creator .follow { background-color: #111327eb }
+
+.pref-step, .pref-volume, .console-settings .pref-switch, .nav-modes button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6em;
+  padding: .5em .65em;
+  border-bottom: 1px solid #ffffff29;
+  font-weight: 500;
+}
+.pref-step .choice { flex: 0 0 max(48%, 10.5em); align-items: center; padding: 0 }
+.pref-step .choice strong, .pref-volume span { color: #88dfff; font-variant-numeric: tabular-nums }
+.pref-volume { flex-wrap: wrap; gap: 0 }
+.pref-volume input[type=range] { margin: 0; accent-color: #88dfff }
+.pref-hint, .pref-switch small { font-size: .87em; color: #d2d5e7; line-height: 1.4 }
+.pref-hint { margin: .85em .65em; max-width: calc(100% - 1.3em) }
+.console-settings .pref-switch, .console-settings .nav-modes button {
+  width: 100%;
+  background: transparent;
+  white-space: normal;
+  text-align: left;
+  border-radius: .2em;
+  color: white;
+  min-height: max(var(--tap), 3.2em);
+}
+.pref-switch small { display: block; margin-top: .2em }
+.pref-switch span:last-child { display: flex; align-items: center; gap: .5em; font-size: .9em }
+.pref-switch span:last-child::after {
+  content: '';
+  width: 2.5em;
+  height: 1.35em;
+  border-radius: 1em;
+  background: radial-gradient(circle at .7em, white .47em, transparent .51em) #51576e;
+}
+.pref-switch[aria-pressed=true] span:last-child { color: #88dfff }
+.pref-switch[aria-pressed=true] span:last-child::after {
+  background: radial-gradient(circle at 1.8em, #111327 .47em, transparent .51em) #88dfff;
+}
+.console-settings .pref-switch:hover:enabled, .nav-modes button:hover:enabled { color: white; background: #ffffff14 }
+.console-settings .nav-modes button[aria-pressed=true] { background: #88dfff21; color: #88dfff }
+.nav-modes button[aria-pressed=true]::after { content: '✓' }
+.console-settings .practice { padding: 0; min-height: min-content }
+.console-settings .practice-field { min-height: max(6em, 15vh); overflow: hidden }
+.console-settings .practice-field span { max-width: 46%; overflow-wrap: anywhere; text-align: center }
+
+@media (max-width: 780px), (max-height: 410px) {
+  .settings.console-settings, .setup.setup-review { --edge: 2.5vw; --inset: 7px; gap: 5px }
+  .console-settings nav { flex-basis: 30% }
+  .console-settings nav button { padding-inline: .5em; font-size: .9em }
+  .console-settings footer button, .setup-review footer button { min-width: var(--tap); padding-inline: 1em }
+  .console-credits { gap: .35em }
+  .console-credits .creator { padding: .35em .55em; gap: .35em }
+  .console-credits .creator .follow { padding-inline: .6em }
+  .creator strong { font-size: 1.13em }
+  .console-credits p { font-size: .88em }
+  .pref-step { flex-wrap: wrap; gap: 0; padding: .15em 0 }
+  .pref-step .choice { flex: 1 0 10em; max-width: 54%; margin-left: auto }
+  .pref-step .choice strong { font-size: .91em }
+  .console-settings .practice button { padding-inline: .6em }
+  .setup-review .brightness { flex-wrap: wrap; gap: 0 .5em }
+  .setup-review .brightness button { padding: 0 }
+  .setup-review .brightness input { order: 1; margin: 0 }
+  .setup-review .question { gap: .15em }
+  .setup-review .question p { font-size: .92em }
+}

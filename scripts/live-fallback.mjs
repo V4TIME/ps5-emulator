@@ -98,9 +98,33 @@ export async function checkFallback(page, shot) {
     }
   }
 
+  // The Small page can finish its own reference seek before the entry motion fails.
+  async function entryFallback() {
+    const click = name => page.getByRole('button', { name, exact: true }).click()
+    await click('Game options'); await click('Setup')
+    await page.evaluate(() => {
+      const play = HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play = function () {
+        if (!this.closest('[data-motion="5"]')) return play.call(this)
+        HTMLMediaElement.prototype.play = play
+        return new Promise((_, reject) => { window.rejectEntry = () => reject(new Error('Failed entry')) })
+      }
+    })
+    await click('Continue')
+    await page.waitForFunction(() => window.rejectEntry && document.querySelector('[data-motion="5"] canvas')
+      ?.getContext('2d').getImageData(640, 100, 1, 1).data[3] === 255)
+    await page.evaluate(() => window.rejectEntry())
+    const canvas = page.locator('[data-screen="text"] [data-motion="0"] canvas')
+    await canvas.waitFor()
+    assert.equal(await canvas.evaluate(el => el.getContext('2d').getImageData(640, 100, 1, 1).data[3]), 255,
+      'Entry fallback must retain the already decoded Small page')
+    await click('Back')
+  }
+
   await games.waitFor()
-  for (const check of [startupFallback, transitionFallback]) {
+  for (const check of [startupFallback, transitionFallback, entryFallback]) {
     try { await check() } catch (error) { failures.push(error) }
+    if (await page.locator('[data-screen="text"]').isVisible()) await page.keyboard.press('Escape')
     if (!await games.isVisible()) await page.keyboard.press('Escape')
     await games.waitFor()
   }

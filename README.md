@@ -16,7 +16,7 @@ Android 7.0+ · 56.9 MB · Landscape · Works offline
 
 - **Startup:** The 7.5-second PS5 intro plays once when you open the app.
 - **Navigation:** Tap the arrows to preview three minimap styles, including one with a compass.
-- **Display:** Try four text sizes, resize or turn off subtitles, and adjust brightness. Your choices are saved on your device.
+- **Display:** Try four text sizes, preview the subtitle options and adjust brightness. Your choices are saved on your device.
 - **Playback:** If playback stops, retry the scene or return Home without losing your settings.
 
 Some buttons show **Update in progress**. The prank ending isn’t included yet.

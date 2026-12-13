@@ -22,6 +22,11 @@ fn games(console: &Console, applied: Choice, save: SaveStatus) {
     assert_eq!(view.focus_hint(), Some(Focus::Play));
 }
 
+fn recovery(console: &Console, screen: Screen, applied: Choice, save: SaveStatus) {
+    assert_eq!(console.view(), View { screen, applied, save });
+    assert_eq!(console.view().focus_hint(), Some(Focus::Retry));
+}
+
 fn navigation(console: &Console, applied: Choice, draft: Choice, save: SaveStatus) {
     let screen = Screen::Navigation { draft };
     assert_eq!(console.view(), View { screen, applied, save });
@@ -76,10 +81,35 @@ fn save(console: &mut Console, action: Action, choice: i32) -> (SaveId, Record) 
 fn intro_completes_once_and_cannot_bypass_games() {
     let (mut console, token) = launch(Restore::Missing);
     assert_eq!(console.view().focus_hint(), None);
-    rejected(&mut console, &[Play, Next, Continue, Retry, UseForSession, OpeningEnded(token)]);
+    rejected(
+        &mut console,
+        &[Play, Next, Continue, Retry, RetryMedia, UseForSession, OpeningEnded(token)],
+    );
     handled(&mut console, IntroEnded(token));
     games(&console, Dynamic, SaveStatus::Ready);
-    rejected(&mut console, &[IntroEnded(token), Previous, Continue, Retry, UseForSession, Back]);
+    rejected(
+        &mut console,
+        &[IntroEnded(token), MediaFailed(token), Previous, Continue, Retry, RetryMedia, UseForSession],
+    );
+}
+
+#[test]
+fn back_at_games_requests_exit_without_changing_the_view() {
+    let mut console = boot(Restore::Missing);
+    assert_eq!(console.dispatch(Back), Ok(Some(Effect::ExitRequested)));
+    games(&console, Dynamic, SaveStatus::Ready);
+}
+
+#[test]
+fn back_is_blocked_while_saving_and_requests_exit_after_success() {
+    let mut console = setup(Restore::Missing);
+    handled(&mut console, Next);
+    let (token, _) = save(&mut console, Continue, 1);
+    rejected(&mut console, &[Back]);
+    handled(&mut console, SaveSucceeded(token));
+    games(&console, Compass, SaveStatus::Saved);
+    assert_eq!(console.dispatch(Back), Ok(Some(Effect::ExitRequested)));
+    games(&console, Compass, SaveStatus::Saved);
 }
 
 #[test]
@@ -87,11 +117,47 @@ fn back_skips_intro_and_a_late_intro_end_cannot_interrupt_play() {
     let (mut console, boot) = launch(Restore::Missing);
     assert_eq!(console.dispatch(Back), Ok(Some(Effect::CancelIntro(boot))));
     games(&console, Dynamic, SaveStatus::Ready);
-    rejected(&mut console, &[IntroEnded(boot)]);
+    rejected(&mut console, &[IntroEnded(boot), MediaFailed(boot)]);
     let token = play(&mut console);
-    rejected(&mut console, &[IntroEnded(boot), OpeningEnded(boot)]);
+    rejected(&mut console, &[IntroEnded(boot), OpeningEnded(boot), MediaFailed(boot)]);
     handled(&mut console, OpeningEnded(token));
     navigation(&console, Dynamic, Dynamic, SaveStatus::Ready);
+}
+
+#[test]
+fn intro_failure_retries_only_the_intro_and_retires_the_failed_id() {
+    let (mut console, first) = launch(Restore::Record(Record { version: 1, choice: 2 }));
+    handled(&mut console, MediaFailed(first));
+    recovery(&console, Screen::IntroRecovery, AlwaysOn, SaveStatus::Ready);
+    rejected(
+        &mut console,
+        &[IntroEnded(first), MediaFailed(first), Play, Continue, Retry, UseForSession],
+    );
+
+    let result = console.dispatch(RetryMedia);
+    let Ok(Some(Effect::StartIntro(retry))) = result else {
+        panic!("expected an intro retry, got {result:?}");
+    };
+    assert_ne!(retry, first);
+    assert_eq!(console.view().screen, Screen::Boot);
+    assert_eq!(console.view().focus_hint(), None);
+    rejected(
+        &mut console,
+        &[RetryMedia, MediaFailed(first), IntroEnded(first), OpeningEnded(retry)],
+    );
+    handled(&mut console, IntroEnded(retry));
+    games(&console, AlwaysOn, SaveStatus::Ready);
+    rejected(&mut console, &[MediaFailed(retry), IntroEnded(retry)]);
+}
+
+#[test]
+fn back_from_intro_recovery_returns_to_play_without_cancelling_twice() {
+    let (mut console, intro) = launch(Restore::Unreadable);
+    handled(&mut console, MediaFailed(intro));
+    recovery(&console, Screen::IntroRecovery, Dynamic, SaveStatus::SessionOnly);
+    handled(&mut console, Back);
+    games(&console, Dynamic, SaveStatus::SessionOnly);
+    rejected(&mut console, &[RetryMedia, IntroEnded(intro), MediaFailed(intro)]);
 }
 
 #[test]
@@ -102,16 +168,72 @@ fn only_the_active_opening_can_create_a_draft() {
     rejected(&mut console, &[Play, Continue, Next, Retry, UseForSession]);
     assert_eq!(console.dispatch(Back), Ok(Some(Effect::CancelOpening(old))));
     games(&console, Dynamic, SaveStatus::Ready);
-    rejected(&mut console, &[OpeningEnded(old)]);
+    rejected(&mut console, &[OpeningEnded(old), MediaFailed(old)]);
     let active = play(&mut console);
     assert_ne!(old, active);
     // Rendering the same player must not reveal an ID to substitute in a late callback.
     assert_eq!(console.view(), opening_view);
-    rejected(&mut console, &[OpeningEnded(old), Play]);
+    rejected(&mut console, &[OpeningEnded(old), MediaFailed(old), IntroEnded(active), Play]);
     handled(&mut console, OpeningEnded(active));
     handled(&mut console, Next);
-    rejected(&mut console, &[OpeningEnded(active), OpeningEnded(old), IntroEnded(old), Play]);
+    rejected(
+        &mut console,
+        &[
+            OpeningEnded(active), OpeningEnded(old), IntroEnded(old), MediaFailed(active),
+            MediaFailed(old), RetryMedia, Play,
+        ],
+    );
     navigation(&console, Dynamic, Compass, SaveStatus::Ready);
+}
+
+#[test]
+fn repeated_opening_failures_require_fresh_ids_and_preserve_session_only_choice() {
+    let mut console = setup(Restore::Unreadable);
+    handled(&mut console, Next);
+    handled(&mut console, UseForSession);
+    let mut active = play(&mut console);
+    let mut retired = Vec::new();
+    for _ in 0..2 {
+        handled(&mut console, MediaFailed(active));
+        retired.push(active);
+        recovery(&console, Screen::OpeningRecovery, Compass, SaveStatus::SessionOnly);
+        rejected(
+            &mut console,
+            &[OpeningEnded(active), MediaFailed(active), Play, Retry, Continue, UseForSession],
+        );
+
+        let result = console.dispatch(RetryMedia);
+        let Ok(Some(Effect::StartOpening(next))) = result else {
+            panic!("expected an opening retry, got {result:?}");
+        };
+        assert!(!retired.contains(&next));
+        assert_eq!(console.view().screen, Screen::Opening);
+        assert_eq!(console.view().focus_hint(), None);
+        rejected(&mut console, &[RetryMedia, Play, IntroEnded(next)]);
+        for &old in &retired {
+            rejected(&mut console, &[MediaFailed(old), OpeningEnded(old)]);
+        }
+        active = next;
+    }
+    handled(&mut console, OpeningEnded(active));
+    navigation(&console, Compass, Compass, SaveStatus::SessionOnly);
+    rejected(&mut console, &[MediaFailed(active), Continue, Retry]);
+}
+
+#[test]
+fn back_from_opening_recovery_returns_to_play_and_rejects_late_errors() {
+    let mut console = boot(Restore::Record(Record { version: 1, choice: 1 }));
+    let failed = play(&mut console);
+    handled(&mut console, MediaFailed(failed));
+    recovery(&console, Screen::OpeningRecovery, Compass, SaveStatus::Ready);
+    handled(&mut console, Back);
+    games(&console, Compass, SaveStatus::Ready);
+    rejected(&mut console, &[RetryMedia, MediaFailed(failed), OpeningEnded(failed)]);
+
+    let active = play(&mut console);
+    rejected(&mut console, &[MediaFailed(failed), OpeningEnded(failed)]);
+    handled(&mut console, OpeningEnded(active));
+    navigation(&console, Compass, Compass, SaveStatus::Ready);
 }
 
 #[test]
@@ -191,8 +313,9 @@ fn authorized_write_cannot_be_cancelled_reissued_or_resolved_by_another_token() 
     rejected(
         &mut console,
         &[
-            Back, Continue, Retry, UseForSession, Previous, Next, Play, IntroEnded(media),
-            OpeningEnded(media), SaveSucceeded(old), SaveFailed(old),
+            Back, Continue, Retry, RetryMedia, UseForSession, Previous, Next, Play,
+            IntroEnded(media), OpeningEnded(media), MediaFailed(media), SaveSucceeded(old),
+            SaveFailed(old),
         ],
     );
     handled(&mut console, SaveSucceeded(write));
@@ -208,7 +331,10 @@ fn failure_keeps_the_preview_and_retry_requires_a_fresh_acknowledgement() {
     handled(&mut console, SaveFailed(failed));
     navigation(&console, AlwaysOn, Compass, SaveStatus::Failed);
     assert_eq!(console.view().focus_hint(), Some(Focus::Retry));
-    rejected(&mut console, &[Continue, Previous, Next, SaveSucceeded(failed), SaveFailed(failed)]);
+    rejected(
+        &mut console,
+        &[Continue, Previous, Next, RetryMedia, SaveSucceeded(failed), SaveFailed(failed)],
+    );
 
     let (retry, record) = save(&mut console, Retry, 1);
     assert_ne!(failed, retry);
@@ -262,6 +388,14 @@ fn session_only_apply_leaves_the_prior_successful_save_for_relaunch() {
         rejected(&mut console, &[SaveSucceeded(write), Retry]);
         enter(&mut console);
         navigation(&console, AlwaysOn, AlwaysOn, SaveStatus::SessionOnly);
+        rejected(&mut console, &[Continue, Retry]);
+
+        handled(&mut console, Previous);
+        navigation(&console, AlwaysOn, Compass, SaveStatus::SessionOnly);
+        handled(&mut console, UseForSession);
+        games(&console, Compass, SaveStatus::SessionOnly);
+        enter(&mut console);
+        navigation(&console, Compass, Compass, SaveStatus::SessionOnly);
         rejected(&mut console, &[Continue, Retry]);
 
         let relaunched = setup(Restore::Record(persisted));
@@ -327,10 +461,10 @@ fn replacing_the_console_invalidates_all_previous_attempts() {
     let (mut current, current_intro) = launch(Restore::Record(Record { version: 1, choice: 0 }));
     assert_ne!(old_intro, current_intro);
     assert_eq!(current.view(), boot_view);
-    rejected(&mut current, &[IntroEnded(old_intro)]);
+    rejected(&mut current, &[IntroEnded(old_intro), MediaFailed(old_intro)]);
     handled(&mut current, IntroEnded(current_intro));
     let media = play(&mut current);
-    rejected(&mut current, &[OpeningEnded(old_media)]);
+    rejected(&mut current, &[OpeningEnded(old_media), MediaFailed(old_media)]);
     handled(&mut current, OpeningEnded(media));
     let (write, _) = save(&mut current, Continue, 0);
     rejected(&mut current, &[SaveSucceeded(old_write), SaveFailed(old_write)]);

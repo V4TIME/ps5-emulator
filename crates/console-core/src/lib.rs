@@ -7,7 +7,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 // Relaxed ordering is enough: the counter publishes no other data.
 fn next_id() -> Result<u64, Rejected> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
-    NEXT
+    allocate_id(&NEXT)
+}
+
+fn allocate_id(counter: &AtomicU64) -> Result<u64, Rejected> {
+    counter
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
             current.checked_add(1)
         })
@@ -45,8 +49,10 @@ pub enum Choice {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Boot,
+    IntroRecovery,
     Games,
     Opening,
+    OpeningRecovery,
     Navigation { draft: Choice },
 }
 
@@ -89,6 +95,8 @@ impl View {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     IntroEnded(MediaId),
+    MediaFailed(MediaId),
+    RetryMedia,
     Back,
     Play,
     OpeningEnded(MediaId),
@@ -103,10 +111,12 @@ pub enum Action {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
+    StartIntro(MediaId),
     CancelIntro(MediaId),
     StartOpening(MediaId),
     CancelOpening(MediaId),
     Save { token: SaveId, record: Record },
+    ExitRequested,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -217,5 +227,21 @@ impl Console {
             _ => return Err(Rejected),
         };
         Ok(effect)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exhausted_counter_rejects_repeatedly_without_wrapping() {
+        let counter = AtomicU64::new(u64::MAX - 1);
+        assert_eq!(allocate_id(&counter), Ok(u64::MAX - 1));
+        assert_eq!(counter.load(Ordering::Relaxed), u64::MAX);
+        for _ in 0..2 {
+            assert_eq!(allocate_id(&counter), Err(Rejected));
+            assert_eq!(counter.load(Ordering::Relaxed), u64::MAX);
+        }
     }
 }

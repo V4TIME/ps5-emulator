@@ -1,5 +1,42 @@
-//! Host-independent first setup step. The host plays media and writes only
-//! records returned by `Effect::Save`; the console owns all decisions.
+//! Host-independent first setup step. Execute each returned [`Effect`] once.
+//! Capture IDs when starting work, including the intro from [`Console::start`].
+//! A callback must return its original ID to the issuing runtime, never the
+//! latest ID or an ID from a previous module instance.
+//!
+//! Write only the record authorized by [`Effect::Save`]. Report success after
+//! commit. Report failure only if the write did not commit and cannot commit
+//! later. Resolve uncertain outcomes before acknowledging. [`SaveStatus::SessionOnly`]
+//! disables writes for the rest of this console's lifetime, including later visits.
+//!
+//! # Retrying a failed save
+//!
+//! ```
+//! use console_core::{Action::*, Choice, Console, Effect, Restore, SaveStatus};
+//! # fn main() -> Result<(), console_core::Rejected> {
+//! let (mut console, intro) = Console::start(Restore::Missing)?;
+//! console.dispatch(IntroEnded(intro))?;
+//! let Some(Effect::StartOpening(id)) = console.dispatch(Play)? else {
+//!     panic!("expected opening");
+//! };
+//! console.dispatch(OpeningEnded(id))?;
+//! console.dispatch(Next)?;
+//!
+//! let Some(Effect::Save { token, record }) = console.dispatch(Continue)? else {
+//!     panic!("expected save request");
+//! };
+//! console.dispatch(SaveFailed(token))?; // The host confirmed no commit.
+//! assert_eq!(console.view().applied, Choice::Dynamic);
+//! let Some(Effect::Save { token: retry, record: again }) = console.dispatch(Retry)? else {
+//!     panic!("expected retry request");
+//! };
+//! assert_ne!(retry, token);
+//! assert_eq!(again, record);
+//! console.dispatch(SaveSucceeded(retry))?; // The host committed the retry.
+//! assert_eq!(console.view().save, SaveStatus::Saved);
+//! assert_eq!(console.view().applied, Choice::Compass);
+//! # Ok(())
+//! # }
+//! ```
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -83,6 +120,7 @@ impl View {
     pub fn focus_hint(&self) -> Option<Focus> {
         match (self.screen, self.save) {
             (Screen::Games, _) => Some(Focus::Play),
+            (Screen::IntroRecovery | Screen::OpeningRecovery, _) => Some(Focus::Retry),
             (Screen::Navigation { .. }, SaveStatus::Failed) => Some(Focus::Retry),
             (Screen::Navigation { .. }, SaveStatus::Ready | SaveStatus::SessionOnly) => {
                 Some(Focus::Navigation)
@@ -95,7 +133,9 @@ impl View {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     IntroEnded(MediaId),
+    /// Terminal error: the host has already stopped the failed attempt.
     MediaFailed(MediaId),
+    /// Restart the failed intro or opening, distinct from a save retry.
     RetryMedia,
     Back,
     Play,
@@ -116,6 +156,7 @@ pub enum Effect {
     StartOpening(MediaId),
     CancelOpening(MediaId),
     Save { token: SaveId, record: Record },
+    /// Only this effect authorizes exit. A rejected Back must not exit.
     ExitRequested,
 }
 
@@ -127,8 +168,10 @@ pub struct Rejected;
 #[derive(Clone, Copy)]
 enum Phase {
     Boot(MediaId),
+    IntroRecovery,
     Games,
     Opening(MediaId),
+    OpeningRecovery,
     Editing(Choice),
     Saving { token: SaveId, draft: Choice },
     Failed(Choice),
@@ -161,11 +204,17 @@ impl Console {
         use Phase::*;
         use Screen::Navigation;
 
-        let idle = if self.session_only { SaveStatus::SessionOnly } else { SaveStatus::Ready };
+        let idle = if self.session_only {
+            SaveStatus::SessionOnly
+        } else {
+            SaveStatus::Ready
+        };
         let (screen, save) = match self.phase {
             Boot(_) => (Screen::Boot, idle),
+            IntroRecovery => (Screen::IntroRecovery, idle),
             Games => (Screen::Games, idle),
             Opening(_) => (Screen::Opening, idle),
+            OpeningRecovery => (Screen::OpeningRecovery, idle),
             Editing(draft) => (Navigation { draft }, idle),
             Saving { draft, .. } => (Navigation { draft }, SaveStatus::Saving),
             Failed(draft) => (Navigation { draft }, SaveStatus::Failed),
@@ -184,16 +233,26 @@ impl Console {
         let mut effect = None;
         self.phase = match (self.phase, action) {
             (Boot(id), IntroEnded(done)) if id == done => Games,
+            (Boot(id), MediaFailed(failed)) if id == failed => IntroRecovery,
             (Boot(id), Back) => {
                 effect = Some(Effect::CancelIntro(id));
                 Games
             }
-            (Games | Saved, Play) => {
+            (IntroRecovery, RetryMedia) => {
+                let id = MediaId(next_id()?);
+                effect = Some(Effect::StartIntro(id));
+                Boot(id)
+            }
+            (IntroRecovery | OpeningRecovery, Back) => Games,
+
+            (Games | Saved, Back) => return Ok(Some(Effect::ExitRequested)),
+            (Games | Saved, Play) | (OpeningRecovery, RetryMedia) => {
                 let id = MediaId(next_id()?);
                 effect = Some(Effect::StartOpening(id));
                 Opening(id)
             }
             (Opening(id), OpeningEnded(done)) if id == done => Editing(self.applied),
+            (Opening(id), MediaFailed(failed)) if id == failed => OpeningRecovery,
             (Opening(id), Back) => {
                 effect = Some(Effect::CancelOpening(id));
                 Games

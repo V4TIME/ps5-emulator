@@ -49,11 +49,18 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(target_arch = "wasm32")]
+mod live;
+
 // Share one checked counter across replacement consoles in this runtime.
 // Relaxed ordering is enough: the counter publishes no other data.
 fn next_id() -> Result<u64, Rejected> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
-    allocate_id(&NEXT)
+    let id = allocate_id(&NEXT)?;
+    // Reject before changing phase if the host cannot echo this ID exactly.
+    #[cfg(target_arch = "wasm32")]
+    i32::try_from(id).map_err(|_| Rejected)?;
+    Ok(id)
 }
 
 fn allocate_id(counter: &AtomicU64) -> Result<u64, Rejected> {
@@ -90,6 +97,17 @@ pub enum Choice {
     Dynamic = 0,
     Compass = 1,
     AlwaysOn = 2,
+}
+
+impl Choice {
+    fn decode(value: i32) -> Option<Self> {
+        match value {
+            0 => Some(Self::Dynamic),
+            1 => Some(Self::Compass),
+            2 => Some(Self::AlwaysOn),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,14 +214,13 @@ pub struct Console {
 impl Console {
     /// Capture the returned ID when starting the intro.
     pub fn start(restore: Restore) -> Result<(Self, MediaId), Rejected> {
-        let (applied, session_only) = match restore {
-            Restore::Missing | Restore::Record(Record { version: 1, choice: 0 }) => {
-                (Choice::Dynamic, false)
-            }
-            Restore::Record(Record { version: 1, choice: 1 }) => (Choice::Compass, false),
-            Restore::Record(Record { version: 1, choice: 2 }) => (Choice::AlwaysOn, false),
-            Restore::Unreadable | Restore::Record(_) => (Choice::Dynamic, true),
+        let restored = match restore {
+            Restore::Missing => Some(Choice::Dynamic),
+            Restore::Record(Record { version: 1, choice }) => Choice::decode(choice),
+            Restore::Unreadable | Restore::Record(_) => None,
         };
+        let applied = restored.unwrap_or(Choice::Dynamic);
+        let session_only = restored.is_none();
         let intro = MediaId(next_id()?);
         let console = Self { phase: Phase::Boot(intro), applied, session_only };
         Ok((console, intro))
@@ -230,6 +247,17 @@ impl Console {
             Saved => (Screen::Games, SaveStatus::Saved),
         };
         View { screen, applied: self.applied, save }
+    }
+
+    // The live adapter also saves a navigation choice as part of each full record.
+    fn request_save(&mut self, draft: Choice) -> Result<Effect, Rejected> {
+        if self.session_only {
+            return Err(Rejected);
+        }
+        let token = SaveId(next_id()?);
+        let record = Record { version: 1, choice: draft as i32 };
+        self.phase = Phase::Saving { token, draft };
+        Ok(Effect::Save { token, record })
     }
 
     /// Rejection changes nothing and emits no effect. Only a matching write
@@ -272,11 +300,8 @@ impl Console {
             (Editing(Compass), Next) => Editing(AlwaysOn),
             (Editing(_) | Failed(_), Back) => Games,
 
-            (Editing(draft), Continue) | (Failed(draft), Retry) if !self.session_only => {
-                let token = SaveId(next_id()?);
-                let record = Record { version: 1, choice: draft as i32 };
-                effect = Some(Effect::Save { token, record });
-                Saving { token, draft }
+            (Editing(draft), Continue) | (Failed(draft), Retry) => {
+                return self.request_save(draft).map(Some);
             }
             (Saving { token, draft }, SaveSucceeded(done)) if token == done => {
                 self.applied = draft;

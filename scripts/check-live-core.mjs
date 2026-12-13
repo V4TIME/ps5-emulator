@@ -135,6 +135,10 @@ function games(record) {
   }
   act(14, 12, 12)
   assert.equal(get(9), 9)
+  act(11, save(22, 9, applied.with(3, 9)))
+  act(0, 0, 12)
+  assert.equal(get(3), 0)
+  assert.deepEqual(prefs(), applied)
   act(0, 0, 9)
   act(0, 0, 6)
   assert.equal(get(4), 30)
@@ -174,6 +178,24 @@ function games(record) {
   act(14, 12)
   act(22, 14)
   assert.equal(get(13), 14)
+  assert.equal(get(3), 3)
+}
+
+// Session-only choice after a Settings failure also controls the next opening.
+{
+  const { get, act, reject, save } = games()
+  act(14, 12)
+  const write = save(19, 2, [2, 0, 0, 17, 0, 0])
+  act(11, write)
+  reject(0, 1)
+  act(13, 0, 12)
+  reject(10, write)
+  act(0, 0, 1)
+  act(1)
+  act(2, get(1), 3)
+  assert.equal(get(4), 2)
+  for (const route of [4, 5, 6, 9]) act(13, 0, route)
+  act(8, 0, 1)
   assert.equal(get(3), 3)
 }
 
@@ -240,8 +262,12 @@ for (const [tab, fields] of [[4], [4], [4], [3], [1, 2], [5]].entries()) {
     }
     act(0, 0, 1)
   }
+  act(14, 11)
   act(14, 14)
   act(1, 0, 2)
+  act(0, 0, 14)
+  act(0, 0, 11)
+  act(0, 0, 1)
 }
 
 console.log('Live console Wasm: media, setup, storage, settings and panel checks passed')

@@ -1,6 +1,6 @@
 # Contributing
 
-This is an unofficial, recording-backed prank app. It does not run or emulate
+This is an unofficial interactive console preview. It does not run or emulate
 GTA VI, and it must not present the deferred payoff as finished. Read
 [`README.md`](README.md), [`RELEASES.md`](RELEASES.md) and [`NOTICE.md`](NOTICE.md)
 before changing behaviour or assets.
@@ -21,44 +21,47 @@ before changing behaviour or assets.
 
 ## Development environment
 
-The app uses React 18 and Vite 6 for the interface, a small Android WebView
-wrapper, and a pinned offline APK build. Required local tools are:
+React renders the interface in Android WebView. Vite builds the Rust state
+machine into `console.wasm` and bundles it with the local artwork and videos.
+Required local tools are:
 
-- Node.js with the dependencies declared in `package-lock.json`
+- Node.js with the dependencies declared in `package-lock.json`, and `unzip`
+- Rust stable, Cargo and the `wasm32-unknown-unknown` standard library
 - JDK 17, Gradle 8.10.2 and an installed Android SDK with build-tools 35
-- Python 3 with Pillow for the artifact/image checks
+- Python 3 for the APK checks; Pillow for the separate image checks
 - Playwright on the build host for packaged-browser checks; it is not an app
   dependency
 
 The build runs offline with installed dependencies and SDK components. Set
 `JAVA_HOME` to your JDK and `GRADLE_BIN` to the Gradle executable. For browser
-checks, point `PLAYWRIGHT_MODULE` at the host project's `package.json` and use
-a fresh `AUDIT_OUT` directory per run. Set `APK_PATH` to test a saved APK in
-those checks. The artifact checker compares the current repository APK with
-the Gradle output and `dist-app/`.
+checks, point `PLAYWRIGHT_MODULE` at the host project's `package.json`.
+Set `AAPT2_BIN` and `APKSIGNER_BIN` if the Android tools aren't on the
+checker’s default paths.
 
 ## Build and test
 
-`npm run apk` **overwrites `public/ps5-emulator.apk`** with the debug build
-from `android/app/build/outputs/apk/debug/app-debug.apk`. Preserve any baseline
-you need before rebuilding. See [the build script](scripts/build-apk.sh).
-
-Run the checks that cover your change. Before proposing a release candidate, run
-the complete set against the exact packaged APK, including
-`scripts/check-transitions.mjs` for the directional clips:
+`npm run apk` writes `android/app/build/outputs/apk/debug/app-debug.apk`.
+The APK in `public/` is a frozen baseline. The [build script](scripts/build-apk.sh)
+leaves it untouched. Run these checks from the repository root:
 
 ```bash
-node scripts/check-recording.mjs
-python3 scripts/prepare-branding.py --check
-python3 scripts/make-icons.py --check
 npm run apk
+npm run check:core
 npm run check:native
 npm run check:artifact
 npm run check:apk
-node scripts/check-transitions.mjs
-STARTUP_SHA256=f5d7cd1525398495a878169d32edbad3ed1802a4a85a11a3df92477abb1149c9 npm run check:startup
 git diff --check
 ```
+
+For a saved APK, pass `-- /path/to/build.apk` to `npm run check:artifact`
+and `npm run check:apk`. Use the matching `dist-app/` and release Wasm build.
+The artifact gate requires the preview signing certificate. An APK signed
+with your own debug key will fail that identity check.
+
+`check:apk` includes startup, playback, setup and live controls. The old
+`check:startup` command is now `check:legacy-startup` and only tests the
+recorded interface. `check:legacy-apk`, `check:legacy-artifact` and the
+directional transition checks also belong to the earlier preview.
 
 `npm run apk` builds the debug APK with Gradle offline and SDK downloads
 disabled. Do not start `npm run dev` or `npm run preview` for packaged tests; the
@@ -73,24 +76,17 @@ Keep preview and APK evidence separate. A preview-tree digest is not an APK
 SHA-256; label the mode, exact inputs and fresh output directory for each run.
 Negative controls against an old preview do not prove failure on an old APK.
 Preserve failed runs: an isolated passing rerun does not resolve an intermittent
-keyboard failure. The current transition APK identity and fresh results are in
-`reviews/verification-v1.8-preview.1.json`; candidate 3's hash and passing totals
-apply only to that historical still-based artifact.
+failure. `reviews/verification-v1.8-preview.1.json` covers the recorded preview only.
 
-The startup hash above identifies the current **1,108,956-byte source input**,
-not the APK. Recheck its packaged bytes after rebuilding. The former
-1,104,136-byte startup (`da71f4…`) belongs to the earlier candidate history.
+## Rust console core
 
-## Rust console prototype
-
-The standalone [Rust library](crates/console-core/) models screen changes,
-playback attempts and navigation preferences. The published Android preview
-uses recorded menus and does not require Rust. From the repository root, use
-a local toolchain (tested on Rust 1.100.0) and Clippy:
+The [Rust library](crates/console-core/) manages routes, playback attempts and
+preference changes. Check the native library and Wasm target with Clippy:
 
 ```bash
 cargo test --offline --locked --manifest-path crates/console-core/Cargo.toml
 cargo clippy --offline --locked --manifest-path crates/console-core/Cargo.toml --all-targets -- -D warnings
+cargo clippy --offline --locked --manifest-path crates/console-core/Cargo.toml --target wasm32-unknown-unknown --all-targets -- -D warnings
 ```
 
 These tests supply playback events and storage results directly. They do not

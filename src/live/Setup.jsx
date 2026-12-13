@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const navigation = ['Minimap (Dynamic)', 'Minimap & Compass (Dynamic)', 'Minimap Always On']
 const textSizes = ['Small', 'Medium', 'Large', 'X Large']
 const captions = ['Off', 'Small', 'Medium', 'Large']
-const pages = ['navigation', 'text', 'subtitles', 'brightness', 'finish']
-const titles = ['Navigation experience', 'Interface text', 'Subtitles', 'Brightness', 'Ready to go']
+export const setupTitles = { navigation: 'Navigation experience', text: 'Interface text', subtitles: 'Subtitles', brightness: 'Brightness', finish: 'Ready to go' }
+const pages = Object.keys(setupTitles)
 const tips = ['Choose when to show the minimap and compass.', 'Adjust the size of text in the console.',
   'Preview dialogue captions. Text recorded in a video cannot be changed.',
   'Adjust the picture in the app. Your phone’s brightness stays the same.', 'Review your choices or fine-tune them in Settings.']
@@ -54,7 +54,7 @@ export function Setup({ view, send }) {
   return <section className="setup">
     <div className="steps" aria-label={`Step ${i + 1} of 5`}>{pages.map((page, n) => <i className={i >= n ? 'done' : ''} key={page}/>)}</div>
     <div className="setup-body" key={route}><div className="question">
-      <h1>{titles[i]}</h1><p>{tips[i]}</p>
+      <h1>{setupTitles[route]}</h1><p>{tips[i]}</p>
       {options && <Choice options={options} value={draft} change={n => send(n > draft ? 'next' : 'prev')} />}
       {i === 3 && <><Brightness value={draft} change={n => send('draft', n)} />
         <button className="subtle" onClick={() => send('draft', 17)}>Restore default</button></>}
@@ -76,8 +76,15 @@ const bindings = [['Run','Jump','Look','Interact'], ['Zoom','Focus','Look','Canc
 
 function Practice({ view, send }) {
   const [pad, setPad] = useState(null)
+  const [frozen, setFrozen] = useState(null)
+  const indicator = useRef(null)
   const { tab, context, paused, prefs, input } = view
   const keys = prefs.scheme ? ['○','×','△','□'] : ['×','○','□','△']
+  useLayoutEffect(() => {
+    // Capture the rendered position even if a move is still transitioning.
+    const node = indicator.current
+    setFrozen(paused ? { text: node.textContent, transform: getComputedStyle(node).transform } : null)
+  }, [paused])
   useEffect(() => {
     if (tab !== 1) return
     const update = () => {
@@ -97,7 +104,8 @@ function Practice({ view, send }) {
     {tab === 5 ? <button aria-pressed={!!prefs.invert} onClick={() => send('invert',1-prefs.invert)}>Invert vertical: {prefs.invert ? 'On' : 'Off'}</button>
       : <div className="row">{contexts.map((c,i) => <button key={c} aria-pressed={context === i} onClick={() => send('context',i)}>{c}</button>)}</div>}
     <div className="practice-field" style={{animationPlayState: paused ? 'paused' : 'running'}}>
-      <span style={{ transform: `translate(${[0,0,-60,60][direction] || 0}%,${[-45,45,0,0][direction] || 0}%)` }}>{actions[direction] || 'Preview'}</span>
+      <span ref={indicator} style={frozen ? { transform: frozen.transform, transition: 'none' } :
+        { transform: `translate(${[0,0,-60,60][direction] || 0}%,${[-45,45,0,0][direction] || 0}%)` }}>{frozen?.text || actions[direction] || 'Preview'}</span>
     </div>
     <div className="row">{actions.map((a,i) => <button key={a} disabled={paused} aria-pressed={selected === i}
       onClick={() => send('input',prefs.scheme && tab !== 5 ? i ^ 1 : i)}>{tab === 5 ? '' : keys[i]} {a}</button>)}

@@ -10,7 +10,11 @@ export default function Playback({ view, send, selection, children }) {
   const [index, setIndex] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const [phase, setPhase] = useState('loading')
-  const video = useRef(null), resume = useRef(null)
+  const video = useRef(null), resume = useRef(null), frame = useRef(null)
+  useLayoutEffect(() => {
+    // Clear in the same paint that makes the decoded video visible.
+    if (phase === 'playing' && frame.current) frame.current.width = 0
+  }, [phase])
   useLayoutEffect(() => {
     const player = video.current, controller = new AbortController()
     const { signal } = controller
@@ -48,6 +52,14 @@ export default function Playback({ view, send, selection, children }) {
         nativePaused = true
         setPhase('ended')
       } else {
+        const canvas = frame.current
+        if (index + 1 < clips.length && canvas && player.videoWidth && player.videoHeight) {
+          canvas.width = player.videoWidth
+          canvas.height = player.videoHeight
+          try {
+            canvas.getContext('2d')?.drawImage(player, 0, 0, canvas.width, canvas.height)
+          } catch { /* A discarded decoder frame must not block the next clip. */ }
+        }
         stop()
         if (index + 1 < clips.length) setIndex(index + 1)
         else send('ended', view.mediaId)
@@ -79,7 +91,7 @@ export default function Playback({ view, send, selection, children }) {
     document.addEventListener('visibilitychange', () => document.hidden ? pause() : checkError(), { signal })
     player.addEventListener('playing', () => {
       if (suspended || document.hidden) return pause()
-      if (player.paused) return
+      if (signal.aborted || !request || player.currentSrc !== src || player.paused || player.error || player.readyState < 2) return
       nativePaused = false
       setPhase('playing')
     }, { signal })
@@ -123,6 +135,8 @@ export default function Playback({ view, send, selection, children }) {
   }, [view, index, attempt, selection])
   return <section className="playback" data-phase={phase} aria-busy={phase === 'loading'}>
     <video key={`${index}-${attempt}`} ref={video} controls={replay} playsInline preload="auto" aria-label={view.route === 'startup' ? 'PS5 startup' : 'Opening'} />
+    {clips.length > 1 && <canvas ref={frame} width={0} height={0} aria-hidden="true"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} />}
     {phase === 'playing' && children}
     {phase === 'paused' && <div className="recovery"><button autoFocus onClick={() => resume.current()}>
       {view.route === 'startup' ? 'Resume startup' : 'Resume playback'}</button>

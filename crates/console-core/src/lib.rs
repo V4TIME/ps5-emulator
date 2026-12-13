@@ -1,11 +1,20 @@
-//! Host-independent first setup step. Execute each returned [`Effect`] once.
+//! Host-independent first setup step. Dispatch exactly once, synchronously,
+//! per user activation from the current view. Discard queued input from retired
+//! views, including [`Action::RetryMedia`]. Execute each returned [`Effect`] once.
+//! Only [`Effect::ExitRequested`] authorizes exit.
+//!
 //! Capture IDs when starting work, including the intro from [`Console::start`].
 //! A callback must return its original ID to the issuing runtime, never the
-//! latest ID or an ID from a previous module instance.
+//! latest ID or an ID from a previous module instance. Before stopping playback,
+//! verify the attempt still owns the player: a late error must never stop its
+//! replacement. Stop the failed attempt before reporting [`Action::MediaFailed`].
+//! Temporary suspension is not a terminal failure.
 //!
 //! Write only the record authorized by [`Effect::Save`]. Report success after
 //! commit. Report failure only if the write did not commit and cannot commit
-//! later. Resolve uncertain outcomes before acknowledging. [`SaveStatus::SessionOnly`]
+//! later. Without an acknowledgement, [`SaveStatus::Saving`] remains pending;
+//! a timeout does not prove failure. [`SaveStatus::Saved`] is feedback until
+//! the next [`Action::Play`], never a trigger to write again. [`SaveStatus::SessionOnly`]
 //! disables writes for the rest of this console's lifetime, including later visits.
 //!
 //! # Retrying a failed save

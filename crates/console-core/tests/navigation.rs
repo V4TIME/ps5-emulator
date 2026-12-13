@@ -187,6 +187,33 @@ fn only_the_active_opening_can_create_a_draft() {
 }
 
 #[test]
+fn opening_retry_preserves_the_restored_choice_and_allows_one_save() {
+    let mut console = boot(Restore::Record(Record { version: 1, choice: 1 }));
+    games(&console, Compass, SaveStatus::Ready);
+    let first = play(&mut console);
+    handled(&mut console, MediaFailed(first));
+    recovery(&console, Screen::OpeningRecovery, Compass, SaveStatus::Ready);
+
+    let result = console.dispatch(RetryMedia);
+    let Ok(Some(Effect::StartOpening(retry))) = result else {
+        panic!("expected an opening retry, got {result:?}");
+    };
+    assert_ne!(retry, first);
+    assert_eq!(console.view().screen, Screen::Opening);
+    rejected(&mut console, &[MediaFailed(first)]);
+    handled(&mut console, OpeningEnded(retry));
+    navigation(&console, Compass, Compass, SaveStatus::Ready);
+
+    handled(&mut console, Next);
+    navigation(&console, Compass, AlwaysOn, SaveStatus::Ready);
+    let (write, _) = save(&mut console, Continue, 2);
+    rejected(&mut console, &[Continue, Retry]);
+    handled(&mut console, SaveSucceeded(write));
+    games(&console, AlwaysOn, SaveStatus::Saved);
+    rejected(&mut console, &[SaveSucceeded(write), Continue]);
+}
+
+#[test]
 fn repeated_opening_failures_require_fresh_ids_and_preserve_session_only_choice() {
     let mut console = setup(Restore::Unreadable);
     handled(&mut console, Next);

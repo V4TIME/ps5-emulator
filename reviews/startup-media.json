@@ -1,0 +1,28 @@
+{
+  "asset": "public/ps5-startup.mp4",
+  "source": "Latest owner-supplied saved-media upload, retrieved unchanged on 2026-12-13; no replacement footage",
+  "bytes": 1108956,
+  "sha256": "f5d7cd1525398495a878169d32edbad3ed1802a4a85a11a3df92477abb1149c9",
+  "durationSeconds": 7.549,
+  "width": 1280,
+  "height": 720,
+  "videoCodec": "avc1",
+  "videoSamples": 453,
+  "audioCodec": "mp4a",
+  "audioSamples": 353,
+  "audioTimescale": 48000,
+  "audioTrackSeconds": 7.530520833333333,
+  "inspection": {
+    "method": "Bounded MP4 box parsing plus installed Chromium decoding; five source frames sampled at 0, 1.5, 3.5, 5.5 and 7.54 seconds",
+    "visual": "PlayStation logo on black followed by the blue startup background; supplied image content preserved",
+    "audio": "Decoded stereo audio is non-silent, RMS 0.00598921515195796; AudioContext resampled to host 44100 Hz, not a claim about encoded track rate",
+    "androidDeviceExecution": false
+  },
+  "playbackPolicy": "Once per app load before Home, native startup unmuted with recovery on autoplay denial; Back remains an escape; no Skip overlay",
+  "historicalSupersededClip": {
+    "bytes": 1104136,
+    "sha256": "da71f4e9955f45500b43f97fe9d5672aec00a52f75a6457d0d953d718f2e45d6",
+    "note": "Prior candidate3 evidence applies to this older container only; new exact-APK acceptance must be rerun"
+  },
+  "packagedAcceptance": "Exact new file is confirmed inside transition APK SHA-256 5aac62342c96477cf52608b0d0cd606405761e9d2a915445d2926875c1697cec by fresh artifact verification. Packaged behavior is recorded separately in verification-v1.8-preview.1.json; no Android device execution claimed."
+}

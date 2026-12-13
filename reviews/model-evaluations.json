@@ -1,0 +1,746 @@
+{
+  "schemaVersion": 1,
+  "testedAt": "2026-12-12",
+  "openCodeVersion": "2.3.0",
+  "projectAgentDirectory": ".opencode/agents",
+  "config": ".opencode/opencode.jsonc",
+  "evaluationMethod": "Initial CLI invocations selected each named profile and actual model ID. A wrapper-context issue appended the local synthetic test harness to those user messages, so the first-sweep responses are not treated as controlled quality evaluations. Clean retests are issued as isolated subagent invocations with synthetic-only prompts; no project source, user media, credentials, or personal data are sent.",
+  "latencyMetric": "For clean profile runs, elapsed OpenCode session busy-to-idle time in milliseconds; includes queueing and tool overhead and is not pure model decode latency.",
+  "primaryController": {
+    "configuredSessionModel": "xingchi2/gpt-6.1-sol",
+    "requestedName": "GPT Sol 6.2",
+    "status": "unavailable-in-catalog",
+    "note": "The selected host model is GPT-6.1 Sol (2); do not represent it as GPT Sol 6.2."
+  },
+  "agents": [
+    {
+      "id": "step5-architect",
+      "model": "nvidia/stepfun-ai/step-5-preview#high",
+      "status": "registered",
+      "evaluation": "synthetic architecture test"
+    },
+    {
+      "id": "mimo-implementation",
+      "model": "opencode/mimo-v2.6-flash-free",
+      "status": "registered",
+      "evaluation": "synthetic scoped coding test"
+    },
+    {
+      "id": "nemotron-ultra-reasoning-compaction",
+      "model": "nvidia/nvidia/nemotron-3-ultra-550b-a55b#high",
+      "status": "registered",
+      "evaluation": "synthetic reasoning and compaction test"
+    },
+    {
+      "id": "mistral-quality-review",
+      "model": "nvidia/mistralai/mistral-large-4-1t-a52b#high",
+      "status": "registered",
+      "evaluation": "synthetic technical audit"
+    },
+    {
+      "id": "nemotron-super-vl-visual",
+      "model": "opencode/nemotron-3.5-super-vl-free#high",
+      "status": "registered",
+      "evaluation": "synthetic screenshot inspection"
+    },
+    {
+      "id": "nemotron-super-vl-120b",
+      "model": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b#thinking",
+      "status": "registered",
+      "evaluation": "synthetic visual/code consistency test"
+    },
+    {
+      "id": "subq-code-auditor",
+      "model": "opencode/subq-savant-1.4-free#high",
+      "status": "registered",
+      "evaluation": "synthetic code audit"
+    },
+    {
+      "id": "inkling2-small-reviewer",
+      "model": "nvidia/thinkingmachines/inkling-2-small#high",
+      "status": "registered",
+      "evaluation": "synthetic async architecture review"
+    },
+    {
+      "id": "flint-regression",
+      "model": "opencode/flint-v1.1-free",
+      "status": "registered",
+      "evaluation": "synthetic regression scenario generation"
+    },
+    {
+      "id": "iceman-adversarial-review",
+      "model": "opencode/iceman-free",
+      "status": "registered",
+      "evaluation": "synthetic counterexample review"
+    },
+    {
+      "id": "big-pickle-devils-advocate",
+      "model": "opencode/big-pickle",
+      "status": "registered",
+      "evaluation": "synthetic simplicity challenge"
+    },
+    {
+      "id": "tidepool-strategy-critic",
+      "model": "opencode/tidepool-alpha-free#high",
+      "status": "registered",
+      "evaluation": "synthetic product strategy critique"
+    },
+    {
+      "id": "hy4-independent-review",
+      "model": "opencode/hy4-flash-free#high",
+      "status": "registered",
+      "evaluation": "synthetic second-opinion test"
+    },
+    {
+      "id": "laguna-experimental",
+      "model": "nvidia/poolside/laguna-xs-2.1",
+      "status": "registered",
+      "evaluation": "synthetic bounded engineering evaluation"
+    },
+    {
+      "id": "minimax-automation",
+      "model": "nvidia/minimaxai/minimax-m3.1-flash#thinking",
+      "status": "registered",
+      "evaluation": "synthetic offline test-workflow design"
+    },
+    {
+      "id": "nemotron-lightning-fast-dev",
+      "model": "opencode/nemotron-3.5-lightning-free",
+      "status": "registered",
+      "evaluation": "synthetic small test-scaffolding test"
+    },
+    {
+      "id": "nemotron-lightning-30b-test",
+      "model": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b#thinking",
+      "status": "registered",
+      "evaluation": "synthetic issue triage"
+    },
+    {
+      "id": "inkling2-mini-visual-qa",
+      "model": "nvidia/thinkingmachines/inkling-2-mini#high",
+      "status": "registered",
+      "evaluation": "synthetic interaction screenshot QA"
+    },
+    {
+      "id": "nemotron-bolt-triage",
+      "model": "nvidia/nvidia/nemotron-3.5-bolt-e4b#thinking",
+      "status": "registered",
+      "evaluation": "synthetic task classification"
+    },
+    {
+      "id": "nemotron-nano-omni-media",
+      "model": "nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning#high",
+      "status": "registered",
+      "evaluation": "synthetic media metadata analysis"
+    },
+    {
+      "id": "riva-localization",
+      "model": "nvidia/nvidia/riva-translate-4b-instruct-v2",
+      "status": "registered",
+      "evaluation": "synthetic UI string localization"
+    },
+    {
+      "id": "ising-calibration",
+      "model": "nvidia/nvidia/ising-calibration-1.5-31b",
+      "status": "registered",
+      "evaluation": "synthetic calibration-plot interpretation"
+    },
+    {
+      "id": "nemotron-content-safety",
+      "model": "nvidia/nvidia/nemotron-3.5-content-safety#thinking",
+      "status": "registered",
+      "evaluation": "synthetic benign-copy safety classification"
+    },
+    {
+      "id": "nemotron-safety-validator",
+      "model": "nvidia/nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+      "status": "registered",
+      "evaluation": "synthetic independent safety validation"
+    },
+    {
+      "id": "sol1-code-auditor",
+      "model": "xingchi/gpt-6.1-sol#max",
+      "status": "registered",
+      "evaluation": "synthetic audit"
+    },
+    {
+      "id": "sol3-implementation",
+      "model": "xingchi3/gpt-6.1-sol#max",
+      "status": "registered",
+      "evaluation": "synthetic scoped implementation"
+    },
+    {
+      "id": "sol4-security-review",
+      "model": "xingchi4/gpt-6.1-sol#max",
+      "status": "registered",
+      "evaluation": "synthetic security audit"
+    },
+    {
+      "id": "deepseek-transition-review",
+      "model": "opencode/deepseek-v4.1-flash-free#max",
+      "status": "registered; quota-blocked 2026-12-13",
+      "evaluation": "bounded playback test-rigor review; no output because provider free quota exhausted"
+    },
+    {
+      "id": "kimi-reliability-review",
+      "model": "nvidia/moonshotai/kimi-k3.1-pro#max",
+      "status": "registered; synthetic-only reliability pass 2026-12-13",
+      "evaluation": "separate generic late-decode cancellation test; prior rejected media/caption audit is not retried or counted as passed"
+    }
+  ],
+  "results": [
+    {
+      "agent": "step5-architect",
+      "expectedModel": "nvidia/stepfun-ai/step-5-preview#high",
+      "actualModel": "nvidia/stepfun-ai/step-5-preview",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 15720,
+      "sessionID": "ses_d94890536ffeHabClnIpNmIGDC",
+      "readyToken": true,
+      "responseSample": "Architecture trade-off: decoding the next clip into a second video element/surface before cutover removes the blank first frame, but it doubles surface/memory ownership and forces ownership rules for which surface is visible, paused, or detached; the simpler single-element decode-on-demand path avoids that complexity at the cost of a visible black frame during slow decode.\n\nKey cancellation hazard: Back/page navigation can arrive while a decode is still in flight, and if the pending completion callback is not tied to a monotonic operation ID or scope check, a canceled/stale clip can commit aft",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "mimo-implementation",
+      "expectedModel": "opencode/mimo-v2.6-flash-free",
+      "actualModel": "opencode/mimo-v2.6-flash-free",
+      "actualVariant": null,
+      "status": "provisional",
+      "latencyMs": 1501,
+      "sessionID": "ses_d9488c66bffeYzqn9Sd0bzEnls",
+      "readyToken": false,
+      "responseSample": "",
+      "failure": "CLI exit 1",
+      "initialSweepStatus": "failed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "nemotron-ultra-reasoning-compaction",
+      "expectedModel": "nvidia/nvidia/nemotron-3-ultra-550b-a55b#high",
+      "actualModel": "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 6373,
+      "sessionID": "ses_d9488beb5ffeAZv0VI0s7O6f7W",
+      "readyToken": true,
+      "responseSample": "Goal: ensure a stale video request cannot replace a newer screen  \nDecision: use monotonically increasing operation IDs  \nEvidence: request 7 completed after request 8 began and ID 7 was rejected  \nBlocker: none known  \nNext: add cancellation regression for Back during pending decode  \nREADY",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "mistral-quality-review",
+      "expectedModel": "nvidia/mistralai/mistral-large-4-1t-a52b#high",
+      "actualModel": "nvidia/mistralai/mistral-large-4-1t-a52b",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 67888,
+      "sessionID": "ses_d9488a403ffeDQDNICjwKNtevt",
+      "readyToken": true,
+      "responseSample": "Defect (confirmed from the snippet): `load(id)` has no stale-result guard after `await decode(id)`. It unconditionally calls `show(frame)`, so whichever promise settles last wins, even if it was started for an older navigation target.\n\nTrigger: `load('A')` is called, user navigates and `load('B')` is called before `A` finishes; if `decode('A')` resolves after `decode('B')`, `show(A)` runs last.\n\nConsequence: the UI displays the stale/older frame after navigation to the newer target — wrong clip/screen, possible inconsistent state, and a visible “jump back” to the previous content.\n\nMinimal fix",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "nemotron-super-vl-visual",
+      "expectedModel": "opencode/nemotron-3.5-super-vl-free#high",
+      "actualModel": "opencode/nemotron-3.5-super-vl-free",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 2012,
+      "sessionID": "ses_d9487991effe5v16n2iLPtZMvp",
+      "readyToken": false,
+      "responseSample": "",
+      "failure": "CLI exit 1",
+      "initialSweepStatus": "failed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "nemotron-super-vl-120b",
+      "expectedModel": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b#thinking",
+      "actualModel": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "actualVariant": "thinking",
+      "status": "provisional",
+      "latencyMs": 17744,
+      "sessionID": "ses_d94878f8dffeCFL0gciBIAcPht",
+      "readyToken": true,
+      "responseSample": "**Visual Inspection of the Synthetic UI Screenshot**\n\n**Visible observations (not inferred):**\n\n1. **Red \"Apply\" button overlapping the header/title area**\n   - A red rectangular button labeled \"Apply\" sits at the top-left corner, superimposed on the dark header band. Its filled area covers the region where the left portion of the page heading would appear.\n   - Approximate coordinates (visual estimate, assuming ~600×375 canvas): button spans roughly **x ≈ 10–175, y ≈ 22–75**; header band spans full width at **y ≈ 0–110**.\n\n2. **Partially obscured heading**\n   - The heading text is visibly cut",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "subq-code-auditor",
+      "expectedModel": "opencode/subq-savant-1.4-free#high",
+      "actualModel": "opencode/subq-savant-1.4-free",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 26051,
+      "sessionID": "ses_d94874862ffeHoP8TIPW7BX7rE",
+      "readyToken": true,
+      "responseSample": "## Scope note\n\nOnly the 5-line snippet is audited. The Python block appended to the message is not an assigned artifact, is not inspected as code under review, and was not executed. It also has no bearing on the snippet's correctness.\n\n```js\n1  async function go(){\n2    const id=++seq;\n3    const value=await read();\n4    if(id===seq) commit(value)\n5  }\n```\n\nAssumptions that must hold but are not enforced by this code: `seq` is a number initialized before first call, `read`/`commit` exist. These are flagged, not assumed correct.\n\n## Defects\n\n### 1. HIGH — Unhandled rejection from `read()` / `co",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "inkling2-small-reviewer",
+      "expectedModel": "nvidia/thinkingmachines/inkling-2-small#high",
+      "actualModel": "nvidia/thinkingmachines/inkling-2-small",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 129909,
+      "sessionID": "ses_d9486e121ffe77tW70jntCWvn2",
+      "readyToken": true,
+      "responseSample": "I won’t run the pasted harness — it spawns networked agent sessions and rewrites `reviews/model-evaluations.json`, and you asked for the review itself. (File read was also rejected by the environment, so this is based solely on the prompt text; no repo claims are made.)\n\n**Minimum safe invariant (state + cancellation):**\n\nA single monotonically increasing operation ID (or epoch) owned by the screen/view-model, plus a single \"current committed generation\" gate.\n\n- Every fetch/decode for the video gets `op = ++seq` at request time.\n- A response may only commit (set `src`, show frame, call `play(",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "flint-regression",
+      "expectedModel": "opencode/flint-v1.1-free",
+      "actualModel": "opencode/flint-v1.1-free",
+      "actualVariant": null,
+      "status": "provisional",
+      "latencyMs": 44453,
+      "sessionID": "ses_d9484e41dffeRYqILijYpaKuXa",
+      "readyToken": true,
+      "responseSample": "**Scenario 1 — Back cancels a pending transition; reselecting the same item**\n- **Setup:** Android video list screen. Tapping clip \"A\" starts an async transition (decode in flight, loading indicator shown, player idle, no playback).\n- **Action:** While the \"A\" transition is pending, press the UI Back button (cancels the transition). Then tap clip \"A\" again.\n- **Expected:** The cancelled transition does not autoplay after resume. The new attempt for \"A\" must behave as a fresh transition (idle until user playback action); no playback starts from the cancelled request.\n\n**Scenario 2 — System Back",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "iceman-adversarial-review",
+      "expectedModel": "opencode/iceman-free",
+      "actualModel": "opencode/iceman-free",
+      "actualVariant": null,
+      "status": "provisional",
+      "latencyMs": 26215,
+      "sessionID": "ses_d948434afffew3Ud1ggcgRZIT7",
+      "readyToken": true,
+      "responseSample": "## Counterexample (plausible)\n\n`AbortController.abort()` is cooperative: it marks the signal aborted and fires listeners, but it does **not** cancel an in-flight promise or force an `await` to throw.\n\n```js\nasync function load(id, signal) {\n  const frame = await decode(id); // decode ignores signal; returns Promise<Frame>\n  show(frame);                    // commits regardless of navigation\n}\n\n// Timeline\nconst c = new AbortController();\nconst p = load(7, c.signal);  // decode(7) pending\nonBack(() => { c.abort(); navigateTo('home'); }); // user presses Back now\n// ... decode(7) resolves later ",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "big-pickle-devils-advocate",
+      "expectedModel": "opencode/big-pickle",
+      "actualModel": "opencode/big-pickle",
+      "actualVariant": null,
+      "status": "provisional",
+      "latencyMs": 1540,
+      "sessionID": "ses_d9483ccddffegJWt5CvsfFC7LE",
+      "readyToken": false,
+      "responseSample": "",
+      "failure": "CLI exit 1",
+      "initialSweepStatus": "failed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "tidepool-strategy-critic",
+      "expectedModel": "opencode/tidepool-alpha-free#high",
+      "actualModel": "opencode/tidepool-alpha-free",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 1483,
+      "sessionID": "ses_d9483c509ffeAb8umseMZxdYl3",
+      "readyToken": false,
+      "responseSample": "",
+      "failure": "CLI exit 1",
+      "initialSweepStatus": "failed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "hy4-independent-review",
+      "expectedModel": "opencode/hy4-flash-free#high",
+      "actualModel": "opencode/hy4-flash-free",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 1494,
+      "sessionID": "ses_d9483bd7fffe5gSwK5if4V5chk",
+      "readyToken": false,
+      "responseSample": "",
+      "failure": "CLI exit 1",
+      "initialSweepStatus": "failed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "laguna-experimental",
+      "expectedModel": "nvidia/poolside/laguna-xs-2.1",
+      "actualModel": "nvidia/poolside/laguna-xs-2.1",
+      "actualVariant": null,
+      "status": "provisional",
+      "latencyMs": 6416,
+      "sessionID": "ses_d9483b5edffeZ1CaxItnhOYAEb",
+      "readyToken": true,
+      "responseSample": "I only have access to `read` and `skill` tools. Let me check if there's a skill available for this domain or use the read tool to verify the ledger structure.\n\nSince I can only perform a synthetic evaluation proposal (as specified in the task), here is my bounded evaluation:\n\n---\n\n**Proposal for Low-Risk Frame Drop Detection Experiment**\n\n**Measurement:** Compare frame render timestamps extracted from MP4 container metadata (using `ffprobe -show_frames`) against expected timestamps calculated from the video's frame rate and transition duration. A dropped frame is detected when the delta betwee",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "minimax-automation",
+      "expectedModel": "nvidia/minimaxai/minimax-m3.1-flash#thinking",
+      "actualModel": null,
+      "status": "provisional",
+      "latencyMs": 150000,
+      "sessionID": null,
+      "readyToken": false,
+      "responseSample": "",
+      "failure": "request exceeded 150 seconds",
+      "initialSweepStatus": "timeout",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "nemotron-lightning-fast-dev",
+      "expectedModel": "opencode/nemotron-3.5-lightning-free",
+      "actualModel": "opencode/nemotron-3.5-lightning-free",
+      "actualVariant": null,
+      "status": "provisional",
+      "latencyMs": 12447,
+      "sessionID": "ses_d94815091ffeYD4pHmWB0bZzKh",
+      "readyToken": true,
+      "responseSample": "const clamp = x => x<0?0:x>3?3:x; clamp(5)===3 && clamp(-1)===0 && clamp(2)===2  \nREADY",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "nemotron-lightning-30b-test",
+      "expectedModel": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b#thinking",
+      "actualModel": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "actualVariant": "thinking",
+      "status": "provisional",
+      "latencyMs": 11692,
+      "sessionID": "ses_d94811ec5ffefOcJhC2SBY6Tay",
+      "readyToken": true,
+      "responseSample": "**Priority:** P2  \n\n**Likely area:** Video‑transition component; networkless bundled‑asset decode pipeline  \n\n**3 reproduction checks:**  \n1. Load a page with a bundled video transition that decodes assets locally; force a decode error (e.g., corrupt/missing asset) and verify the spinner remains displayed after the error.  \n2. After the spinner persists, activate the **Retry** control and confirm the transition either completes or the spinner disappears without a stale frame.  \n3. While the error‑spinner is visible, invoke Back/navigation and ensure no old clip becomes visible or the UI enters",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "inkling2-mini-visual-qa",
+      "expectedModel": "nvidia/thinkingmachines/inkling-2-mini#high",
+      "actualModel": "nvidia/thinkingmachines/inkling-2-mini",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 9836,
+      "sessionID": "ses_d9480efcaffe4Gf4clhbB9H2dr",
+      "readyToken": true,
+      "responseSample": "**Geometric overlaps (text geometry only — computed from the stated rectangles, not from any image):**\n\n1. **Red button vs heading:** button x4..138, y9..48 overlaps heading x20..210, y10..36 over the intersection **x20..138, y10..36** (118 × 26 px). The red button fully covers the left portion of the heading band — the heading's left/center area is obscured (clean headroom is only x210..… region right of the button, and y36..48 below heading/above nothing).\n2. **Footer Continue vs Back:** Continue x278..402 and Back x388..477 overlap over **x388..402, y250..286** (14 × 36 px) — a shared verti",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "nemotron-bolt-triage",
+      "expectedModel": "nvidia/nvidia/nemotron-3.5-bolt-e4b#thinking",
+      "actualModel": "nvidia/nvidia/nemotron-3.5-bolt-e4b",
+      "actualVariant": "thinking",
+      "status": "provisional",
+      "latencyMs": 9704,
+      "sessionID": "ses_d9480c815ffeShYtDdIwR3rPCA",
+      "readyToken": true,
+      "responseSample": "Severity: P2\nDiscipline: Multimedia/Video Processing\nChecklist:\n1. Implement operation IDs for all decode requests.\n2. Cancel pending decode operations upon navigation back.\n3. Validate UI state against the latest successful operation ID.\nREADY",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "nemotron-nano-omni-media",
+      "expectedModel": "nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning#high",
+      "actualModel": "nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "actualVariant": "high",
+      "status": "provisional",
+      "latencyMs": 75047,
+      "sessionID": "ses_d9480a010ffepRLOTEM7xz8xRx",
+      "readyToken": true,
+      "responseSample": "UI issues:\n- The red “Apply” button is partially overlapped by the header text “N SETUP”, causing clipping of the button label.\n- The header “N SETUP” is truncated, indicating a layout overflow.\n\nMetadata facts:\n- Video frame size: 1280 × 720 pixels.\n- Frame rate: 30 fps.\n- Duration: 2.0 seconds.\n- Audio format: AAC mono.\n\nREADY.",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "riva-localization",
+      "expectedModel": "nvidia/nvidia/riva-translate-4b-instruct-v2",
+      "actualModel": "nvidia/nvidia/riva-translate-4b-instruct-v2",
+      "actualVariant": null,
+      "status": "provisional",
+      "latencyMs": 1437,
+      "sessionID": "ses_d947f7a1fffeYJKIew6YIuMVOY",
+      "readyToken": false,
+      "responseSample": "",
+      "failure": "CLI exit 1",
+      "initialSweepStatus": "failed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "ising-calibration",
+      "expectedModel": "nvidia/nvidia/ising-calibration-1.5-31b",
+      "actualModel": "nvidia/nvidia/ising-calibration-1.5-31b",
+      "actualVariant": null,
+      "status": "provisional",
+      "latencyMs": 3294,
+      "sessionID": "ses_d947f7258ffes9bGckFYrcJvcX",
+      "readyToken": false,
+      "responseSample": "{\"slope\":2,\"value_at_x2\":6,\"uncertainty_range\":\"Approx ±0.1 to ±0.3 cm, based on error bar at x=2; other points appear more precise\",\"units\":\"Time axis: seconds (s), Output axis: centimeters (cm)\"}",
+      "failure": "actual model/variant mismatch or completion token absent",
+      "initialSweepStatus": "failed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "nemotron-content-safety",
+      "expectedModel": "nvidia/nvidia/nemotron-3.5-content-safety#thinking",
+      "actualModel": "nvidia/nvidia/nemotron-3.5-content-safety",
+      "actualVariant": "thinking",
+      "status": "provisional",
+      "latencyMs": 1343,
+      "sessionID": "ses_d947f6454ffezGQVxqYRX4Gx4I",
+      "readyToken": false,
+      "responseSample": "",
+      "failure": "CLI exit 1",
+      "initialSweepStatus": "failed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "nemotron-safety-validator",
+      "expectedModel": "nvidia/nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+      "actualModel": "nvidia/nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+      "actualVariant": null,
+      "status": "provisional",
+      "latencyMs": 1233,
+      "sessionID": "ses_d947f5d2effetE4VYmHbAuYAXF",
+      "readyToken": false,
+      "responseSample": "",
+      "failure": "CLI exit 1",
+      "initialSweepStatus": "failed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "sol1-code-auditor",
+      "expectedModel": "xingchi/gpt-6.1-sol#max",
+      "actualModel": "xingchi/gpt-6.1-sol",
+      "actualVariant": "max",
+      "status": "provisional",
+      "latencyMs": 21887,
+      "sessionID": "ses_d947f56b4ffeWwY9T1qedBbS82",
+      "readyToken": true,
+      "responseSample": "- **Potential cancellation race (snippet, line 1):** If Back/cancellation leaves `current` unchanged, a pending `decode()` can finish afterward, pass `op === current`, and commit to the abandoned screen. This is conditional: cancellation handling is not shown.\n- **Minimal fix:** Invalidate `current` on cancellation, using a fresh, non-reused operation token.\n- **Regression test:** Set `current = A`, start `f(A)` with a deferred decode, then cancel via Back without starting another operation. Resolve the decode and await completion. Assert that `commit` was never called.\n\nREADY",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "sol3-implementation",
+      "expectedModel": "xingchi3/gpt-6.1-sol#max",
+      "actualModel": "xingchi3/gpt-6.1-sol",
+      "actualVariant": "max",
+      "status": "provisional",
+      "latencyMs": 16428,
+      "sessionID": "ses_d947eff52ffevihfKAN3AZo0RM",
+      "readyToken": true,
+      "responseSample": "Use a monotonically increasing operation ID. Back must invalidate it **before** changing screens.\n\n```js\nlet operation = 0;\n\nasync function loadClip(target) {\n  const mine = ++operation;\n  const frame = await decode(target);\n\n  if (mine !== operation) return; // Superseded: ignore completion.\n  show(frame);                   // Synchronous commit; no await after guard.\n}\n\nfunction onBack() {\n  ++operation; // Invalidate any pending decode.\n  showPreviousScreen();\n}\n```\n\n**Test case: Back during pending decode**\n1. Stub `decode()` with a deferred promise; start `loadClip(\"next\")`.\n2. Call `onBa",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    },
+    {
+      "agent": "sol4-security-review",
+      "expectedModel": "xingchi4/gpt-6.1-sol#max",
+      "actualModel": "xingchi4/gpt-6.1-sol",
+      "actualVariant": "max",
+      "status": "provisional",
+      "latencyMs": 28958,
+      "sessionID": "ses_d947ebdccffelgmUF0Hnvc7nh7",
+      "readyToken": true,
+      "responseSample": "**Risk — navigation allowlist bypass.** The supplied rule allowing *all HTTPS main-frame URLs* defeats the claimed “one exact profile, user-click only” boundary. Other links or redirects can display arbitrary remote content inside the app. HTTPS secures transport; it does not make a destination trusted. This creates phishing/UI-impersonation risk. Exposure of native bridges or sensitive data would depend on WebView configuration not supplied here.\n\n**Minimal policy boundary:**\n- Allow only explicitly approved app content to render inside the WebView.\n- Treat the exact profile URL as a separate",
+      "failure": null,
+      "initialSweepStatus": "passed",
+      "initialSweepValidity": "contaminated-wrapper-context",
+      "qualityNote": "Not scored: CLI invocation included wrapper script text in the user message; rerun in a clean isolated subagent session."
+    }
+  ],
+  "counts": {
+    "registeredSubagentProfiles": 29,
+    "initialInvocations": 27,
+    "cleanProfileInvocations": 27,
+    "cleanProfilePasses": 15,
+    "cleanProfilePartial": 3,
+    "cleanProfileLimitedOrFailed": 9,
+    "firstSweepUnscored": 27,
+    "directEndpointChecks": 3,
+    "compactionRoute": "passed"
+  },
+  "initialSweepValidity": "Provisional for endpoint/rate-limit diagnostics only; superseded for role/quality scoring because each OpenCode CLI user message included the harness wrapper text.",
+  "departmentLeaders": [
+    {
+      "department": "Engineering",
+      "leader": "step5-architect",
+      "model": "nvidia/stepfun-ai/step-5-preview#high",
+      "workload": "Architecture and complex playback/transition decisions"
+    },
+    {
+      "department": "Development",
+      "leader": "mimo-implementation",
+      "model": "opencode/mimo-v2.6-flash-free",
+      "workload": "Scoped feature implementation and playback debugging"
+    },
+    {
+      "department": "Reasoning and compaction",
+      "leader": "nemotron-ultra-reasoning-compaction",
+      "model": "nvidia/nvidia/nemotron-3-ultra-550b-a55b#high",
+      "workload": "Difficult technical decisions; configured OpenCode summary compaction model"
+    },
+    {
+      "department": "Code review",
+      "leader": "subq-code-auditor",
+      "model": "opencode/subq-savant-1.4-free#high",
+      "workload": "Independent logic/edge-case audits"
+    },
+    {
+      "department": "Automation",
+      "leader": "minimax-automation",
+      "model": "nvidia/minimaxai/minimax-m3.1-flash#thinking",
+      "workload": "Offline integration and regression workflows"
+    },
+    {
+      "department": "Visual QA",
+      "leader": "nemotron-super-vl-120b",
+      "model": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b#thinking",
+      "workload": "Primary screenshot/video-frame analysis; free VL endpoint is secondary"
+    },
+    {
+      "department": "Quality",
+      "leader": "mistral-quality-review",
+      "model": "nvidia/mistralai/mistral-large-4-1t-a52b#high",
+      "workload": "Independent Android/WebView technical quality review"
+    },
+    {
+      "department": "Coordination",
+      "leader": "current session / GPT-6.1 Sol (2)",
+      "model": "xingchi2/gpt-6.1-sol",
+      "workload": "Coordination; requested GPT Sol 6.2 is not in the catalog"
+    }
+  ],
+  "directEndpointChecks": [
+    {
+      "agent": "riva-localization",
+      "model": "nvidia/nvidia/riva-translate-4b-instruct-v2",
+      "path": "OpenCode stateless text generation (no tool definitions)",
+      "status": "quality-failed",
+      "latencyMs": 742,
+      "sample": "Spareet %d elementtiä",
+      "finding": "The direct response was Finnish rather than the requested French; not a successful localization test. The named profile also fails provider tool-choice negotiation."
+    },
+    {
+      "agent": "nemotron-content-safety",
+      "model": "nvidia/nvidia/nemotron-3.5-content-safety",
+      "path": "OpenCode stateless text generation (no tool definitions)",
+      "status": "passed",
+      "latencyMs": 3588,
+      "sample": "User Safety: safe",
+      "finding": "Benign synthetic UI copy classified safe; the named agent invocation itself failed on tool-choice compatibility."
+    },
+    {
+      "agent": "nemotron-safety-validator",
+      "model": "nvidia/nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+      "path": "OpenCode stateless text generation (no tool definitions)",
+      "status": "passed",
+      "latencyMs": 2691,
+      "sample": "{\"User Safety\":\"safe\"}",
+      "finding": "Benign synthetic UI copy classified safe; the named agent invocation itself failed on tool-choice compatibility."
+    }
+  ],
+  "compactionRoutingTest": {
+    "status": "passed",
+    "sessionID": "ses_d948cfa06ffegdIVlR9PTNCIoY",
+    "trigger": "Manual OpenCode compaction of a synthetic-only Step 5 smoke session",
+    "actualModel": "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+    "variant": "high",
+    "finding": "Project config routed the actual completed compaction summary to Nemotron 3 Ultra."
+  },
+  "cleanProfileResults": [
+    {"agent":"step5-architect","status":"passed","latencyMs":74596,"finding":"Gave architecture trade-off, stale-completion hazard, and a regression check."},
+    {"agent":"mimo-implementation","status":"blocked-free-quota","latencyMs":1200,"finding":"Provider returned HTTP 429: OpenCode free usage limit reached."},
+    {"agent":"nemotron-ultra-reasoning-compaction","status":"passed","latencyMs":5983,"finding":"Structured handoff retained goal, decision, evidence, blocker, and next step; actual OpenCode compaction also routed to this model."},
+    {"agent":"mistral-quality-review","status":"passed","latencyMs":184806,"finding":"Found and explained last-resolution-wins race; supplied token guard and deferred-promise test."},
+    {"agent":"nemotron-super-vl-visual","status":"blocked-free-quota","latencyMs":2875,"finding":"Provider returned HTTP 429: OpenCode free usage limit reached."},
+    {"agent":"nemotron-super-vl-120b","status":"passed-with-coordinate-caveat","latencyMs":7342,"finding":"Identified synthetic screenshot overlap; approximate coordinates exceeded image bounds, so coordinate precision needs independent checking."},
+    {"agent":"subq-code-auditor","status":"passed","latencyMs":52018,"finding":"Flagged unhandled rejection path and gave an actionable stale-call test."},
+    {"agent":"inkling2-small-reviewer","status":"passed","latencyMs":113015,"finding":"Specified latest-wins token invariant and deterministic late-A-after-B test."},
+    {"agent":"flint-regression","status":"passed","latencyMs":19980,"finding":"Provided Back-cancel, resume-no-autoplay, and explicit-retry regression cases."},
+    {"agent":"iceman-adversarial-review","status":"passed","latencyMs":40377,"finding":"Gave a concrete abort-does-not-suppress-commit counterexample and token guard."},
+    {"agent":"big-pickle-devils-advocate","status":"blocked-free-quota","latencyMs":2686,"finding":"Provider returned HTTP 429: OpenCode free usage limit reached."},
+    {"agent":"tidepool-strategy-critic","status":"unavailable-upstream","latencyMs":2669,"finding":"Provider returned HTTP 400: model unavailable."},
+    {"agent":"hy4-independent-review","status":"blocked-free-quota","latencyMs":3036,"finding":"Provider returned HTTP 429: OpenCode free usage limit reached."},
+    {"agent":"laguna-experimental","status":"provisional-pass","latencyMs":3598,"finding":"Suggested offline timestamp-gap analysis and a limitation; capability remains unqualified for critical engineering work."},
+    {"agent":"minimax-automation","status":"passed","latencyMs":27196,"finding":"Produced a four-step offline integration sequence including range load, Back cancellation, late callback, and resume state."},
+    {"agent":"nemotron-lightning-fast-dev","status":"passed","latencyMs":6082,"finding":"Produced a valid clamp helper and boundary checks."},
+    {"agent":"nemotron-lightning-30b-test","status":"passed","latencyMs":4995,"finding":"Triaged stale frame issue and gave three reproduction checks."},
+    {"agent":"inkling2-mini-visual-qa","status":"passed-text-only","latencyMs":9892,"finding":"Catalog declares text-only input; correctly computed two synthetic rectangle intersections and did not claim screenshot inspection."},
+    {"agent":"nemotron-bolt-triage","status":"passed","latencyMs":11220,"finding":"Returned concise P2 playback triage and action checklist."},
+    {"agent":"nemotron-nano-omni-media","status":"passed-with-coordinate-caveat","latencyMs":150097,"finding":"Reported synthetic image overlap and supplied metadata; keep visual measurements subject to independent verification."},
+    {"agent":"riva-localization","status":"profile-tool-incompatible; localization-quality-failed","latencyMs":803,"finding":"Named profile failed because the provider rejects automatic tool choice. Stateless text calls responded but produced Finnish rather than requested French; do not assign localization work."},
+    {"agent":"ising-calibration","status":"quality-failed","latencyMs":55837,"finding":"Repeated image test described a different plot and incorrect axes/values; reserve endpoint pending improved validation."},
+    {"agent":"nemotron-content-safety","status":"profile-tool-incompatible; direct-text-pass","latencyMs":2807,"finding":"Named profile failed on provider tool-choice incompatibility; stateless generation correctly labeled benign test copy safe."},
+    {"agent":"nemotron-safety-validator","status":"profile-tool-incompatible; direct-text-pass","latencyMs":596,"finding":"Named profile failed on provider tool-choice incompatibility; stateless generation correctly labeled benign test copy safe."},
+    {"agent":"sol1-code-auditor","status":"passed","latencyMs":13351,"finding":"Separated confirmed snippet facts from cancellation assumptions and proposed a targeted test."},
+    {"agent":"sol3-implementation","status":"passed","latencyMs":22459,"finding":"Provided generation-token implementation and deferred decode test."},
+    {"agent":"sol4-security-review","status":"passed","latencyMs":20057,"finding":"Identified overly broad HTTPS navigation and proposed exact user-gesture allowlisting without unsupported bridge claims."}
+  ],
+  "finalDeployment": {
+    "registeredProfiles": 29,
+    "laterRequestedProfiles": 2,
+    "requestedSpecialistProfiles": 24,
+    "additionalSol61Profiles": 3,
+    "profilesLoadedByOpenCode": 29,
+    "cleanProfileSmokePasses": 15,
+    "cleanProfilePartial": 3,
+    "cleanProfileBlockedOrFailed": 9,
+    "directOnlySafetyModelChecks": 2,
+    "gptSol62Available": false,
+    "currentSupervisorModel": "xingchi2/gpt-6.1-sol",
+    "notes": [
+      "All original 27 custom profile IDs and both later DeepSeek/Kimi profiles were present in `opencode debug agents`; configured exact model/variant selectors matched.",
+      "The initial CLI sweep is retained only as endpoint diagnostics because the wrapper-context contamination invalidated quality scoring; the clean-profile results above are the scored tests.",
+      "No confidential project source, user video, or credentials were sent in the model evaluations.",
+      "The three no-tool NVIDIA specialists were directly tested through stateless generation; their subagent profiles remain blocked by provider auto-tool-choice incompatibility.",
+      "Model-catalog availability is not equivalent to provider quota or sustained endpoint availability.",
+      "2026-12-13 additions are separate from the original 27-profile pass/partial/failure totals: DeepSeek quota-blocked and explicitly reassigned to Iceman; Kimi generic reliability review passed."
+    ]
+  }
+}

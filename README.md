@@ -1,124 +1,207 @@
-# GTA 6 — Emulator (Prank)
+<p align="center">
+  <img src="public/icon-192.png" width="96" height="96" alt="GTA VI fan-project icon with transparent background">
+</p>
 
-A fan-made, recording-backed PS5-style interface. The supplied 82.416-second,
-1280×720 recording and supplied home-screen photo are the interface artwork;
-transparent buttons sit over their original controls. No replacement footage
-or stock backgrounds are shown.
+# GTA 6 — PS5-style prank interface
 
-**Unofficial fan project. Not affiliated with Rockstar Games or Sony. It does
-not actually run or emulate GTA VI.**
+A self-contained Android fan project built around the owner's supplied console
+recording and home artwork. Tap the original controls, move between recorded
+setup choices, and keep your preferences between sessions.
 
-## Current experience
+**Not a game emulator.** This app does not run GTA VI, connect to a cloud gaming
+service or download game files. It is unofficial and is not affiliated with
+Rockstar Games, Take-Two, Sony or Instagram. The prank ending is deferred.
 
-- Starts on the supplied home-screen photo, with only the GTA tile visible.
-- Play Game advances playback; setup screens pause until Continue is pressed.
-- Back returns to the previous checkpoint. During loading/playback it cancels
-  the operation and restores the current checkpoint; at home Android Back exits.
-- Navigation arrows select the three recorded navigation choices.
-- Settings on Finish Setup opens the recorded control-scheme screen.
-- Unimplemented controls display **Update in progress**.
-- No skip-opening button, separate player toolbar, YouTube video or simulated
-  boot sequence is part of the active flow. Older screen components remain in
-  the source but are not mounted by `src/App.jsx`.
+[APK downloads](RELEASES.md) · [Changelog](CHANGELOG.md) ·
+[Report a bug](https://github.com/V4TIME/ps5-emulator/issues/new/choose) ·
+[Build from source](#build-from-source)
 
-The seven checkpoints are at **0, 42, 58, 62, 70, 78 and 82.3 seconds**:
-home, navigation, UI text size, subtitles, brightness, finish setup and settings.
-Hit areas are defined in source-artwork coordinates in `src/system/recording.js`.
-The video remains uncropped at 16:9; the home photo retains its original
-1280×751 proportions. Both use letterboxing where needed.
+## Download
 
-## Android APK
+**v1.8-preview.1 — Android 7.0+ · landscape · debug-signed pre-release**
 
-The APK bundles the React build and recording under `assets/www`. Android
-WebView intercepts an internal `https://appassets.androidplatform.net` origin
-and reads those files directly from the APK. **It does not start a localhost
-web server or depend on the deployed website.**
+The new APK contains all ten supplied cropped clips, three locally derived
+text-size reverses and the replacement PS5 startup. This is an owner-authorized
+preview, not a stable, production-signed or Android-device-approved release.
 
-- Version: **1.6** (`versionCode 7`); same application ID and debug signer as v1.5
-- Android: **7.0+** (`minSdk 24`), landscape orientation
-- Audited debug APK: [`public/ps5-emulator.apk`](public/ps5-emulator.apk)
-- Build output: `android/app/build/outputs/apk/debug/app-debug.apk`
-- Signature: Android debug key; release signing is required for production distribution.
+- **[Download the APK](https://github.com/V4TIME/ps5-emulator/releases/download/v1.8-preview.1/ps5-emulator-v1.8-preview.1.apk)**
+- [Release notes and verification logs](https://github.com/V4TIME/ps5-emulator/releases/tag/v1.8-preview.1)
+- [Repository APK](public/ps5-emulator.apk)
+- [Old versions, exact source commits and known issues](RELEASES.md)
+- [Checksums](SHA256SUMS) · [Machine-readable archive](reviews/release-history.json)
+
+| Current transition preview APK | Value |
+| --- | --- |
+| Android version / code | **1.8 / 9** |
+| Package | `com.v4time.ps5emulator` |
+| APK size | **56,870,664 bytes** |
+| SHA-256 | `5aac62342c96477cf52608b0d0cd606405761e9d2a915445d2926875c1697cec` |
+| Signature | Valid APK v2; same Android Debug signer as earlier builds |
+
+Fresh checks on this exact APK: **23/23 startup**, **31/31 transitions**,
+**71/71 full console**, **169 artifact checks**, **64 native JVM assertions**,
+and Android lint **0 errors / 3 reviewed warnings**. Original failed harness
+evidence and its correction are retained in the attached logs. These are host
+software checks, not physical Android acceptance.
+
+### Install, update and verify
+
+1. Download the APK from this repository or its named GitHub pre-release, not an
+   unrelated mirror. A phone does not need Node, a terminal, or a local website.
+2. Open the APK in Android's package installer. If necessary, temporarily allow
+   installation from that browser/file manager; turn it off again afterward.
+3. Open the app in landscape. The supplied PS5 startup plays before home.
+
+Higher version codes with the same signing certificate can normally update an
+existing install. A different signer can cause “App not installed”; do not
+uninstall without understanding that local preferences may be lost. Android may
+block a downgrade to an older archived version. Do not disable Play Protect to
+bypass a warning. Actual installation/device behavior has not been verified here.
+
+Optional checksum comparison on a computer (use the downloaded file's name):
 
 ```bash
-# Requires already-installed dependencies, JDK, Gradle and Android SDK/cache.
+sha256sum ps5-emulator.apk
+# Windows PowerShell: Get-FileHash .\ps5-emulator.apk -Algorithm SHA256
+```
+
+Compare with the matching build's release note or `SHA256SUMS`. The current v1.8
+entry identifies the transition preview above, not old candidate 3. Historical raw links may save the generic
+filename `ps5-emulator.apk`; rename it to the indexed version/commit name before
+using `sha256sum --check SHA256SUMS` in a folder containing those files.
+
+## Current preview features
+
+These features are bundled in the transition APK above. Current packaged results
+and their limits are recorded in [the release verification](reviews/verification-v1.8-preview.1.json);
+earlier previews and candidates remain in [the audit history](reviews/AUDIT.md).
+
+- **Supplied PS5 startup:** 7.549 seconds, once per app load, with no normal-play
+  toolbar or Skip overlay. It runs before Home, **not on every Play**. Back can
+  leave it; interruptions offer recovery. The latest owner-supplied file replaces
+  the earlier candidate-3 startup input.
+- **Original home and cropped opening:** Play chains the supplied opening clips
+  into setup, without replaying unrelated parts of the full demonstration.
+- **Directional setup choices:** adjacent navigation and text-size arrows use
+  their matching forward/reverse clips. Small text uses one canonical held frame
+  for settling and re-entry. Continue and Back retain the selected choices.
+- **Saved preferences:** navigation, text size, subtitle size and brightness
+  persist. Brightness is a real 0–30 slider; Restore default changes brightness only.
+- **Recovery:** Retry playback returns to the failed screen; Start from beginning
+  returns to the supplied photo, keeping supported preferences. Cancellation and
+  rollback restore the committed choice; later app switches must not revive it.
+- **Follow link:** top-right **FOLLOW ME** and the Instagram PNG open the owner's
+  [exact approved profile](https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z)
+  externally, without covering console controls.
+- **Transparent branding:** genuine RGBA PNGs preserve the supplied wordmark and
+  proportions; launcher/browser icons contain it without a baked black rectangle.
+
+![Historical candidate-3 home with reserved Follow header](reviews/screenshots/home-v1.8.png)
+
+*Historical candidate-3 packaged-asset Chromium screenshot, not the replacement
+transition build, an Android device capture or real GTA VI gameplay. The Play
+outline is keyboard focus. See
+[screenshot provenance](reviews/screenshots/README.md).*
+
+The opening and setup artwork remain uncropped and undistorted. On wider displays,
+a blurred extension of the same supplied artwork fills the gutters. Unsupported
+controls say **Update in progress**. Baked-in video labels cannot reflow like a
+real game engine; text-size choices use the actual supplied recorded variants.
+
+## Privacy and known limits
+
+- **Pre-release testing limits:** an earlier preview's edge group passed 18/19
+  with an intermittent keyboard failure. Its isolated 1/1 rerun did not establish
+  a fix. The new APK's static artifact/signature verification passed; current
+  packaged-browser outcomes are recorded separately in its verification JSON.
+- The **current APK requests no Android permissions**, including Internet. Its
+  assets are bundled; it starts no localhost server and needs no deployed site.
+- Only a user-activated navigation to the exact approved Instagram profile may
+  launch an external app/browser. That app needs its own connection and applies
+  its own privacy policy. Settings stay in local WebView storage; Android system
+  backup is enabled by the manifest. See [Privacy](PRIVACY.md).
+- **Android hardware remains unverified:** Activity/WebView scheduling, process
+  recreation, decoder/audio, external intents, display cutouts, TalkBack and OEM
+  launcher masks need device acceptance. Host Chromium tests are not device tests.
+- The owner's corrected **101 KB Instagram / 11 KB GTA** originals have not been
+  identified. Current visually verified alpha sources are provisional; unrelated
+  cached images were not substituted. OEM launchers may add their own icon mask.
+- The app does not capture/export recordings or provide cross-app media URIs.
+  There is no real GTA engine, active cloud service or completed prank ending.
+- Legacy v1.0 online wrappers and the frozen Pages site differ from this APK.
+  They are not covered by its offline/privacy guarantees. Old APKs are unsupported.
+
+Read [Security](SECURITY.md), [rights/licensing status](NOTICE.md) and
+[third-party notices](THIRD_PARTY_NOTICES.md). No repository-wide open-source
+license or ownership of the bundled game/console/brand artwork is claimed.
+
+## Build from source
+
+React 18 / Vite 6 supply the UI; a small Java Android wrapper reads bundled
+`assets/www` at `https://appassets.androidplatform.net`. That internal origin is
+not a listening web server. No runtime dependency on GitHub Pages is involved.
+
+Prepare dependencies from `package-lock.json`, **JDK 17**, **Gradle 8.10.2**,
+Android **SDK/build-tools 35** and their offline caches first. The installed-tool
+build does not download missing packages or SDK components:
+
+```bash
 npm run apk
 ```
 
-Home and its Play button do not wait for Android to decode a video frame.
-On Play, Android loads the bundled recording into a local Blob (about 11 MB)
-to avoid WebView's separate media-loader path. Loading failures show recovery
-controls rather than remaining on Loading indefinitely.
-Loading and seeking time out after 20 seconds; recovery discards failed media
-before retrying. Backgrounding cancels loading or rewinds to the current
-checkpoint, without automatically resuming. The native package requests no
-Internet permission and blocks navigation outside its bundled HTTPS origin.
-Android 13+ predictive Back and older Android Back dispatch through the same
-React-aware handler.
+Output: `public/ps5-emulator.apk` and
+`android/app/build/outputs/apk/debug/app-debug.apk`. Set `JAVA_HOME` and
+`GRADLE_BIN` if needed; defaults in `scripts/build-apk.sh` describe the audited
+build host. Configure your local Android SDK path without committing it. Builds
+run installed Vite, Gradle `--offline`, and disabled SDK downloads. They produce a
+debug APK, not a production-signed store release; byte-identical rebuilds are not
+claimed.
 
-v1.6 fixes missed media-frame/seek-completion callbacks, recovers from silent
-decoder stalls, prevents stale frame callbacks from overriding Back, and
-preserves keyboard focus as recorded controls advance. Native hardening includes
-explicit cleartext rejection, file-URL and popup restrictions, debug-only WebView
-inspection, and renderer-loss cleanup. The supplied artwork and menus are not
-changed, and this remains a prank interface, not a real emulator.
-
-Launcher and browser icons are derived from your supplied logo in
-`public/gta6-logo.jpg`, not a substitute VI-only mark. Regenerate them with
-`python3 scripts/make-icons.py` (requires Pillow on the build host).
-
-The APK build script uses the installed Android SDK, Gradle and JDK. Set `JAVA_HOME`
-and `GRADLE_BIN` if their paths differ from the script's defaults. The video is
-stored uncompressed and served with byte ranges for checkpoint seeking.
-The APK build invokes installed Vite directly, runs Gradle with `--offline`,
-and disables SDK downloads. Missing dependencies must be supplied locally; this
-build must not search online or download tools/assets. The committed Gradle
-wrapper is optional and is not used by this offline build path.
-
-## Validation
+### Checks
 
 ```bash
 node scripts/check-recording.mjs
-npm run apk
+python3 scripts/prepare-branding.py --check
+python3 scripts/make-icons.py --check
 npm run check:native
 npm run check:artifact
 npm run check:apk
+node scripts/check-transitions.mjs
+STARTUP_SHA256=f5d7cd1525398495a878169d32edbad3ed1802a4a85a11a3df92477abb1149c9 npm run check:startup
+git diff --check
 ```
 
-The coordinate check validates 49 named, in-bounds, nonoverlapping hit areas.
-The packaged-app suite verifies mouse/touch checkpoint flows, source-frame
-identity, scaled coordinates, input, lifecycle, missing-frame/seek events,
-silent decoder stalls, focus recovery, and deliberately injected media failures.
-It reads the APK ZIP and serves responses in memory, not over a
-listening server. Playwright is a build-host tool, not an app dependency; its
-default location is `/home/kali/website-audit/package.json`. Override that with
-`PLAYWRIGHT_MODULE=/absolute/path/to/package.json` where needed. Python artifact
-and image checks require Pillow; native range checks use `JAVA_HOME` or the
-documented local JDK default.
+Python image/artifact checks need Pillow. Packaged-browser checks need an existing
+Playwright installation; set `PLAYWRIGHT_MODULE` to its `package.json` if different
+from the documented build-host default. No app dependency or server is added.
+Use `APK_PATH` for a saved candidate and a fresh `AUDIT_OUT` for evidence. The
+artifact checker inspects the current public APK and compares it with Gradle and
+`dist-app`; it is not a generic old-version checker.
 
-Packaged-browser evidence defaults to `/tmp/opencode/gta6-final-audit/`; use
-`AUDIT_OUT` to choose another location and `APK_PATH` to test a saved candidate.
-`AUDIT_GROUP` accepts `flow`, `regression`, `edge`, `realtime`, or `audit` (or
-`all` by default); `AUDIT_FILTER` narrows the selected checks. The artifact report defaults
-to `/tmp/opencode/gta6-final-artifact.json` and always inspects the current local
-APK. Physical Android behavior is a separate
-acceptance gate: Chromium simulations do not execute Android's WebView loader,
-Activity callbacks, TalkBack, or hardware media decoder.
+The historical candidate-3 checks are recorded in
+[`reviews/verification-v1.8.json`](reviews/verification-v1.8.json). They are not
+results for the replacement transition APK. Current preview evidence and detailed
+history are in [`reviews/AUDIT.md`](reviews/AUDIT.md), with the acceptance checklist
+in [`reviews/TODO.audit.md`](reviews/TODO.audit.md). Superseded candidates and failed
+regressions remain documented instead of being overwritten by a passing rerun.
 
-See [`reviews/TODO.audit.md`](reviews/TODO.audit.md) for the detailed checklist
-and [`reviews/AUDIT.md`](reviews/AUDIT.md) for findings, evidence and limitations.
-The exact v1.6 APK identity and final test totals are in
-[`reviews/verification-v1.6.json`](reviews/verification-v1.6.json).
+## Repository map
 
-## Website builds
+| Path | Purpose |
+| --- | --- |
+| `src/screens/StartupScreen.jsx` | Supplied startup and bounded recovery |
+| `src/screens/OpeningScreen.jsx` | Recording-backed home/setup and lifecycle |
+| `src/system/recording.js` | Reviewed frame times and transparent hit areas |
+| `src/system/SystemContext.jsx` | Validated local preferences |
+| `android/` | Offline wrapper, range handling and exact-profile policy |
+| `public/` | Supplied media, real-alpha branding and downloadable APK |
+| `scripts/`, `scripts/fixtures/` | Offline build, artifact/JVM/browser tests and originals |
+| `reviews/` | Verification identities, audit history and release inventory |
 
-`npm run build` creates static output in `dist/`; `npm run build:app` creates
-the relative-path Android bundle in `dist-app/`. Neither starts a server.
+For changes or bug reports, read [Contributing](CONTRIBUTING.md). Historical
+APK/source links live in [Releases](RELEASES.md); user-visible changes live in
+[Changelog](CHANGELOG.md).
 
-GitHub Pages is configured to serve the committed `docs/` folder. Updating
-source files or `public/ps5-emulator.apk` alone does **not** update that deployed
-copy. Regenerating `docs/` with `npm run deploy:pages` is a separate deployment
-step and should only be done when requested.
-
-Development and preview servers are intentionally stopped. Do not start
-`npm run dev` or `npm run preview` without permission.
+The committed `docs/` directory is a **legacy website snapshot**, not the current
+APK source of truth. It is intentionally not regenerated or deployed by this app
+release. Development/preview servers stay stopped unless separately requested.

@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { normalizeSetup } from './recording.js'
 
 const STORAGE_KEY = 'gta6-emulator-system-v1'
 
@@ -60,18 +61,29 @@ export function keyLabel(key) {
 function readStored() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    return JSON.parse(raw)
+    if (raw === null) return { value: null, error: null }
+    const value = JSON.parse(raw)
+    if (!value || typeof value !== 'object' || Array.isArray(value)
+      || (value.schemaVersion !== undefined && value.schemaVersion !== 1)) throw new Error('Unsupported settings')
+    for (const key of ['settings', 'bindings', 'setup']) {
+      if (value[key] !== undefined && (!value[key] || typeof value[key] !== 'object' || Array.isArray(value[key]))) throw new Error('Invalid settings')
+    }
+    const setup = normalizeSetup(value.setup)
+    if (value.setup && Object.keys(setup).some(key => value.setup[key] !== undefined && setup[key] !== value.setup[key])) throw new Error('Invalid preference')
+    return { value, error: null }
   } catch {
-    return null
+    return { value: null, error: 'Settings could not be read. Changes apply to this session only; saved data was not overwritten.' }
   }
 }
 
 const SystemContext = createContext(null)
 
 export function SystemProvider({ children }) {
-  const stored = useMemo(readStored, [])
+  const storage = useMemo(readStored, [])
+  const stored = storage.value
+  const [storageIssue, setStorageIssue] = useState(storage.error)
   const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, ...stored?.settings })
+  const [setup, setSetup] = useState(() => normalizeSetup(stored?.setup))
   const [bindings, setBindings] = useState({ ...DEFAULT_BINDINGS, ...stored?.bindings })
   const [open, setOpen] = useState(false)
   const [panel, setPanel] = useState('settings')
@@ -81,18 +93,24 @@ export function SystemProvider({ children }) {
   const toastTimer = useRef(null)
 
   useEffect(() => {
+    if (storage.error) return
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ settings, bindings }))
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 1, settings, bindings, setup }))
+      setStorageIssue(null)
     } catch {
-      /* storage may be blocked; the session still works */
+      setStorageIssue('Settings could not be saved. Changes apply to this session only.')
     }
-  }, [settings, bindings])
+  }, [settings, bindings, setup, storage.error])
 
   useEffect(() => {
     const root = document.documentElement
     root.dataset.reduceMotion = settings.reduceMotion ? 'true' : 'false'
     root.style.setProperty('--scene-brightness', String(settings.brightness / 100))
   }, [settings.reduceMotion, settings.brightness])
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--app-text-scale', [1, 1.15, 1.3, 1.5][setup.textSize])
+  }, [setup.textSize])
 
   useEffect(() => {
     if (!open) return undefined
@@ -133,6 +151,10 @@ export function SystemProvider({ children }) {
     setSettings((current) => ({ ...current, [key]: value }))
   }, [])
 
+  const updateSetup = useCallback((key, value) => {
+    setSetup(current => normalizeSetup({ ...current, [key]: value }))
+  }, [])
+
   const resetSettings = useCallback(() => {
     setSettings(DEFAULT_SETTINGS)
   }, [])
@@ -161,6 +183,9 @@ export function SystemProvider({ children }) {
 
   const value = useMemo(
     () => ({
+      setup,
+      updateSetup,
+      storageIssue,
       settings,
       updateSetting,
       resetSettings,
@@ -178,6 +203,9 @@ export function SystemProvider({ children }) {
       now,
     }),
     [
+      setup,
+      updateSetup,
+      storageIssue,
       settings,
       updateSetting,
       resetSettings,

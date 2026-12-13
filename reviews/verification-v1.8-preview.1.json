@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "tag": "v1.8-preview.1",
+  "artifact": "public/ps5-emulator.apk",
+  "releaseFileName": "ps5-emulator-v1.8-preview.1.apk",
+  "applicationId": "com.v4time.ps5emulator",
+  "version": "1.8",
+  "versionCode": 9,
+  "sizeBytes": 56870664,
+  "sha256": "5aac62342c96477cf52608b0d0cd606405761e9d2a915445d2926875c1697cec",
+  "date": "2026-12-13",
+  "build": {
+    "offlineGradle": true,
+    "sdkDownloadsDisabled": true,
+    "dependenciesInstalled": false,
+    "websiteDeployed": false
+  },
+  "source": {
+    "baseCommit": "13f3483fd8e70d5466d54c6baeb87c5576f001bf",
+    "releaseTag": "v1.8-preview.1",
+    "branch": "work/cropped-transitions-20261213",
+    "inputs": "source-inputs.json in verification logs",
+    "identityCheck": "Captured source/build inputs unchanged through final verification; no deterministic APK rebuild claim"
+  },
+  "status": "Owner-authorized debug pre-release; see check failures and limitations. Not a stable release or Android-device acceptance.",
+  "publication": {
+    "authorizedByOwner": true,
+    "githubRelease": "https://github.com/V4TIME/ps5-emulator/releases/tag/v1.8-preview.1",
+    "prerelease": true,
+    "productionApproved": false,
+    "pagesDeployment": false,
+    "note": "GitHub release URL and uploaded-asset re-download verification are checked after publication; this source record does not fabricate a future successful upload."
+  },
+  "signing": {
+    "verified": true,
+    "certificateSha256": "c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51",
+    "debugSigned": true
+  },
+  "bundledWebFiles": 34,
+  "transitionCount": 13,
+  "startup": {
+    "bytes": 1108956,
+    "sha256": "f5d7cd1525398495a878169d32edbad3ed1802a4a85a11a3df92477abb1149c9",
+    "durationSeconds": 7.549,
+    "width": 1280,
+    "height": 720,
+    "policy": "Once per app load before Home, not every Play"
+  },
+  "audioPolicy": "D02: original supplied AAC retained; three derived text-size reverses intentionally silent/video-only; no reversed speech or invented sounds",
+  "approvedFollowURL": "https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z",
+  "checks": {
+    "artifact": {
+      "passed": 169,
+      "failed": 0,
+      "report": "artifact.json"
+    },
+    "nativeJVM": {
+      "rangeAndStream": 35,
+      "followPolicy": 29,
+      "failed": 0,
+      "report": "native.txt",
+      "scope": "Current Java source/JVM, not APK native execution"
+    },
+    "androidLint": {
+      "sourceReport": "android/app/build/reports/lint-results-debug.xml",
+      "issues": 3,
+      "errors": 0,
+      "warnings": 3,
+      "types": {
+        "OldTargetApi": 1,
+        "UnusedAttribute": 1,
+        "DiscouragedApi": 1
+      },
+      "scope": "Fresh offline Android lint; not Android device execution"
+    },
+    "startup": {
+      "passed": 23,
+      "failed": 0,
+      "total": 23,
+      "report": "startup-final/results.json",
+      "failures": [],
+      "scope": "Exact APK bundled assets exercised in host Chromium; not Android device execution"
+    },
+    "transitions": {
+      "passed": 31,
+      "failed": 0,
+      "total": 31,
+      "report": "transitions/results.json",
+      "failures": [],
+      "scope": "Exact APK bundled assets exercised in host Chromium; not Android device execution"
+    },
+    "console": {
+      "passed": 71,
+      "failed": 0,
+      "total": 71,
+      "report": "console/results.json",
+      "failures": [],
+      "scope": "Exact APK bundled assets exercised in host Chromium; not Android device execution"
+    }
+  },
+  "historicalEvidence": [
+    "reviews/verification-v1.8.json (candidate 3 only)",
+    "reviews/verification-v1.7.json",
+    "reviews/verification-v1.6.json",
+    "reviews/verification-v1.5.json",
+    "reviews/AUDIT.md",
+    "reviews/release-history.json"
+  ],
+  "archives": {
+    "committedApkCount": 7,
+    "allHashesRechecked": true,
+    "historyPreserved": true
+  },
+  "independentReview": {
+    "reviewer": "sol4-security-review",
+    "assessment": "Conditional GO for owner-authorized debug preview; no new Critical/High/Medium source issue confirmed",
+    "scope": "Readable active native/WebView source and documentation, not independent staged-diff or runtime verification",
+    "lowSeverityCloseout": "Stale current audit/transition/README status fields verified and corrected by parent",
+    "limits": "Reviewer Git and external evidence access denied; test counts, index/secret scans and APK equality are parent-executed evidence",
+    "report": "final-source-review.md in attached verification logs"
+  },
+  "failedRunHistory": [
+    {
+      "suite": "startup initial full run",
+      "passed": 22,
+      "failed": 1,
+      "report": "startup/results.json"
+    },
+    {
+      "suite": "native Follow isolated RED",
+      "passed": 0,
+      "failed": 1,
+      "report": "startup-native-follow-red/results.json"
+    }
+  ],
+  "harnessCorrection": "Native-UA same-tab Follow navigates to an offline-intercepted external document with no app audit. Validate each original app audit before navigation, assert exact local profile destinations, then restore the app for common postconditions. This corrects the harness boundary only; APK bytes are unchanged. Initial failures are retained.",
+  "limitations": [
+    "No compatible physical Android device/emulator: install, WebView/Activity scheduling, vendor decoder/audio, intents, cutouts, accessibility and process recreation unverified.",
+    "Earlier preview edge group failed one keyboard case; an isolated rerun did not establish a fix. Current full packaged result is recorded separately, not presented as proof that an intermittent historical cause was fixed.",
+    "Corrected approximately 101 KB Instagram / 11 KB GTA originals unconfirmed; retained sources are provisional.",
+    "Second loading clip is the matching local owner gallery export; exact inaccessible cloud MP4 container identity is not claimed.",
+    "Third-party media redistribution rights are not documented; owner publication authorization does not grant third-party reuse rights.",
+    "Debug-signed unofficial recording-backed interface, not GTA VI emulation, production/store approval or a completed prank payoff."
+  ]
+}

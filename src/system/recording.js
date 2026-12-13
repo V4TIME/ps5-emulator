@@ -1,13 +1,80 @@
 // Coordinates belong to the supplied artwork, never the viewport.
 export const HOME_SIZE = [1280, 751]
+// Play starts the supplied loading sequence, not the old master recording.
+export const OPENING_CLIPS = ['transitions/loading.mp4', 'transitions/loading-page.mp4']
+// The original recording still supplies only the later setup pages.
+export const RECORDING = 'gta6-opening.mp4'
+export const CHOICE_CLIPS = {
+  navigation: [
+    ['navigation-dynamic-to-compass.mp4', 'navigation-compass-to-dynamic.mp4'],
+    ['navigation-compass-to-always.mp4', 'navigation-always-to-compass.mp4'],
+  ],
+  textSize: [
+    ['text-small-to-medium.mp4', 'text-medium-to-small.mp4'],
+    ['text-medium-to-large.mp4', 'text-large-to-medium.mp4'],
+    ['text-large-to-xlarge.mp4', 'text-xlarge-to-large.mp4'],
+  ],
+}
+export const SETUP_OPTIONS = {
+  navigation: [
+    { label: 'Minimap (Dynamic)', time: 42 },
+    { label: 'Minimap & Compass (Dynamic)', time: 46 },
+    { label: 'Minimap Always On', time: 54 },
+  ],
+  textSize: [
+    { label: 'Small', time: 56 },
+    { label: 'Medium', time: 58 },
+    { label: 'Large', time: 59 },
+    { label: 'X Large', time: 60 },
+  ],
+  subtitleSize: [
+    { label: 'Off', time: 62 },
+    { label: 'Small', time: 63 },
+    { label: 'Medium', time: 64.8 },
+    { label: 'Large', time: 64 },
+  ],
+}
+export const DEFAULT_SETUP = { navigation: 0, textSize: 0, subtitleSize: 0, brightness: 17 }
+
+export function normalizeSetup(value) {
+  const next = { ...DEFAULT_SETUP }
+  for (const key of Object.keys(next)) {
+    const max = key === 'brightness' ? 30 : SETUP_OPTIONS[key].length - 1
+    if (Number.isInteger(value?.[key]) && value[key] >= 0 && value[key] <= max) next[key] = value[key]
+  }
+  return next
+}
+
+export function sceneTime(scene, setup = DEFAULT_SETUP) {
+  const key = ['navigation', 'textSize', 'subtitleSize'][scene - 1]
+  return key ? SETUP_OPTIONS[key][setup[key]].time : SCENES[scene].time
+}
+
+export function sceneFrame(scene, setup = DEFAULT_SETUP) {
+  if (scene === 1 || scene === 2) {
+    const key = scene === 1 ? 'navigation' : 'textSize'
+    const index = setup[key]
+    const file = index > 0 ? CHOICE_CLIPS[key][index - 1][0]
+      : scene === 1 ? CHOICE_CLIPS.navigation[0][0] : 'text-page.mp4'
+    // Small holds the text-page endpoint; only default navigation holds a clip's start.
+    return { source: `transitions/${file}`, time: scene === 1 && index === 0 ? 0 : 'end' }
+  }
+  return { source: RECORDING, time: sceneTime(scene, setup) }
+}
+
+export function choiceClip(scene, index, direction) {
+  const pairs = CHOICE_CLIPS[scene === 1 ? 'navigation' : scene === 2 ? 'textSize' : '']
+  const pair = pairs?.[direction > 0 ? index : index - 1]
+  return pair ? `transitions/${pair[direction > 0 ? 0 : 1]}` : null
+}
 export const SCENES = [
   { id: 'home', time: 0, label: 'Game library' },
   { id: 'navigation', time: 42, label: 'Navigation experience' },
-  { id: 'text', time: 58, label: 'UI text size' },
+  { id: 'text', time: 56, label: 'UI text size' },
   { id: 'subtitles', time: 62, label: 'Subtitles' },
   { id: 'brightness', time: 70, label: 'Brightness' },
-  { id: 'finish', time: 78, label: 'Finish setup' },
-  { id: 'settings', time: 82.3, label: 'Control scheme' },
+  { id: 'finish', time: 76.5, label: 'Finish setup' },
+  { id: 'settings', time: 80, label: 'Control scheme' },
 ]
 
 const control = (id, label, rect, action = 'pending') => ({ id, label, rect, action })
@@ -26,22 +93,26 @@ export const HOME_CONTROLS = [
   control('fullscreen', 'Fullscreen', [1170, 622, 65, 65]),
 ]
 
-export function sceneControls(scene) {
+export function sceneControls(scene, setup = DEFAULT_SETUP) {
   if (scene === 1) return [
-    control('left', 'Previous navigation option', [426, 360, 48, 48], 'navigation-left'),
-    control('right', 'Next navigation option', [806, 360, 48, 48], 'navigation-right'),
-    control('continue', 'Continue', [1150, 666, 120, 54], 'continue'),
+    { ...control('left', 'Previous navigation option', [426, 360, 48, 48], 'navigation-left'), disabled: setup.navigation === 0 },
+    { ...control('right', 'Next navigation option', [806, 360, 48, 48], 'navigation-right'), disabled: setup.navigation === 2 },
+    control('continue', 'Continue', [1130, 648, 150, 72], 'continue'),
   ]
-  if (scene === 2 || scene === 3) return [
-    control('left', 'Previous option', [426, 360, 48, 48]),
-    control('right', 'Next option', [806, 360, 48, 48]),
-    control('continue', 'Continue', [1030, 666, 150, 54], 'continue'),
-    control('back', 'Back', [1180, 666, 90, 54], 'back'),
-  ]
+  if (scene === 2 || scene === 3) {
+    const boundary = scene === 3 || setup.textSize === 2 ? 1165 : setup.textSize === 3 ? 1148 : 1185
+    const start = scene === 2 && setup.textSize === 3 ? 980 : scene === 3 || setup.textSize === 2 ? 1025 : 1070
+    return [
+      { ...control('left', 'Previous option', [414, 348, 72, 72], 'option-left'), disabled: scene === 2 && setup.textSize === 0 },
+      { ...control('right', 'Next option', [794, 348, 72, 72], 'option-right'), disabled: scene === 2 && setup.textSize === 3 },
+      control('continue', 'Continue', [start, 648, boundary - start, 72], 'continue'),
+      control('back', 'Back', [boundary, 648, 1280 - boundary, 72], 'back'),
+    ]
+  }
   if (scene === 4) return [
-    control('level', 'Brightness level', [32, 72, 320, 76]),
-    control('adjust', 'Adjust brightness', [1140, 532, 130, 48]),
-    control('restore', 'Restore default', [1050, 580, 220, 43]),
+    control('level', 'Brightness level', [42, 104, 300, 48], 'brightness'),
+    control('adjust', 'Adjust brightness', [1140, 532, 130, 48], 'adjust'),
+    control('restore', 'Restore default', [1050, 580, 220, 43], 'restore'),
     control('continue', 'Continue', [1120, 623, 150, 43], 'continue'),
     control('back', 'Back', [1170, 666, 100, 54], 'back'),
   ]

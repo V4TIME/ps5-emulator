@@ -1,0 +1,18 @@
+{
+  "sourceSha256": "b4d3e88d8e1e358a8ac19fdca6aaa018a5a21139bf10044b5401586d615e7848",
+  "width": 1280,
+  "height": 720,
+  "openingStart": 0,
+  "openingEnd": 36.786167,
+  "method": "Offline Chromium seek, two presentation frames, SHA-256 of decoded RGBA; labels reviewed from source images, not app constants",
+  "samples": [
+    { "id": "opening", "label": "First loading clip frame", "time": 0, "rgbaSha256": "6201cc54794876d3def4fa8762e0cc7b5b1c2a512dbd21f8ca84c773f1887967" },
+    { "id": "subtitles-0", "label": "Off (Default)", "time": 62, "rgbaSha256": "d80d6f4a9fffdec6ca31a2060ea90216d9698ef468364673415fb8c66d363085" },
+    { "id": "subtitles-1", "label": "Small", "time": 63, "rgbaSha256": "864a8f4a753a37aae68917ff113440c20f75e2325be53b1101293107d774e817" },
+    { "id": "subtitles-2", "label": "Medium", "time": 64.8, "rgbaSha256": "4138e995b20c31608cae7999b53be102137ab7901d6d6d71f15aab7f2e9316b6" },
+    { "id": "subtitles-3", "label": "Large", "time": 64, "rgbaSha256": "12f7ddf0fbb24f03a43d10ca1d983a6feb5532b01fc299f65280086d299d7e64" },
+    { "id": "brightness", "label": "Brightness Level 17", "time": 70, "rgbaSha256": "d0aad535c19a49b9a42cabab9e48e0748144714f66942efd780678284dc78f5d" },
+    { "id": "finish", "label": "Finish setup", "time": 76.5, "rgbaSha256": "ea60fbfdc6b26fe7a81fa06660e369582231660166d164f7ef2c686145604f86" },
+    { "id": "settings", "label": "Control scheme", "time": 80, "rgbaSha256": "adae7f10f4af3d6b19d03fc1f228f6c5fce0a18dabee00e9ad0fdd4868c92548" }
+  ]
+}

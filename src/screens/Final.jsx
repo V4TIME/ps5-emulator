@@ -10,8 +10,8 @@ import {
 } from '../components/Icons.jsx'
 import { OPERATOR } from '../system/SystemContext.jsx'
 
-const INSTAGRAM_URL = 'https://www.instagram.com/ananda.krishnannn/'
-const INSTAGRAM_HANDLE = '@ananda.krishnannn'
+const INSTAGRAM_URL = 'https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z'
+const INSTAGRAM_HANDLE = '@anandha.apk'
 
 export default function Final({ onReplay, onHome }) {
   return (

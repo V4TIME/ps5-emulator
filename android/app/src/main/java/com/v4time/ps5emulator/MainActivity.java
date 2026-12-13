@@ -2,14 +2,18 @@ package com.v4time.ps5emulator;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.res.AssetFileDescriptor;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.DisplayCutout;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -23,6 +27,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
@@ -39,13 +44,14 @@ public class MainActivity extends Activity {
   // The stable HTTPS origin serves only bundled files, never a localhost server.
   private static final String APP_HOST = "appassets.androidplatform.net";
   private static final String START_URL = "https://" + APP_HOST + "/index.html";
-  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.6";
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.8";
 
   private WebView web;
   private FrameLayout root;
   private View customView;
   private WebChromeClient.CustomViewCallback customCallback;
   private OnBackInvokedCallback backCallback;
+  private boolean webWasPaused;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -112,7 +118,19 @@ public class MainActivity extends Activity {
 
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-        return !isAppOrigin(request.getUrl());
+        Uri uri = request.getUrl();
+        if (isAppOrigin(uri)) return false;
+        if (FollowLinkPolicy.allows(uri.toString(), request.isForMainFrame(), request.hasGesture(),
+            request.isRedirect(), request.getMethod())) {
+          try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+          } catch (ActivityNotFoundException | SecurityException unavailable) {
+            Toast.makeText(MainActivity.this, "No app is available to open Instagram.", Toast.LENGTH_LONG).show();
+            view.evaluateJavascript("window.__gtaResume && window.__gtaResume();", null);
+          }
+        }
+        // External pages never load inside the offline WebView.
+        return true;
       }
 
       @Override
@@ -139,6 +157,25 @@ public class MainActivity extends Activity {
 
     root = new FrameLayout(this);
     root.setBackgroundColor(Color.BLACK);
+    root.setOnApplyWindowInsetsListener((view, insets) -> {
+      int left = 0, top = 0, right = 0, bottom = 0;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        left = safe.left; top = safe.top; right = safe.right; bottom = safe.bottom;
+      } else {
+        left = insets.getSystemWindowInsetLeft(); top = insets.getSystemWindowInsetTop();
+        right = insets.getSystemWindowInsetRight(); bottom = insets.getSystemWindowInsetBottom();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          DisplayCutout cutout = insets.getDisplayCutout();
+          if (cutout != null) {
+            left = Math.max(left, cutout.getSafeInsetLeft()); top = Math.max(top, cutout.getSafeInsetTop());
+            right = Math.max(right, cutout.getSafeInsetRight()); bottom = Math.max(bottom, cutout.getSafeInsetBottom());
+          }
+        }
+      }
+      view.setPadding(left, top, right, bottom);
+      return insets;
+    });
     root.addView(
         web,
         new FrameLayout.LayoutParams(
@@ -339,6 +376,7 @@ public class MainActivity extends Activity {
   @Override
   protected void onPause() {
     if (web != null) {
+      webWasPaused = true;
       web.evaluateJavascript(
           "window.__gtaPause && window.__gtaPause();"
               + "document.querySelectorAll('video').forEach(function(v){v.pause()});", null);
@@ -352,6 +390,12 @@ public class MainActivity extends Activity {
     super.onResume();
     if (web != null) {
       web.onResume();
+      // Reconcile deferred onPause work, but never pause the initial cold-start intro.
+      if (webWasPaused) {
+        webWasPaused = false;
+        web.evaluateJavascript(
+            "window.__gtaPause && window.__gtaPause();window.__gtaResume && window.__gtaResume();", null);
+      }
     }
     hideSystemBars();
   }

@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "repository": "V4TIME/ps5-emulator",
+  "inventoryDate": "2026-12-13",
+  "provenance": "Exact APK blobs already committed to this repository. Version/code come from each compiled APK; SHA-256, ZIP integrity and APK v2 signatures were checked locally. No old APK was rebuilt or assigned an invented version.",
+  "verificationScope": "Archive byte identity, package metadata and signature only. Historical behavior is unsupported; these are not fresh runtime or Android device passes.",
+  "signingCertificateSha256": "c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51",
+  "artifacts": [
+    {
+      "version": "1.0",
+      "versionCode": 1,
+      "date": "2026-12-08",
+      "commit": "1285e37095b7aea1a2552ac8a417e38265ccb9e0",
+      "fileName": "ps5-emulator-v1.0-1285e37.apk",
+      "bytes": 61871,
+      "sha256": "70ff518065d8e1295cf1763de11db49819d362072a53031a1c550a175917b72d",
+      "download": "https://github.com/V4TIME/ps5-emulator/raw/1285e37095b7aea1a2552ac8a417e38265ccb9e0/public/ps5-emulator.apk",
+      "source": "https://github.com/V4TIME/ps5-emulator/tree/1285e37095b7aea1a2552ac8a417e38265ccb9e0",
+      "status": "unsupported archive; early online website wrapper, not the offline app",
+      "declaredPermissions": ["android.permission.INTERNET"],
+      "signatureV2Valid": true
+    },
+    {
+      "version": "1.0",
+      "versionCode": 1,
+      "date": "2026-12-08",
+      "commit": "f290c2b110a90ce4d09d1e9deb07f51a1c37d89e",
+      "fileName": "ps5-emulator-v1.0-f290c2b.apk",
+      "bytes": 63480,
+      "sha256": "2f6ae269a39426824128a293a56e5df2e10fcd351df4134fb51c3c02815f7693",
+      "download": "https://github.com/V4TIME/ps5-emulator/raw/f290c2b110a90ce4d09d1e9deb07f51a1c37d89e/public/ps5-emulator.apk",
+      "source": "https://github.com/V4TIME/ps5-emulator/tree/f290c2b110a90ce4d09d1e9deb07f51a1c37d89e",
+      "status": "unsupported archive; early online website wrapper, not the offline app",
+      "declaredPermissions": ["android.permission.INTERNET"],
+      "signatureV2Valid": true
+    },
+    {
+      "version": "1.0",
+      "versionCode": 1,
+      "date": "2026-12-08",
+      "commit": "88316ddb158334b40a058e7804d394952fb55fa8",
+      "fileName": "ps5-emulator-v1.0-88316dd.apk",
+      "bytes": 64091,
+      "sha256": "85bcba5e389b7aaa3ebfe1858b9ba40882f354d99466a5cdc8e36c9e406203a6",
+      "download": "https://github.com/V4TIME/ps5-emulator/raw/88316ddb158334b40a058e7804d394952fb55fa8/public/ps5-emulator.apk",
+      "source": "https://github.com/V4TIME/ps5-emulator/tree/88316ddb158334b40a058e7804d394952fb55fa8",
+      "status": "unsupported archive; early online website wrapper, not the offline app",
+      "declaredPermissions": ["android.permission.INTERNET"],
+      "signatureV2Valid": true
+    },
+    {
+      "version": "1.2",
+      "versionCode": 3,
+      "date": "2026-12-09",
+      "commit": "351f0a5f50849fb64331f6e087f6f951355e3582",
+      "fileName": "ps5-emulator-v1.2-351f0a5.apk",
+      "bytes": 11529736,
+      "sha256": "705b5bdcae436e3130057f4c0cb5701bdf53aa0b09598058536f9b0a9fa86e17",
+      "download": "https://github.com/V4TIME/ps5-emulator/raw/351f0a5f50849fb64331f6e087f6f951355e3582/public/ps5-emulator.apk",
+      "source": "https://github.com/V4TIME/ps5-emulator/tree/351f0a5f50849fb64331f6e087f6f951355e3582",
+      "status": "unsupported archive; early bundled recording-backed interface with superseded playback behavior and retained Internet permission",
+      "declaredPermissions": ["android.permission.INTERNET"],
+      "signatureV2Valid": true
+    },
+    {
+      "version": "1.4",
+      "versionCode": 5,
+      "date": "2026-12-10",
+      "commit": "be9d7ca72f040566dc63aa48122148870e7bbbd2",
+      "fileName": "ps5-emulator-v1.4-be9d7ca.apk",
+      "bytes": 11728102,
+      "sha256": "77366e86897362cfd9f779fad7e3fc9811c67e328390d8db59f6db906736d45c",
+      "download": "https://github.com/V4TIME/ps5-emulator/raw/be9d7ca72f040566dc63aa48122148870e7bbbd2/public/ps5-emulator.apk",
+      "source": "https://github.com/V4TIME/ps5-emulator/tree/be9d7ca72f040566dc63aa48122148870e7bbbd2",
+      "status": "unsupported archive; older playback/lifecycle behavior, no current startup or Follow link",
+      "declaredPermissions": [],
+      "signatureV2Valid": true
+    },
+    {
+      "version": "1.5",
+      "versionCode": 6,
+      "date": "2026-12-10",
+      "commit": "ec0079021b23a9afe8daac399df2bd45913de6bf",
+      "fileName": "ps5-emulator-v1.5-ec00790.apk",
+      "bytes": 11670064,
+      "sha256": "e270fb4e2210a14f84fe9f01da15f6724308a02529ef57a2fe4c60818aa093ad",
+      "download": "https://github.com/V4TIME/ps5-emulator/raw/ec0079021b23a9afe8daac399df2bd45913de6bf/public/ps5-emulator.apk",
+      "source": "https://github.com/V4TIME/ps5-emulator/tree/ec0079021b23a9afe8daac399df2bd45913de6bf",
+      "status": "unsupported archive; older timing/settings/recovery behavior, no current startup or Follow link",
+      "declaredPermissions": [],
+      "signatureV2Valid": true
+    },
+    {
+      "version": "1.6",
+      "versionCode": 7,
+      "date": "2026-12-11",
+      "commit": "13f3483fd8e70d5466d54c6baeb87c5576f001bf",
+      "fileName": "ps5-emulator-v1.6-13f3483.apk",
+      "bytes": 11730029,
+      "sha256": "df924f63f47ca08826c143370f668d53a5b37c7d837d79277d5b316af5bda9da",
+      "download": "https://github.com/V4TIME/ps5-emulator/raw/13f3483fd8e70d5466d54c6baeb87c5576f001bf/public/ps5-emulator.apk",
+      "source": "https://github.com/V4TIME/ps5-emulator/tree/13f3483fd8e70d5466d54c6baeb87c5576f001bf",
+      "status": "unsupported archive; earlier callback/race fixes but pre-v1.7 choices/trimming and pre-v1.8 startup/branding",
+      "declaredPermissions": [],
+      "signatureV2Valid": true
+    }
+  ],
+  "preReleases": [
+    {
+      "tag": "v1.8-preview.1",
+      "version": "1.8",
+      "versionCode": 9,
+      "date": "2026-12-13",
+      "fileName": "ps5-emulator-v1.8-preview.1.apk",
+      "bytes": 56870664,
+      "sha256": "5aac62342c96477cf52608b0d0cd606405761e9d2a915445d2926875c1697cec",
+      "download": "https://github.com/V4TIME/ps5-emulator/releases/download/v1.8-preview.1/ps5-emulator-v1.8-preview.1.apk",
+      "source": "https://github.com/V4TIME/ps5-emulator/tree/v1.8-preview.1",
+      "verification": "reviews/verification-v1.8-preview.1.json",
+      "status": "Owner-authorized debug pre-release; consult the GitHub release for publication status and current software outcomes. Not Android-device or production approved.",
+      "declaredPermissions": [],
+      "signatureVerified": true,
+      "androidDeviceTested": false
+    }
+  ],
+  "localHistoryOnly": [
+    {
+      "version": "1.7",
+      "versionCode": 8,
+      "sha256": "bb79c0443efe776bac7aafa53bd26ac54e740fb4610ec91e89d6bc8b79238057",
+      "status": "verified locally before v1.8, not published as a standalone source commit or release; retained verification-v1.7.json is history, not an available release link"
+    }
+  ]
+}

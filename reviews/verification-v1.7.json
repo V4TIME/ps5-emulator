@@ -1,0 +1,87 @@
+{
+  "verifiedAt": "2026-12-11T15:54:50.034Z",
+  "artifact": "public/ps5-emulator.apk",
+  "applicationId": "com.v4time.ps5emulator",
+  "version": "1.7",
+  "versionCode": 8,
+  "sizeBytes": 11693081,
+  "sha256": "bb79c0443efe776bac7aafa53bd26ac54e740fb4610ec91e89d6bc8b79238057",
+  "bundledWebFiles": 18,
+  "signing": {
+    "schemeV2Valid": true,
+    "certificateSha256": "c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51",
+    "sameCertificateAsV1_6": true,
+    "debugSigned": true
+  },
+  "build": {
+    "gradleOffline": true,
+    "androidSdkDownloadsDisabled": true,
+    "installedViteUsed": true,
+    "dependenciesInstalled": false,
+    "websiteBuiltOrDeployed": false,
+    "docsRegenerated": false
+  },
+  "checks": {
+    "packagedApp": { "passed": 63, "failed": 0, "group": "all", "apkSha256": "bb79c0443efe776bac7aafa53bd26ac54e740fb4610ec91e89d6bc8b79238057" },
+    "artifact": { "passed": 57, "failed": 0 },
+    "nativeRangeAndStream": { "passed": 35, "failed": 0 },
+    "sourceHitAreas": { "validated": 49, "outOfBounds": 0, "overlaps": 0 },
+    "independentSourceFrames": { "anchors": 15, "matched": 15, "sourceSha256": "b4d3e88d8e1e358a8ac19fdca6aaa018a5a21139bf10044b5401586d615e7848" },
+    "normalSpeedOpening": { "visibleSamples": 1540, "firstSampleSeconds": 2.055702, "lastSampleSeconds": 38.771403, "stopBeforeNavigationFade": true },
+    "androidLint": {
+      "errors": 0,
+      "warnings": 8,
+      "reviewedWarningTypes": {
+        "OldTargetApi": 1,
+        "UnusedAttribute": 1,
+        "DiscouragedApi": 1,
+        "IconLauncherShape": 5
+      }
+    }
+  },
+  "baselineComparison": {
+    "version": "1.6",
+    "sha256": "df924f63f47ca08826c143370f668d53a5b37c7d837d79277d5b316af5bda9da",
+    "targetedRegressionsFailedBeforeFix": 4,
+    "failedCases": [
+      "opening played from timestamp zero",
+      "Continue played through recorded option changes",
+      "text-size selection was not persisted",
+      "Retry playback action was absent"
+    ],
+    "evidence": "/tmp/opencode/gta6-v1.7/baseline/results.json"
+  },
+  "sourceAssetSha256": {
+    "gta6-home.jpg": "6a35c07196bd6207b6613c0aeace849631aeebbc6b1d784d65896049529b2809",
+    "gta6-logo.jpg": "604f78c85fa13763f7fbd214e246fc58c1b77861d1bee760cafe1bd73273e33e",
+    "gta6-opening.mp4": "b4d3e88d8e1e358a8ac19fdca6aaa018a5a21139bf10044b5401586d615e7848"
+  },
+  "evidence": {
+    "fullPackagedSuite": "/tmp/opencode/gta6-v1.7/verification-final/results.json",
+    "packagedSuiteLog": "/tmp/opencode/gta6-v1.7/verification-final.log",
+    "artifactReport": "/tmp/opencode/gta6-v1.7/final-artifact-6.json",
+    "signatureReport": "/tmp/opencode/gta6-v1.7/final-signature-6.txt",
+    "normalSpeedSample": "/tmp/opencode/gta6-v1.7/verification-final/normal-speed-opening.json",
+    "frameFixtures": "scripts/fixtures/recording-frames.json"
+  },
+  "independentAndroidAvailabilityCheck": {
+    "model": "nvidia/moonshotai/kimi-k3.1-pro",
+    "checkedAt": "2026-12-11T17:10:43Z",
+    "artifactSha256Matched": true,
+    "hostArchitecture": "aarch64",
+    "guestEnvironment": "proot",
+    "adb": "Only x86-64 binary found; executing adb devices -l exits 127 because its loader is unavailable",
+    "localAdbServer": "127.0.0.1:5037 connection refused",
+    "avdManager": "Native Java command succeeded and listed zero AVDs",
+    "emulatorAndSystemImagesInstalled": false,
+    "actualAndroidTestsExecuted": false,
+    "report": "/tmp/opencode/gta6-kimi-final-capability.md"
+  },
+  "limitations": [
+    "Packaged behavior ran in headless Chromium with APK files routed in memory; it did not execute Android WebView or Activity code.",
+    "No compatible Android device/emulator was available. Activity lifecycle/process recreation, native AssetManager execution, vendor decoder/audio, cutouts/system bars, TalkBack and controllers remain unverified.",
+    "This app bundles private playback artwork; it does not capture or export a recording or provide a cross-app media URI.",
+    "The debug-signed app is an unofficial recording-backed interface, not GTA VI emulation or a production-signed distribution."
+  ],
+  "published": false
+}

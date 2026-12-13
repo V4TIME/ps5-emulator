@@ -1,9 +1,16 @@
 # Recorded-console audit and completion checklist
 
+> Historical multi-version audit checklist. Earlier publication/internet
+> restrictions and APK identities below describe their dated snapshots, not the
+> current instruction. On 13 December the owner explicitly authorized internet
+> access, repository push and a new APK pre-release with previous logs. See
+> `verification-v1.8-preview.1.json` for current results and `TODO.engineering.md`
+> for remaining device/provenance gates. Historical checkmarks are not new-APK passes.
+
 Scope: finish the supplied-recording Android app in `/home/kali/gta6-prank`,
 fix reproducible defects, rebuild and re-audit the APK. The owner now approves
 git publication, but forbids searches/downloads; keep websites/deployment and
-the deferred prank out of scope. Current candidate: v1.6/code 7. Updated evidence
+the deferred prank out of scope. Current candidate: v1.8/code 9. Updated evidence
 and the final verdict belong in `AUDIT.md`.
 
 Legend: `[x]` verified or explicitly dispositioned; `[ ]` outstanding.
@@ -124,3 +131,53 @@ For the owner: receive a professional audit, not another unfinished checklist. D
 - [x] R04 Complete this checklist with evidence references; keep unavailable hardware items unchecked.
 - [x] R05 Write reviews/AUDIT.md with scope, architecture, findings, test matrix, artifact and release verdict.
 - [x] R06 Answer only after local work and final audit finish; do not imply unavailable hardware passed.
+
+## 9. v1.7 user-reported acceptance (11 December 2026)
+- [x] U01 Play begins on the first clean source frame and stops before the setup fade; verify decoded presentation independently of application timing constants.
+- [x] U02 Continue/Back seek directly between saved choices; compare every available navigation, text and subtitle frame with independent decoded RGBA fixtures.
+- [x] U03 Persist navigation, text size, subtitle size and brightness through reload, Back/Continue, Retry and restart; report unreadable/unwritable storage without overwriting its bytes.
+- [x] U04 Verify Continue/Back source-pixel hit areas against all text-size variants, including separate label/icon coordinate taps.
+- [x] U05 Retry returns to the selected screen, Start from beginning returns to the photo, and late events from an old attempt cannot replace either state.
+- [x] U06 Browser lifecycle hooks test app-switch pause/resume while retaining the saved decoded choice; this is not Activity/hardware validation.
+- [x] U07 Keep home and video in one undistorted stage; test brightness as a real slider, its recorded thumb mask and reset behavior.
+- [x] U08 Rebuild offline and run the final packaged suite, artifact, native, lint and v2 signature checks against the exact APK hash in `verification-v1.7.json`.
+- [ ] U09 BLOCKED: install and cold-launch on physical Android; check app switch/process recreation, decoder/audio, cutouts/system bars/gesture edges and assistive technology.
+- [ ] U10 NOT PROVIDED: this APK does not create/export recordings or shareable media URIs. Confirm the external app and intended media-sharing workflow before adding export support.
+
+## 10. v1.8 startup, branding and profile acceptance (12 December 2026)
+- [x] B01 Identify the confirmed local 7.549s PS5 startup and pin its original SHA-256 without downloads or re-encoding.
+- [ ] B02 BLOCKED: confirm the owner's corrected approximately 101 KB Instagram / 11 KB GTA originals. Existing visually identified local originals are retained provisionally, with edge-connected checkerboard removal and real-alpha checks; their technical preservation does not prove they are the corrected intended pair.
+- [x] B03 Proportionally contain the GTA wordmark in all 10 RGBA launcher/browser icons; reject RGB-only and alpha-only corruption.
+- [x] B04 Preserve the user's exact Instagram URL; JVM-test the main-frame, gesture, nonredirect GET allowlist and block other destinations/schemes.
+- [x] B05 Reproduce pending-transition loss and silent visible-pause recovery on the exact saved v1.7 APK before patching.
+- [x] B06 Candidate 2 rebuilt offline with opening handoff/native initial-resume fixes; Sol2 repeated 22/22 packaged startup/Follow checks plus 6/6 opening regressions on its exact new hash. Natural completion, exactly-once handoff, cancellation, autoplay denial, stalls, lifecycle and recovery passed; normal-speed exposed range 2.000000–38.742198 seconds with zero out-of-window exposures. This is Chromium evidence, not Android execution.
+- [x] B07 Follow keyboard activation and reserved-header geometry pass on candidate 2 at compact landscape, maximum text, storage warning and DPR 2; full packaged suite also passes fullscreen/asymmetric-safe-inset geometry without cropping source controls.
+- [x] B08 Repeat all 67/67 packaged console flows, independent frame/pixel comparisons, accurate source-coordinate taps and lifecycle regressions on candidate 2. Parent normal-speed exposed range 2.000000–38.759414 seconds; 1,206 exposed samples, zero out-of-window exposures, no timestamp-range filtering.
+- [x] B09 Candidate 2 SHA `e314fada7bdebe77f125434000bf17f00437340a266518960a27831e89335527`: 95/95 artifact, 49/49 independent RGBA, 55/55 JVM, 14/14 native source, 33/33 all-DEX token and 8/8 compiled manifest checks; lint 0 errors/3 reviewed warnings, valid v2 signature and unchanged signer. Current public, Gradle and immutable test APKs match; candidate 1 totals remain historical only.
+- [x] B10 Kimi and both Sol agents executed new exact-APK audits and found no locally fixable technical failures in their scopes. All three explicitly withhold release acceptance for B02/B11. Gemini's earlier extra bug review/quota failure is historical, not a fourth final audit; user closed it without further retries.
+- [ ] B11 BLOCKED: install on Android and verify cold launch, decoder/audio, actual intents/missing handler, app switch/process recreation, OEM launcher masking, cutouts and TalkBack.
+- [x] B12 Reconcile report counts and artifact hashes, confirm app/source inputs did not change after build, inspect new packaged screenshots, and repeat diff/credential checks. Keep the APK labeled candidate and publication paused while B02/B11 remain open; no deployed docs or web servers touched.
+
+## 11. Owner-requested second audit and Git review
+- [x] D01 Pin the unchanged candidate APK and all active source/test inputs before a fresh second audit; use the same three approved agents with rotated Sol scopes.
+- [ ] D02 Sol1 independently reruns the complete console suite and reviews playback/settings/cancellation code for missed defects. Second-round probe reproduced SOL1-R2-CANCELLED-RESUME-TARGET on candidate 2; minimal source fix and a new failing-before packaged regression are required before a replacement build.
+- [ ] D03 Sol2 reviews tracked/untracked prospective Git changes, Startup/App integration and the full 22-check startup/Follow suite.
+- [x] D04 Kimi freshly repeated 95/95 artifact, 55/55 JVM, 18/18 source/security/inset, 34/34 all-DEX token and 8/8 compiled-manifest checks plus signature on candidate 2. These are historical scoped passes only: the independently found app-state bug supersedes candidate 2; new candidate checks are required.
+- [x] D05 Audit local Git metadata, ignore rules, credentials in remote configuration and object integrity without fetch/reset/prune. All 375 normal loose objects pass independent header/size/SHA-1 checks; all 362 reachable objects are present; 750 hidden `.l2s` sidecars are byte-identical copies/aliases, not missing history. Preserve sidecars and dangling objects. Main/locally cached origin agree; the working tree is not clean and no changes are staged/published.
+- [ ] D06 Reconcile the second-round reports, fix/retest any real findings, and record the final Git/source/publication limits without treating the remote-tracking cache as a fresh GitHub check.
+- [x] D07 Fix stale resume targets after an explicit Back/recovery seek, prove the new regression fails on candidate 2 and passes on candidate 3, then repeat full console/startup/artifact/native checks and all three final reviews. Done: 68/68 console, 22/22 startup, 95/95 artifact, 55/55 JVM, 18 source, 4 interplay, 34 DEX-token, 8 manifest, 49/49 independent branding, lint 0 errors; all three technical verdicts PASS within reviewed scope, preview only. Original capped Sol sessions were replaced by fresh sessions of the same model/roles; provider failure was never treated as an audit pass.
+
+## 12. Cropped forward/reverse video clarification
+
+The completed still-based checks above remain historical. They do not validate
+the owner's ten cropped Lodak uploads or a reverse UI-text-size transition.
+Publication is paused; this round uses exactly two GPT-6.1 Sol/Xingchi agents,
+superseding the earlier three-auditor/model requirement for the new work.
+
+- [x] T01 Retrieve all nine below-limit user-supplied Lodak clips and recover the 28 MB second-loading clip from the user's existing local Telegram gallery export. Keep the size-limited remote container distinction explicit; no new credentials/dependencies or Lodak writes.
+- [x] T02 Visually identify all ten clip roles, endpoints, forward/reverse direction and caption mapping; preserve the nine exact Lodak originals and the local export bytes; keep private IDs/captions outside the repository.
+- [x] T03 Derive all three missing UI-text-size reverse clips locally; decode/compare all 105/91/76 source frames in reverse order, preserve VFR durations, and retain a no-install preparation method. Reverses are video-only; audio policy review remains part of integration.
+- [ ] T04 Integrate only the requested directional transitions into the existing offline player. Preserve original geometry, persisted preferences, synchronous still cover, cancellation, Retry, keyboard/touch and app-switch handling.
+- [ ] T05 Prove the new directional-playback regression fails on saved candidate 3, then passes against the new packaged APK; verify actual source-frame order rather than only changed labels or timestamps.
+- [ ] T06 Rebuild offline, pin the new exact APK/source hashes, and rerun full applicable console/startup/artifact/native/branding/lint/signature checks. Both current agents review their final scopes; no old verdict is inherited.
+- [ ] T07 Reconcile the repository's downloads/checksums/audit status with that final identity, review the frozen staged snapshot, then resume the already-approved commit/push and marked preview release. Do not deploy Pages or imply physical-device acceptance.

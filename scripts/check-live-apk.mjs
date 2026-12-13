@@ -102,7 +102,9 @@ try {
   assert.equal(await back(), 'handled'); await screen('games')
   await page.evaluate(() => { for (const event of ['ended','error']) window.retired.dispatchEvent(new Event(event)) })
   broken = 'transitions/loading.mp4'
-  await tap('Play Game'); await screen('opening-error'); await tap('Start from beginning'); await screen('games')
+  await tap('Play Game'); await screen('opening-error')
+  assert.match(await page.getByRole('alert').innerText(), /home/i)
+  await tap('Start from beginning'); await screen('games')
   await tap('Play Game'); await screen('opening-error'); broken = ''; await tap('Retry playback')
   await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0)
   await checkMatte(); await shot('playing')
@@ -187,9 +189,34 @@ try {
     }
   }
   pass('all Home targets reachable at three landscape sizes')
+  await page.setViewportSize({width:844,height:390})
+  await page.reload(); await screen('games')
+  await tap('Settings'); await tap('Adjust brightness'); await page.keyboard.press('Home')
+  assert.equal(await page.getByRole('slider').inputValue(), '0')
+  await tap('Camera'); await tap('Pause preview')
+  const indicator = page.locator('.practice-field span')
+  const direction = await indicator.innerText()
+  await tap('Invert vertical: Off')
+  assert.equal(await indicator.innerText(), direction, 'Paused camera must not move when settings change')
+  await tap('Resume preview'); assert.notEqual(await indicator.innerText(), direction)
+  await back(); await tap('Game options'); await tap('Setup')
+  for (const route of ['text','subtitles','brightness']) { await tap('Continue'); await screen(route) }
+  await tap('Restore default')
+  const brightness = await page.locator('.sample').evaluate(el => {
+    let value = 1
+    for (let n = el; n; n = n.parentElement) {
+      for (const m of getComputedStyle(n).filter.matchAll(/brightness\(([\d.]+)\)/g)) value *= Number(m[1])
+    }
+    return value
+  })
+  assert(Math.abs(brightness - 1) < .001, 'Restored preview must not also inherit previous brightness')
+  await tap('Continue'); await tap('Finish'); await screen('games')
+  pass('paused camera and absolute brightness preview')
   await page.evaluate(k => localStorage.setItem(k, '{bad'), storageKey)
   broken = 'ps5-startup.mp4'; await page.reload(); await screen('startup-error')
   broken = ''; await tap('Retry startup'); await screen('games'); await tap('Game options'); await tap('Setup'); await tap('Use for this session')
+  await screen('text')
+  assert.match(await page.getByRole('status').innerText(), /applied/i)
   assert.equal(await stored(storageKey), '{bad')
   broken = 'console.wasm'; await page.reload(); await page.getByText('Console unavailable').waitFor()
   assert.equal(await button('Play Game').count(), 0)

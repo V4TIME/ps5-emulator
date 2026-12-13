@@ -15,7 +15,10 @@ console.log('APK', hash(readFileSync(apk)), 'evidence', out)
 assert(files.has('console.wasm'), 'APK must contain the live Rust console, not the previous recorded UI')
 assert.equal(hash(files.get('console.wasm')), hash(readFileSync('crates/console-core/target/wasm32-unknown-unknown/release/console_core.wasm')))
 assert(WebAssembly.validate(files.get('console.wasm')))
-for (const file of ['ps5-startup.mp4', 'transitions/loading.mp4', 'transitions/loading-page.mp4', 'instagram-logo.png', 'gta6-logo.png']) {
+const setupClips = JSON.parse(readFileSync('reviews/transitions.json')).assets
+assert.equal(setupClips.length, 13)
+for (const file of ['ps5-startup.mp4', ...setupClips.map(entry => entry.file), 'instagram-logo.png', 'gta6-logo.png']) {
+  assert(files.has(file), `Missing supplied media: ${file}`)
   assert.equal(hash(files.get(file)), hash(readFileSync(`public/${file}`)), file)
 }
 assert(![...files.keys()].some(n => /gta6-home|gta6-opening|\.apk$|^sw\.js/.test(n)))
@@ -23,10 +26,10 @@ const origin = 'https://appassets.androidplatform.net/'
 // MainActivity sets setMediaPlaybackRequiresUserGesture(false).
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
 const errors = [], requests = []
-const storageKey = 'v4time-console-v2'
+const storageKey = 'v4time-console-v3'
 const legacyKey = 'gta6-emulator-system-v1'
 const legacy = JSON.stringify({ schemaVersion: 1, setup: { navigation: 1, textSize: 1, subtitleSize: 2, brightness: 18 } })
-const page = await browser.newPage({ viewport: { width: 844, height: 390 }, userAgent: 'Chrome/145.0.0.0 GTA6EmulatorApp/1.9', hasTouch: true, isMobile: true })
+const page = await browser.newPage({ viewport: { width: 844, height: 390 }, userAgent: 'Chrome/145.0.0.0 GTA6EmulatorApp/2.0', hasTouch: true, isMobile: true })
 let broken = '', hold = '', release
 page.on('pageerror', e => errors.push(e.message))
 await page.route('**/*', async route => {
@@ -45,7 +48,10 @@ await page.route('**/*', async route => {
 await page.addInitScript(({ legacyKey, legacy }) => {
   if (!localStorage.getItem(legacyKey)) localStorage.setItem(legacyKey, legacy)
   const real = HTMLMediaElement.prototype.play
-  HTMLMediaElement.prototype.play = function () { this.defaultPlaybackRate = this.playbackRate = 8; return real.call(this) }
+  HTMLMediaElement.prototype.play = function () {
+    if (!this.closest('[data-motion]')) this.defaultPlaybackRate = this.playbackRate = 8
+    return real.call(this)
+  }
 }, { legacyKey, legacy })
 page.setDefaultTimeout(16000)
 const button = name => page.getByRole('button', { name, exact: true })
@@ -54,32 +60,38 @@ const screen = name => page.locator(`[data-screen="${name}"]`).waitFor()
 const back = () => page.evaluate(() => window.__gtaBack())
 const stored = key => page.evaluate(k => localStorage.getItem(k), key)
 const shot = name => page.screenshot({ path: `${out}/${name}.png` })
+const idle = () => page.locator('[data-motion="0"]').waitFor()
 let checks = 0
 function pass(name) { console.log(`PASS ${++checks} ${name}`) }
 async function blackWhileLoading(name) {
   await page.waitForRequest(req => req.url() === origin + hold)
   await page.locator('video').waitFor({ state: 'attached' })
   await shot(name)
-  const max = await page.evaluate(async base64 => {
+  const overlay = await checkFollow()
+  const max = await page.evaluate(async ({base64, overlay: b}) => {
     const image = new Image(), canvas = document.createElement('canvas')
     image.src = 'data:image/png;base64,' + base64
     await image.decode()
     canvas.width = image.width; canvas.height = image.height
     const ctx = canvas.getContext('2d')
     ctx.drawImage(image, 0, 0)
+    ctx.fillStyle = '#000'
+    ctx.fillRect(b.x-2, b.y-2, b.width+4, b.height+4)
     return ctx.getImageData(0, 0, image.width, image.height).data.some((v,i) => i % 4 !== 3 && v !== 0)
-  }, readFileSync(`${out}/${name}.png`).toString('base64'))
+  }, {base64:readFileSync(`${out}/${name}.png`).toString('base64'), overlay})
   assert.equal(max, false, 'All pixels must be black while loading')
   assert.equal(await page.locator('[aria-busy=true]').count(), 1)
   hold = ''; release()
 }
-async function checkMatte() {
-  const link = page.getByRole('link', { name: 'Follow me on Instagram' })
+async function checkFollow() {
+  const link = page.locator('.floating-follow')
   const bounds = await link.boundingBox()
   const { width, height } = page.viewportSize()
-  assert(bounds && bounds.x >= (width + height * 16 / 9) / 2 - 0.5 && bounds.x + bounds.width <= width + 0.5 &&
-    bounds.height >= 44 && bounds.width >= 44, `Follow must fit the right black margin: ${JSON.stringify(bounds)}`)
-  assert.equal(await link.getAttribute('href'), 'https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z')
+  assert(bounds && Math.abs(bounds.y + bounds.height/2 - height/2) < 1 && bounds.x > width * .75 && bounds.x + bounds.width <= width &&
+    bounds.height >= 44 && bounds.width >= 44, `Follow must stay on the right at mid-height: ${JSON.stringify(bounds)}`)
+  assert(await link.evaluate(a => { const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) }))
+  assert.equal(await link.getAttribute('href'), 'https://www.instagram.com/anandhan.apk?cnvx=Nm1vM3Zwc3JwMm0z')
+  return bounds
 }
 try {
   hold = 'ps5-startup.mp4'
@@ -93,10 +105,14 @@ try {
   assert.equal(await stored(legacyKey), legacy)
   assert.equal(await stored(storageKey), null)
   assert(!requests.some(n => n.includes('loading')))
-  await checkMatte()
+  await checkFollow()
+  assert.equal(await button('Artwork view').count(), 0)
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Play Game')
   await shot('home')
   pass('packaged Wasm boot, preserved old storage, no opening preload, real focused Home')
+  await tap('Play Game'); await screen('connecting'); await checkFollow(); await shot('connection')
+  assert.match(await page.getByRole('status').innerText(), /nearest server/i)
+  await back(); await screen('games'); assert(!requests.some(n => n.includes('loading')))
   hold = 'transitions/loading.mp4'
   await Promise.all([blackWhileLoading('opening-load'), button('Play Game').tap()]); await screen('opening')
   await page.evaluate(() => { window.retired = document.querySelector('video') })
@@ -108,12 +124,24 @@ try {
   await tap('Start from beginning'); await screen('games')
   await tap('Play Game'); await screen('opening-error'); broken = ''; await tap('Retry playback')
   await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0)
-  await checkMatte(); await shot('playing')
+  await checkFollow(); await shot('playing')
   const frame = await page.locator('video').evaluate(v => {
     const b = v.getBoundingClientRect()
     return [b.x + b.width/2, b.y + b.height/2, Math.min(b.width * 9/16, b.height), getComputedStyle(v).objectFit]
   })
   assert.deepEqual(frame, [422,195,390,'contain'])
+  for (const [width,height,left,right] of [[844,390,34,0],[844,390,0,34],[640,320,0,0],[800,450,0,0]]) {
+    await page.setViewportSize({width,height})
+    await page.evaluate(([l,r]) => {
+      document.documentElement.style.setProperty('--native-left',`${l}px`)
+      document.documentElement.style.setProperty('--native-right',`${r}px`)
+    },[left,right])
+    const b = await page.locator('video').boundingBox()
+    assert.deepEqual([b.x+b.width/2,b.y+b.height/2,b.width,b.height],[width/2,height/2,width,height])
+    const f = await checkFollow()
+    assert(f.x+f.width <= width-right)
+  }
+  await page.setViewportSize({width:844,height:390})
   await back(); await screen('games')
   await tap('Play Game'); await screen('opening'); await page.evaluate(() => window.__gtaPause())
   hold = 'transitions/loading-page.mp4'
@@ -133,18 +161,18 @@ try {
   await screen('navigation')
   assert(requests.includes('transitions/loading-page.mp4'))
   await page.getByText('Minimap & Compass (Dynamic)', { exact: true }).waitFor()
-  await tap('Next choice'); await shot('navigation'); await back(); await screen('games')
+  await tap('Next choice'); await idle(); await shot('navigation'); await back(); await screen('games')
   assert.equal(await stored(storageKey), null)
   pass('cancel, stale end, pause/resume, both opening clips, live draft discard')
   await tap('Game options'); await tap('Setup'); await screen('navigation')
   await page.getByText('Minimap & Compass (Dynamic)', { exact: true }).waitFor()
-  await tap('Next choice')
+  await tap('Next choice'); await idle()
   const box = await button('Continue').boundingBox()
   for (let i = 0; i < 2; i++) await page.touchscreen.tap(box.x + box.width/2, box.y + box.height/2)
   assert.equal(await page.locator('main').getAttribute('data-screen'), 'text', 'Double tap must not skip Text')
-  await tap('Next choice'); await back(); await screen('navigation'); await tap('Continue')
+  await tap('Next choice'); await idle(); await back(); await screen('navigation'); await tap('Continue')
   await page.getByText('Medium', { exact: true }).first().waitFor()
-  await tap('Next choice'); await tap('Next choice'); await tap('Continue'); await screen('subtitles')
+  await tap('Next choice'); await idle(); await tap('Next choice'); await idle(); await tap('Continue'); await screen('subtitles')
   assert.equal(JSON.parse(await stored(storageKey)).setup.textSize, 3)
   await page.setViewportSize({width:640,height:320}); await shot('xl-subtitles')
   await tap('Next choice'); await tap('Continue'); await screen('brightness')
@@ -159,8 +187,8 @@ try {
   await page.reload(); await screen('games'); await tap('Game options'); await tap('Setup')
   await page.getByText('Minimap Always On', { exact: true }).waitFor()
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full') } })
-  await tap('Previous choice'); await tap('Continue'); await tap('Retry'); await tap('Use for this session')
-  await screen('text'); await back(); await back(); await screen('games')
+  await tap('Previous choice'); await idle(); await tap('Continue'); await tap('Retry'); await tap('Use for this session')
+  await screen('text'); await idle(); await back(); await back(); await screen('games')
   pass('cold restore and failed writes with retry and session-only choice')
   await page.reload(); await screen('games'); await tap('Search')
   await page.getByRole('searchbox').fill('zzz'); await page.getByText('No matches').waitFor(); await back()
@@ -173,7 +201,7 @@ try {
   await page.waitForFunction(() => document.querySelector('video')?.duration > 20)
   await page.waitForFunction(() => document.querySelector('video')?.ended)
   await back(); await screen('media'); await tap('Games')
-  await tap('Artwork view'); await screen('artwork'); await back(); await screen('games')
+  await tap('Game options'); await tap('Artwork view'); await screen('artwork'); await back(); await screen('options'); await back(); await screen('games')
   pass('search, profile roster, media and artwork')
   await checkControls(page)
   pass('Follow artwork, roster rename/switch, search, tabs, controls, camera, reset and cancel')
@@ -183,22 +211,16 @@ try {
       const r = el.getBoundingClientRect(); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
     }).map(el => el.outerHTML.slice(0,100)))
     assert.deepEqual(obscured, [])
-    if (width === 915) await checkMatte()
-    else {
-      assert.equal(await page.getByRole('link').count(), 0, 'No Follow overlay without a right margin')
-      await button('Artwork view').press('ArrowRight')
-      assert(await button('Media').evaluate(el => document.activeElement === el), 'Skip hidden Follow when wrapping forward')
-      await page.keyboard.press('ArrowLeft')
-      assert(await button('Artwork view').evaluate(el => document.activeElement === el), 'Skip hidden Follow when wrapping back')
-      await tap('Game options')
-      assert.equal(await page.getByRole('link').getAttribute('href'), 'https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z')
-      await back(); await screen('games')
-    }
+    await checkFollow()
+    await page.locator('.floating-follow').press('ArrowRight')
+    assert(await button('Media').evaluate(el => document.activeElement === el), 'Wrap from Follow')
+    await page.keyboard.press('ArrowLeft')
+    assert(await page.locator('.floating-follow').evaluate(el => document.activeElement === el), 'Wrap to Follow')
   }
   pass('all Home targets reachable at three landscape sizes')
   await page.setViewportSize({width:844,height:390})
   await page.reload(); await screen('games')
-  await tap('Settings'); await tap('Adjust brightness'); await page.keyboard.press('Home')
+  await tap('Settings'); await tap('Display'); await tap('Adjust brightness'); await page.keyboard.press('Home')
   assert.equal(await page.getByRole('slider').inputValue(), '0')
   await tap('Camera'); await tap('Pause preview')
   const indicator = page.locator('.practice-field span')
@@ -207,7 +229,7 @@ try {
   assert.equal(await indicator.innerText(), direction, 'Paused camera must not move when settings change')
   await tap('Resume preview'); assert.notEqual(await indicator.innerText(), direction)
   await back(); await tap('Game options'); await tap('Setup')
-  for (const route of ['text','subtitles','brightness']) { await tap('Continue'); await screen(route) }
+  for (const route of ['text','subtitles','brightness']) { await tap('Continue'); await screen(route); if (route === 'text') await idle() }
   await tap('Restore default')
   const brightness = await page.locator('.sample').evaluate(el => {
     let value = 1

@@ -4,6 +4,8 @@
 use super::{Action, Choice, Console, Effect, MediaId, Phase, Record, Rejected, Restore, SaveId, Screen};
 use std::cell::RefCell;
 
+mod library;
+
 const STARTUP: i32 = 0;
 const GAMES: i32 = 1;
 const OPENING: i32 = 2;
@@ -16,13 +18,23 @@ const FINISH: i32 = 9;
 const MEDIA: i32 = 10;
 const SEARCH: i32 = 11;
 const SETTINGS: i32 = 12;
+const PROFILE: i32 = 13;
 const DETAILS: i32 = 14;
 const OPTIONS: i32 = 15;
+const ARTWORK: i32 = 17;
 const PLAYER: i32 = 18;
+const CONNECTING: i32 = 19;
 
-type Preferences = [i32; 6]; // navigation, text, subtitles, brightness, scheme, invert
-const DEFAULTS: Preferences = [0, 0, 0, 17, 0, 0];
-const MAX: Preferences = [2, 3, 3, 30, 1, 1];
+// navigation, text, subtitles, brightness, scheme, invert, volume, mute,
+// reduced motion, contrast, 12-hour clock, caption shade, bold focus
+type Preferences = [i32; 13];
+const DEFAULTS: Preferences = [0, 0, 0, 17, 0, 0, 100, 0, 0, 0, 0, 1, 0];
+const MAX: Preferences = [2, 3, 3, 30, 1, 1, 100, 1, 1, 1, 1, 2, 1];
+
+enum Operation {
+    Launch,
+    Motion { clip: i32, target: i32 },
+}
 
 struct Live {
     console: Console,
@@ -35,6 +47,8 @@ struct Live {
     binding: i32,
     paused: bool,
     practice: i32,
+    operation: Option<(i32, Operation)>,
+    game: i32,
 }
 
 impl Live {
@@ -53,14 +67,19 @@ impl Live {
             applied: if valid { record } else { DEFAULTS },
             pending: DEFAULTS,
             draft: 0,
-            tab: 3,
+            tab: 6,
             binding: 0,
             paused: false,
             practice: 0,
+            operation: None,
+            game: 0,
         })
     }
 
     fn route(&self) -> i32 {
+        if matches!(self.operation, Some((_, Operation::Launch))) {
+            return CONNECTING;
+        }
         match self.console.phase {
             Phase::Boot(_) => STARTUP,
             Phase::IntroRecovery => INTRO_ERROR,
@@ -98,6 +117,14 @@ impl Live {
             (9, _) => 0,
             (10..=15, _) => self.applied[(field - 10) as usize],
             (20..=25, Saving { .. }) => self.pending[(field - 20) as usize],
+            (30..=36, _) => self.applied[(field - 24) as usize],
+            (40..=46, Saving { .. }) => self.pending[(field - 34) as usize],
+            (60, _) => match self.operation {
+                Some((_, Operation::Motion { clip, .. })) => clip,
+                _ => 0,
+            },
+            (61, _) => self.operation.as_ref().map_or(0, |(id, _)| *id),
+            (62, _) => self.game,
             _ => -1,
         }
     }
@@ -108,7 +135,7 @@ impl Live {
             NAVIGATION => self.console.phase = Phase::Editing(self.console.applied),
             TEXT..=BRIGHTNESS => self.draft = self.applied[(page - NAVIGATION) as usize],
             SETTINGS => {
-                self.tab = 3;
+                self.tab = 6;
                 self.binding = 0;
                 self.practice = 0;
             }
@@ -142,7 +169,14 @@ impl Live {
         self.applied = record;
         match self.page {
             BRIGHTNESS => self.enter(FINISH),
-            NAVIGATION..BRIGHTNESS => self.enter(self.page + 1),
+            NAVIGATION => {
+                self.enter(TEXT);
+                // The write already committed. Skip the optional entry on ID exhaustion.
+                if self.draft == 0 && record[8] == 0 {
+                    let _ = self.begin(Operation::Motion { clip: 5, target: 0 });
+                }
+            }
+            TEXT..BRIGHTNESS => self.enter(self.page + 1),
             _ => {} // Immediate settings edits stay on the selected tab.
         }
     }
@@ -185,39 +219,88 @@ impl Live {
     fn settings(&mut self, action: i32, value: i32) -> Result<i32, Rejected> {
         let mut record = self.applied;
         match action {
-            19..=24 => {
-                let index = (action - 19) as usize;
+            19..=24 | 30..=36 => {
+                let index = if action < 25 { action - 19 } else { action - 24 } as usize;
                 if !(0..=MAX[index]).contains(&value) {
                     return Err(Rejected);
                 }
                 record[index] = value;
             }
-            25 => match self.tab {
-                0..=2 => record[4] = DEFAULTS[4],
-                3 => record[3] = DEFAULTS[3],
-                4 => record[1..=2].copy_from_slice(&DEFAULTS[1..=2]),
-                5 => record[5] = DEFAULTS[5],
-                _ => return Err(Rejected),
-            },
+            25 => {
+                let fields: &[usize] = match self.tab {
+                    0..=2 => &[4],
+                    3 => &[3],
+                    4 => &[1, 2, 10, 11],
+                    5 => &[5],
+                    7 => &[6, 7],
+                    8 => &[8, 9, 12],
+                    9 => &[0],
+                    _ => return Err(Rejected),
+                };
+                for &field in fields {
+                    record[field] = DEFAULTS[field];
+                }
+            }
             26 => record = DEFAULTS,
             _ => return Err(Rejected),
         }
         self.submit(record)
     }
 
+    fn begin(&mut self, operation: Operation) -> Result<(), Rejected> {
+        self.operation = Some((super::next_id()? as i32, operation));
+        Ok(())
+    }
+
+    fn move_choice(&mut self, forward: bool) -> Result<(), Rejected> {
+        let from = self.current_draft()?;
+        let target = if forward { from + 1 } else { from - 1 };
+        let clip = match (self.page, from, target) {
+            (NAVIGATION, 0, 1) => 1,
+            (NAVIGATION, 1, 0) => 2,
+            (NAVIGATION, 1, 2) => 3,
+            (NAVIGATION, 2, 1) => 4,
+            (TEXT, 0, 1) => 6,
+            (TEXT, 1, 0) => 7,
+            (TEXT, 1, 2) => 8,
+            (TEXT, 2, 1) => 9,
+            (TEXT, 2, 3) => 10,
+            (TEXT, 3, 2) => 11,
+            _ => return Err(Rejected),
+        };
+        self.begin(Operation::Motion { clip, target })
+    }
+
     fn send(&mut self, action: i32, value: i32) -> Result<i32, Rejected> {
         use Action::*;
-        if value != 0 && !matches!(action, 2 | 3 | 9..=11 | 14..=16 | 18..=24) {
+        if value != 0 && !matches!(action, 2 | 3 | 9..=11 | 14..=16 | 18..=24 | 27 | 28 | 30..=37) {
             return Err(Rejected);
+        }
+        if let Some((id, operation)) = &self.operation {
+            match (operation, action) {
+                (_, 0) => {}
+                (Operation::Launch, 27) if *id == value => {
+                    self.console.dispatch(Play)?;
+                }
+                (Operation::Motion { target, .. }, 28) if *id == value => {
+                    if self.page == NAVIGATION {
+                        self.console.phase = Phase::Editing(Choice::decode(*target).ok_or(Rejected)?);
+                    } else {
+                        self.draft = *target;
+                    }
+                }
+                _ => return Err(Rejected),
+            }
+            self.operation = None;
+            return Ok(0);
         }
         if matches!(self.console.phase, Phase::Saving { .. } | Phase::Failed(_)) {
             return self.resolve(action, value);
         }
         match (self.route(), action) {
             (_, 0) => return self.back(),
-            (GAMES | DETAILS, 1) => {
-                self.console.dispatch(Play)?;
-            }
+            (GAMES, 1) => self.begin(Operation::Launch)?,
+            (DETAILS, 1) if self.game == 0 => self.begin(Operation::Launch)?,
             (STARTUP, 2) => {
                 self.console.dispatch(IntroEnded(MediaId(value as u64)))?;
             }
@@ -232,6 +315,7 @@ impl Live {
                 self.console.dispatch(RetryMedia)?;
             }
             (OPTIONS, 5) => self.enter(NAVIGATION),
+            (NAVIGATION | TEXT, 6 | 7) if self.applied[8] == 0 => self.move_choice(action == 7)?,
             (NAVIGATION, 6 | 7) => {
                 self.console.dispatch(if action == 6 { Previous } else { Next })?;
             }
@@ -258,19 +342,28 @@ impl Live {
             (page, 14) => {
                 match (page, value) {
                     (GAMES, MEDIA..=PLAYER)
+                    | (OPTIONS, ARTWORK)
                     | (OPTIONS | SEARCH, DETAILS | PLAYER)
                     | (MEDIA, PLAYER)
                     | (FINISH, SETTINGS) => {}
                     _ => return Err(Rejected),
                 }
                 self.parent = page;
+                if value == DETAILS {
+                    self.game = 0;
+                }
                 self.enter(value);
             }
-            (SETTINGS, 15) if (0..=5).contains(&value) => self.tab = value,
+            (SEARCH | PROFILE, 37) if (0..library::game_count()).contains(&value) => {
+                self.parent = self.page;
+                self.game = value;
+                self.enter(DETAILS);
+            }
+            (SETTINGS, 15) if (0..=9).contains(&value) => self.tab = value,
             (SETTINGS, 16) if (0..=4).contains(&value) => self.binding = value,
             (SETTINGS, 17) => self.paused = !self.paused,
             (SETTINGS, 18) if (0..=3).contains(&value) => self.practice = value,
-            (SETTINGS, 19..=26) => return self.settings(action, value),
+            (SETTINGS, 19..=26 | 30..=36) => return self.settings(action, value),
             _ => return Err(Rejected),
         }
         Ok(0)
@@ -290,12 +383,22 @@ pub extern "C" fn boot(
     brightness: i32,
     scheme: i32,
     invert: i32,
+    volume: i32,
+    mute: i32,
+    reduce_motion: i32,
+    contrast: i32,
+    clock12: i32,
+    caption_shade: i32,
+    focus_bold: i32,
 ) -> i32 {
     APP.with_borrow_mut(|slot| {
         if slot.is_some() {
             return -1;
         }
-        let Ok(app) = Live::new([nav, text, subs, brightness, scheme, invert]) else {
+        let Ok(app) = Live::new([
+            nav, text, subs, brightness, scheme, invert, volume, mute, reduce_motion, contrast,
+            clock12, caption_shade, focus_bold,
+        ]) else {
             return -1;
         };
         *slot = Some(app);

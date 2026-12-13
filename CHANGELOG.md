@@ -1,6 +1,14 @@
 # What changed
 
-[Android release status](RELEASES.md)
+[Android download and release details](RELEASES.md)
+
+## v1.9-preview.1 · 13 Dec 2026
+
+- Replaced the recorded Home and setup menus with live controls driven by Rust. Browse Media, search the library, switch local players and try the control previews in Settings.
+- Centered the videos on black, removed the blurred sides and kept the last frame visible while the next clip loads. **FOLLOW ME** fits in the right margin on wide screens and is also available in **Game options**.
+- Fixed a double tap on **Continue** skipping a setup step. Text size, subtitles, minimap and app brightness have live previews. If saving fails, retry or apply your changes for this session.
+- Fixed short replays, stale video events and the brightness preview applying the same setting twice. Pausing the camera preview now freezes its direction until you resume.
+- Switching profiles selects the new player for renaming. Arrow keys skip hidden links, and **Back** from a paused opening returns to the screen that launched it.
 
 ## v1.8-preview.1 · 13 Dec 2026
 

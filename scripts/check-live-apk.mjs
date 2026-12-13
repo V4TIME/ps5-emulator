@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { checkControls } from './live-controls.mjs'
+import { checkMotion } from './live-motion.mjs'
+import { checkFocus } from './live-focus.mjs'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULE || '/home/kali/website-audit/package.json')('playwright')
 const apk = process.argv[2] || 'android/app/build/outputs/apk/debug/app-debug.apk'
@@ -46,7 +48,10 @@ await page.route('**/*', async route => {
   return route.fulfill({ status: 206, headers: { 'Content-Range': `bytes ${low}-${high}/${data.length}`, 'Accept-Ranges': 'bytes' }, body: data.subarray(low, high + 1), contentType })
 })
 await page.addInitScript(({ legacyKey, legacy }) => {
-  if (!localStorage.getItem(legacyKey)) localStorage.setItem(legacyKey, legacy)
+  if (!sessionStorage.getItem('seeded')) {
+    localStorage.setItem(legacyKey, legacy)
+    sessionStorage.setItem('seeded', 'yes')
+  }
   const real = HTMLMediaElement.prototype.play
   HTMLMediaElement.prototype.play = function () {
     if (!this.closest('[data-motion]')) this.defaultPlaybackRate = this.playbackRate = 8
@@ -247,6 +252,13 @@ try {
   await screen('text')
   assert.match(await page.getByRole('status').innerText(), /applied/i)
   assert.equal(await stored(storageKey), '{bad')
+  await page.evaluate(() => localStorage.clear())
+  await page.setViewportSize({ width:1280, height:720 })
+  await page.reload(); await screen('games')
+  await checkMotion(page, shot)
+  pass('all 11 supplied motions at normal speed, end frames, host suspension and cancellation')
+  await checkFocus(page, shot)
+  pass('keyboard focus, visible restored selection and session-only controls')
   broken = 'console.wasm'; await page.reload(); await page.getByText('Console unavailable').waitFor()
   assert.equal(await button('Play Game').count(), 0)
   assert.deepEqual(errors, [])

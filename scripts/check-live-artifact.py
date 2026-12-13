@@ -1,4 +1,4 @@
-"""Offline Android v1.9 gate. Print one JSON report, including on failure."""
+"""Offline Android v2.0 gate. Print one JSON report, including on failure."""
 import hashlib
 import json
 import os
@@ -18,6 +18,17 @@ VIDEOS = {
     'ps5-startup.mp4': 'f5d7cd1525398495a878169d32edbad3ed1802a4a85a11a3df92477abb1149c9',
     'transitions/loading.mp4': 'faf1ff225c2a72283278beb237a5a37b4547e5dc59df33ba320a622db8173850',
     'transitions/loading-page.mp4': 'ffb0d843591a0cbfe2b3a6a10f6ac65a5f9aa282a05cf45adacfa66b25e9ea93',
+    'transitions/navigation-dynamic-to-compass.mp4': '9d60ddc2f49786fd5d1625580511a6d26908ea7d0d289923fe24684a6bb727a4',
+    'transitions/navigation-compass-to-always.mp4': '03793df4fefacc50342cc86dbd1e2207871e226e2502eb5dc851792e1c42c46d',
+    'transitions/navigation-always-to-compass.mp4': '1b9bcc60829430b0cfc60c22baa43ab0cdfd4c596f4a4c95227e2cfbb1c8c99d',
+    'transitions/navigation-compass-to-dynamic.mp4': '3d96106a367b92f89cf6c4f0b7e50779d9ab99db687bd917af732762e9078fdc',
+    'transitions/text-page.mp4': '54d4b533350b357adaa56d0374d448d86eab4ecb18ab5cadf1b951940ef1f814',
+    'transitions/text-small-to-medium.mp4': 'd0c98d52b5165caff1e15ecc33954b0189773ac556b2807119f11facf3f692eb',
+    'transitions/text-medium-to-large.mp4': '382661f5e7406c68725cc7f761415902e058a80b834e9c89a9603723389b1205',
+    'transitions/text-large-to-xlarge.mp4': '20a17bacb15e05a4799a56f731c0b251a2c17033e0e51705f2579226001c0d4d',
+    'transitions/text-medium-to-small.mp4': 'b68c33763d8e4afb9c32d0a5d4a795f85321ef79438bdb0f92db70211e27fb26',
+    'transitions/text-large-to-medium.mp4': 'f6f4d27edbd3383194869dac481a2a652899d4f7d90501e60deab7c68699307c',
+    'transitions/text-xlarge-to-large.mp4': '5ebb5815a3c9fcc0715d67915a0471adf25615ce5026023d919f08f93c833267',
 }
 PUBLIC = {*VIDEOS, 'instagram-logo.png', 'gta6-logo.png', 'site.webmanifest',
           'favicon-32.png', 'favicon-64.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'}
@@ -79,8 +90,8 @@ def inspect_android(apk, report):
     orientations = re.findall(r':screenOrientation\(0x0101001e\)=(\S+)', xml)
     report.update(package=package, versionCode=int(code), version=version,
                   permissions=permissions, screenOrientations=orientations)
-    if (package, version, code) != ('com.v4time.ps5emulator', '1.9', '10'):
-        errors.append('Expected com.v4time.ps5emulator v1.9 (versionCode 10)')
+    if (package, version, code) != ('com.v4time.ps5emulator', '2.0', '11'):
+        errors.append('Expected com.v4time.ps5emulator v2.0 (versionCode 11)')
     if permissions:
         errors.append('Compiled manifest must request no permissions')
     if (orientations != ['6'] or xml.count('E: activity ') != 1 or
@@ -94,6 +105,9 @@ def inspect_zip(apk, report):
     seen = set()
     with ZipFile(apk) as archive:
         names = archive.namelist()
+        videos = [name for name in names if name.lower().endswith('.mp4')]
+        if len(videos) != 14 or set(videos) != {WEB + name for name in VIDEOS}:
+            errors.append(f'Expected exactly 14 pinned MP4 paths, found {len(videos)} MP4 entries')
         unique = len(set(names)) == len(names)
         if not unique:
             errors.append('Duplicate ZIP entry names')

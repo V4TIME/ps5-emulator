@@ -16,6 +16,7 @@ export default function App({ runtime }) {
   const [applied, setApplied] = useState(null)
   const [reset, setReset] = useState(false)
   const focus = useRef(new Map()), screen = useRef(null)
+  const motionTrigger = useRef(null)
   const playing = video.includes(route)
   const recovery = route.endsWith('-error')
   const modal = reset || save === 2
@@ -30,6 +31,7 @@ export default function App({ runtime }) {
     }
     const result = runtime.dispatch(action, value, view)
     const next = runtime.snapshot()
+    if (next.motion && !view.motion) motionTrigger.current = active
     if (action === 'session' && next !== view && next.save === 3) {
       setApplied({ view: next, name: setupTitles[route] || 'Settings' })
     }
@@ -37,14 +39,22 @@ export default function App({ runtime }) {
   }
   useLayoutEffect(() => {
     const el = screen.current
-    if (!el || runtime.snapshot() !== view) return
+    if (!el || runtime.snapshot() !== view || view.motion) return
+    // Disabled choices lose focus while playing. Respect an explicit move to Back or Follow.
+    const trigger = motionTrigger.current
+    motionTrigger.current = null
+    if (trigger && el.contains(document.activeElement)) return
+    if (trigger?.matches('.motion-selector button:enabled') && el.contains(trigger)) {
+      trigger.focus({ preventScroll: true })
+      return
+    }
     const label = focus.current.get(route)
     const returned = label && [...el.querySelectorAll(target)].find(node => (node.getAttribute('aria-label') || node.textContent) === label)
     if (!modal) focus.current.delete(route)
     const first = modal ? el.querySelector('dialog button') : returned || el.querySelector('[data-start],input[type=search],.choice button:enabled,.settings-body [aria-pressed=true],.primary:enabled') || el.querySelector('.surface')?.querySelector(target)
     first?.focus({ preventScroll: true })
     if (returned && !modal) returned.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [route, modal, reset])
+  }, [route, modal, reset, view.motion])
   useLayoutEffect(() => {
     const back = () => {
       if (runtime.snapshot() !== view) return 'handled'

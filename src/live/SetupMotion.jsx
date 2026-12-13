@@ -27,27 +27,22 @@ function Endpoint({ route, draft, canvas }) {
       video.removeAttribute('src')
       video.load()
     }
-    function fail() {
-      if (stopped) return
-      // A missing destination frame must not leave another choice's hint onscreen.
-      canvas.current.getContext('2d')?.clearRect(0, 0, 1280, 720)
-      stop()
-    }
     function draw() {
       if (stopped) return
       if (target === 'end') {
         if (!Number.isFinite(video.duration) || video.duration <= 0) return
         target = Math.max(0, video.duration - 0.001)
-        try { video.currentTime = target } catch { fail() }
+        try { video.currentTime = target } catch { stop() }
         return
       }
       if (video.seeking || video.readyState < 2 || Math.abs(video.currentTime - target) > 0.05) return
       try { paintEndpoint(canvas.current, video) } catch { return } // Retry a discarded frame on the next tick.
       stop()
     }
-    const watch = setInterval(() => ++ticks > 50 ? fail() : draw(), 100)
+    // A choice change already retired its old hint. Preserve any decoded final frame.
+    const watch = setInterval(() => ++ticks > 50 ? stop() : draw(), 100)
     video.onloadedmetadata = video.onloadeddata = video.onseeked = draw
-    video.onerror = fail
+    video.onerror = stop
     video.muted = video.playsInline = true
     video.preload = 'auto'
     video.src = `${import.meta.env.BASE_URL}${source}`

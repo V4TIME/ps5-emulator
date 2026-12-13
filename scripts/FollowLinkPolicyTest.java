@@ -12,7 +12,8 @@ public final class FollowLinkPolicyTest {
   }
 
   public static void main(String[] args) {
-    String approved = "https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z";
+    String approved = "https://www.instagram.com/anandhan.apk?cnvx=Nm1vM3Zwc3JwMm0z";
+    check(false, "https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z", true, true, false, "GET");
     String retired = "https://www.instagram.com/ananda.krishnannn?bqrl=Nm1vM3Zwc3JwMm0z";
     if (!approved.equals(FollowLinkPolicy.FOLLOW_URL)) throw new AssertionError("Approved profile URL changed unexpectedly");
     checks++;
@@ -30,11 +31,11 @@ public final class FollowLinkPolicyTest {
         approved.replace("www.instagram.com", "www.instagram.com:444"),
         approved.replace("www.instagram.com", "www.ınstagram.com"),
         approved.replace("www.instagram.com", "www.instagram.com."),
-        approved.replace("anandha.apk", "anandha.apk@evil.test"),
-        approved.replace("anandha.apk", "other-profile"),
-        approved.replace("?avpt=", "?AVPT="), approved.replace("Nm1vM3Zwc3JwMm0z", "Nm1vM3Zwc3JwMm0z%00"),
-        "https://www.instagram.com/anandha.apk", "instagram://user?username=anandha.apk",
-        "intent://www.instagram.com/anandha.apk", "javascript:alert(1)", "file:///sdcard/secret",
+        approved.replace("anandhan.apk", "anandhan.apk@evil.test"),
+        approved.replace("anandhan.apk", "other-profile"),
+        approved.replace("?cnvx=", "?CNVX="), approved.replace("Nm1vM3Zwc3JwMm0z", "Nm1vM3Zwc3JwMm0z%00"),
+        "https://www.instagram.com/anandhan.apk", "instagram://user?username=anandhan.apk",
+        "intent://www.instagram.com/anandhan.apk", "javascript:alert(1)", "file:///sdcard/secret",
         "https://appassets.androidplatform.net/index.html" }) {
       check(false, url, true, true, false, "GET");
     }

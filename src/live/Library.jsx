@@ -46,6 +46,11 @@ function Profiles({ profile, players, setPlayers }) {
     setPlayers(record)
   }
   function edit(index) { setEditing(index); setName(names[index] || '') }
+  function switchPlayer(index) {
+    save({ names, active: index })
+    if (profile) edit(index)
+    else if (editing >= 0) edit(-1)
+  }
   function submit(e) {
     e.preventDefault()
     const name = nickname.trim()
@@ -65,7 +70,7 @@ function Profiles({ profile, players, setPlayers }) {
     </form>
     {players.temporary && <p role="status">Player names are kept for this session only.</p>}
     {names.map((name,i) => <div key={i} className="row player-row"><b>{name}</b>
-      <button disabled={active === i} onClick={() => save({ names, active: i })}>{active === i ? 'Active' : 'Switch'}</button>
+      <button disabled={active === i} onClick={() => switchPlayer(i)}>{active === i ? 'Active' : 'Switch'}</button>
       <button onClick={() => edit(i)}>Rename</button></div>)}
   </>
 }

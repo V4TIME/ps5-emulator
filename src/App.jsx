@@ -56,7 +56,7 @@ export default function App({ runtime }) {
         if (!event.repeat) back()
       }
       if (input || playing || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return
-      const controls = [...screen.current.querySelectorAll(target)].filter(n => !n.closest('[inert]'))
+      const controls = [...screen.current.querySelectorAll(target)].filter(n => !n.closest('[inert]') && n.getClientRects().length > 0)
       const current = controls.indexOf(document.activeElement)
       const delta = ['ArrowLeft','ArrowUp'].includes(event.key) ? -1 : 1
       controls[(current + delta + controls.length) % controls.length]?.focus()

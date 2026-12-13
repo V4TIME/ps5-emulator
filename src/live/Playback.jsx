@@ -140,7 +140,7 @@ export default function Playback({ view, send, selection, children }) {
     {phase === 'playing' && children}
     {phase === 'paused' && <div className="recovery"><button autoFocus onClick={() => resume.current()}>
       {view.route === 'startup' ? 'Resume startup' : 'Resume playback'}</button>
-      {!replay && <button onClick={() => send('back')}>Return home</button>}</div>}
+      {!replay && <button onClick={() => send('back')}>{view.route === 'startup' ? 'Return home' : 'Back'}</button>}</div>}
     {phase === 'error' && <div className="recovery"><button autoFocus onClick={() => setAttempt(attempt + 1)}>Retry playback</button></div>}
     {replay && <button className="close" onClick={() => send('back')}>Close</button>}
   </section>

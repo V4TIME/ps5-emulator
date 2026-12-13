@@ -56,7 +56,7 @@ const shot = name => page.screenshot({ path: `${out}/${name}.png` })
 let checks = 0
 function pass(name) { console.log(`PASS ${++checks} ${name}`) }
 async function blackWhileLoading(name) {
-  await page.waitForRequest(req => req.url() === origin + hold).catch(() => {})
+  await page.waitForRequest(req => req.url() === origin + hold)
   await page.locator('video').waitFor({ state: 'attached' })
   await shot(name)
   const max = await page.evaluate(async base64 => {
@@ -113,7 +113,21 @@ try {
   assert.deepEqual(frame, [422,195,390,'contain'])
   await back(); await screen('games')
   await tap('Play Game'); await screen('opening'); await page.evaluate(() => window.__gtaPause())
-  await tap('Resume playback'); await screen('navigation')
+  hold = 'transitions/loading-page.mp4'
+  await Promise.all([page.waitForRequest(req => req.url() === origin + hold), tap('Resume playback')])
+  await shot('handoff')
+  const visibleFrame = await page.evaluate(async data => {
+    const image = new Image(), frame = document.createElement('canvas')
+    image.src = 'data:image/png;base64,' + data
+    await image.decode()
+    frame.width = 64; frame.height = 36
+    const ctx = frame.getContext('2d')
+    ctx.drawImage(image, 0, 0, 64, 36)
+    return ctx.getImageData(12, 8, 40, 20).data.filter((v,i) => i % 4 !== 3 && v > 5).length
+  }, readFileSync(`${out}/handoff.png`).toString('base64'))
+  assert(visibleFrame > 100, 'Keep the last artwork frame over the join while reading clip two')
+  hold = ''; release()
+  await screen('navigation')
   assert(requests.includes('transitions/loading-page.mp4'))
   await page.getByText('Minimap & Compass (Dynamic)', { exact: true }).waitFor()
   await tap('Next choice'); await shot('navigation'); await back(); await screen('games')

@@ -6,6 +6,8 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { checkControls } from './live-controls.mjs'
 import { checkMotion } from './live-motion.mjs'
 import { checkFocus } from './live-focus.mjs'
+import { checkFallback } from './live-fallback.mjs'
+import { checkMigration } from './live-migration.mjs'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULE || '/home/kali/website-audit/package.json')('playwright')
 const apk = process.argv[2] || 'android/app/build/outputs/apk/debug/app-debug.apk'
@@ -115,8 +117,12 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Play Game')
   await shot('home')
   pass('packaged Wasm boot, preserved old storage, no opening preload, real focused Home')
-  await tap('Play Game'); await screen('connecting'); await checkFollow(); await shot('connection')
+  await tap('Play Game'); await screen('connecting'); await checkFollow()
+  await page.locator('.launch-notice').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+  await shot('connection')
   assert.match(await page.getByRole('status').innerText(), /nearest server/i)
+  await page.evaluate(() => window.__gtaPause()); await button('Resume launch').waitFor()
+  await tap('Resume launch')
   await back(); await screen('games'); assert(!requests.some(n => n.includes('loading')))
   hold = 'transitions/loading.mp4'
   await Promise.all([blackWhileLoading('opening-load'), button('Play Game').tap()]); await screen('opening')
@@ -259,7 +265,19 @@ try {
   pass('all 11 supplied motions at normal speed, end frames, host suspension and cancellation')
   await checkFocus(page, shot)
   pass('keyboard focus, visible restored selection and session-only controls')
-  broken = 'console.wasm'; await page.reload(); await page.getByText('Console unavailable').waitFor()
+  await page.setViewportSize({width:844, height:390})
+  await page.evaluate(() => localStorage.clear()); await page.reload(); await screen('games')
+  await checkMigration(page)
+  pass('settings and local player upgrades, unreadable profiles, failed favorite and avatar saves')
+  await page.evaluate(() => localStorage.clear()); await page.reload(); await screen('games')
+  await checkFallback(page, shot)
+  pass('advancing playback without playing event and delayed setup frame fallback')
+  hold = 'console.wasm'
+  const reload = page.reload()
+  await page.waitForRequest(req => req.url() === origin + hold)
+  await page.locator('.floating-follow').waitFor(); await checkFollow()
+  broken = hold; hold = ''; release()
+  await reload; await page.getByText('Console unavailable').waitFor(); await checkFollow()
   assert.equal(await button('Play Game').count(), 0)
   assert.deepEqual(errors, [])
   pass('startup recovery, corrupt data preserved and missing Wasm fails closed')

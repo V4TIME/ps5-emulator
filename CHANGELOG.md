@@ -2,6 +2,14 @@
 
 [Android download and release details](RELEASES.md)
 
+## v2.1-preview.1 · 14 Dec 2026
+
+- Tap **Games** to expand the Home row. Move between covers, open details and return to the same title with **Back**. Other titles are for browsing; GTA VI opens the setup preview.
+- Search the library and save favorites per local player. Each player has a nickname and avatar. Renaming another player keeps the active player’s avatar intact.
+- **Play Game** shows a short, cancelable launch animation. The connection message is simulated. **••• → Setup** skips the opening videos.
+- Navigation and UI Text Size now play the supplied transitions. **Reduce motion** changes choices immediately and keeps keyboard focus on an enabled arrow. Resuming a Media replay returns focus to **Close**.
+- Improved Home spacing with large text and display cutouts. **FOLLOW ME** stays at the right edge and opens [@anandhan.apk](https://www.instagram.com/anandhan.apk?cnvx=Nm1vM3Zwc3JwMm0z) when tapped.
+
 ## v1.9-preview.1 · 13 Dec 2026
 
 - Replaced the recorded Home and setup menus with live controls driven by Rust. Browse Media, search the library, switch local players and try the control previews in Settings.
@@ -15,7 +23,7 @@
 - The PS5 startup plays once before Home. Pressing **Play Game** goes straight to the opening.
 - The navigation and text-size arrows now play short animations in both directions. The three reverse text-size clips are silent.
 - Returning to **Small** text shows the same preview each time. Back cancels a transition even if you switch apps and return later.
-- **Follow Me** opens [@anandha.apk](https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z) in Instagram or your browser. The console preview itself works offline and requests no Android permissions.
+- **Follow Me** opens Instagram or your browser. The console preview itself works offline and requests no Android permissions.
 
 ## Earlier test builds · No public APK
 

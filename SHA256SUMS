@@ -1,4 +1,7 @@
-# Current debug transition preview; archived names below identify exact historical blobs.
+# Current interactive Android preview
+32e6b6c325ed97c8ffb52834f0e7c7e887e5c66de7435377b40ec18aa45760e0  ps5-emulator-v2.1-preview.1.apk
+# Historical builds
+4183d28f5b306c8b6df5e2138852afb31b5e41dc6b550206e4e5dc7a2a868030  ps5-emulator-v1.9-preview.1.apk
 5aac62342c96477cf52608b0d0cd606405761e9d2a915445d2926875c1697cec  ps5-emulator-v1.8-preview.1.apk
 70ff518065d8e1295cf1763de11db49819d362072a53031a1c550a175917b72d  ps5-emulator-v1.0-1285e37.apk
 2f6ae269a39426824128a293a56e5df2e10fcd351df4134fb51c3c02815f7693  ps5-emulator-v1.0-f290c2b.apk

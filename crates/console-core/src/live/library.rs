@@ -1,6 +1,7 @@
 //! Single-console library. Catalog order is the persisted favorites bit order;
-//! append new games, never reorder them. The JS host copies each result immediately.
+//! append new games, never reorder them.
 use std::cell::RefCell;
+use wasm_bindgen::prelude::wasm_bindgen;
 
 // Title, genre, description, alternate spellings.
 const GAMES: &[(&str, &str, &str, &[&str])] = &[
@@ -33,118 +34,99 @@ struct Player {
 }
 
 thread_local! {
-    static INPUT: RefCell<String> = const { RefCell::new(String::new()) };
-    static OUTPUT: RefCell<String> = const { RefCell::new(String::new()) };
     static PLAYERS: RefCell<Vec<Player>> = const { RefCell::new(Vec::new()) };
     static ACTIVE: std::cell::Cell<i32> = const { std::cell::Cell::new(-1) };
 }
 
-fn output(value: &str) -> usize {
-    OUTPUT.with_borrow_mut(|buffer| {
-        buffer.clear();
-        buffer.push_str(value);
-        buffer.len()
-    })
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn game_ptr() -> *const u8 {
-    OUTPUT.with_borrow(|buffer| buffer.as_ptr())
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn game_count() -> i32 {
+#[wasm_bindgen]
+pub fn game_count() -> i32 {
     GAMES.len() as i32
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn game_field(index: usize, field: usize) -> usize {
+#[wasm_bindgen]
+pub fn game_field(index: usize, field: usize) -> String {
     let Some(&(title, genre, description, _)) = GAMES.get(index) else {
-        return 0;
+        return String::new();
     };
-    output([title, genre, description].get(field).unwrap_or(&""))
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn query_clear() {
-    INPUT.with_borrow_mut(String::clear);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn query_push(scalar: u32) {
-    INPUT.with_borrow_mut(|value| value.push(char::from_u32(scalar).unwrap_or(char::REPLACEMENT_CHARACTER)));
+    [title, genre, description].get(field).copied().unwrap_or_default().to_owned()
 }
 
 fn normalized(value: &str) -> String {
     value.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn game_matches(index: usize) -> i32 {
-    let Some(&(title, _, _, aliases)) = GAMES.get(index) else {
-        return 0;
-    };
-    INPUT.with_borrow(|value| {
-        let query = normalized(value);
-        (value.trim().is_empty() || (!query.is_empty() && (normalized(title).contains(&query)
-            || aliases.iter().any(|alias| normalized(alias).contains(&query))))).into()
-    })
+#[wasm_bindgen]
+pub fn search(value: &str) -> Vec<u32> {
+    if value.trim().is_empty() {
+        return (0..GAMES.len() as u32).collect();
+    }
+    let query = normalized(value);
+    let mut matches = Vec::new();
+    if query.is_empty() {
+        return matches;
+    }
+    for (index, &(title, _, _, aliases)) in GAMES.iter().enumerate() {
+        if normalized(title).contains(&query)
+            || aliases.iter().any(|alias| normalized(alias).contains(&query))
+        {
+            matches.push(index as u32);
+        }
+    }
+    matches
 }
 
-fn nickname() -> Option<String> {
-    INPUT.with_borrow(|value| {
-        let name = value.trim();
-        (!name.is_empty() && name.encode_utf16().count() <= 20 && !name.chars().any(char::is_control))
-            .then(|| name.to_owned())
-    })
+fn nickname(value: &str) -> Option<String> {
+    let name = value.trim();
+    (!name.is_empty() && name.encode_utf16().count() <= 20 && !name.chars().any(char::is_control))
+        .then(|| name.to_owned())
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_count() -> i32 {
+#[wasm_bindgen]
+pub fn player_count() -> i32 {
     PLAYERS.with_borrow(|players| players.len() as i32)
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_active() -> i32 {
+#[wasm_bindgen]
+pub fn player_active() -> i32 {
     ACTIVE.get()
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_name(index: usize) -> usize {
-    PLAYERS.with_borrow(|players| players.get(index).map_or(0, |p| output(&p.name)))
+#[wasm_bindgen]
+pub fn player_name(index: usize) -> String {
+    PLAYERS.with_borrow(|players| players.get(index).map(|p| p.name.clone()).unwrap_or_default())
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_avatar(index: usize) -> i32 {
+#[wasm_bindgen]
+pub fn player_avatar(index: usize) -> i32 {
     PLAYERS.with_borrow(|players| players.get(index).map_or(-1, |p| p.avatar))
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_favorites(index: usize) -> i32 {
+#[wasm_bindgen]
+pub fn player_favorites(index: usize) -> i32 {
     PLAYERS.with_borrow(|players| players.get(index).map_or(-1, |p| p.favorites))
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_restore(avatar: i32, favorites: i32) -> i32 {
+#[wasm_bindgen]
+pub fn player_restore(name: &str, avatar: i32, favorites: i32) -> i32 {
     if !(0..6).contains(&avatar) || !(0..1 << game_count()).contains(&favorites) {
         return -1;
     }
-    let Some(name) = nickname() else { return -1 };
+    let Some(name) = nickname(name) else { return -1 };
     PLAYERS.with_borrow_mut(|players| players.push(Player { name, avatar, favorites }));
     0
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_create() -> i32 {
+#[wasm_bindgen]
+pub fn player_create(name: &str) -> i32 {
     let index = player_count();
-    if player_restore(index % 6, 0) != 0 {
+    if player_restore(name, index % 6, 0) != 0 {
         return -1;
     }
     player_switch(index)
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_switch(index: i32) -> i32 {
+#[wasm_bindgen]
+pub fn player_switch(index: i32) -> i32 {
     if !(0..player_count()).contains(&index) {
         return -1;
     }
@@ -160,22 +142,22 @@ fn edit(index: i32, change: impl FnOnce(&mut Player)) -> i32 {
     })
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_rename(index: i32) -> i32 {
-    let Some(name) = nickname() else { return -1 };
+#[wasm_bindgen]
+pub fn player_rename(index: i32, name: &str) -> i32 {
+    let Some(name) = nickname(name) else { return -1 };
     edit(index, |player| player.name = name)
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_style(avatar: i32) -> i32 {
+#[wasm_bindgen]
+pub fn player_style(avatar: i32) -> i32 {
     if !(0..6).contains(&avatar) {
         return -1;
     }
     edit(player_active(), |player| player.avatar = avatar)
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn player_favorite(index: i32) -> i32 {
+#[wasm_bindgen]
+pub fn player_favorite(index: i32) -> i32 {
     if !(0..game_count()).contains(&index) {
         return -1;
     }

@@ -13,7 +13,7 @@
     "check:apk": "node scripts/check-live-apk.mjs",
     "check:legacy-apk": "node scripts/check-apk.mjs",
     "check:legacy-startup": "node scripts/check-startup.mjs",
-    "check:core": "node scripts/check-live-core.mjs",
+    "check:core": "node --disable-wasm-trap-handler scripts/check-live-core.mjs",
     "check:native": "bash scripts/check-native.sh",
     "check:artifact": "python3 scripts/check-live-artifact.py",
     "check:legacy-artifact": "python3 scripts/check-artifact.py",

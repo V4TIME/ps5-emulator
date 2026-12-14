@@ -1,20 +1,27 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 
-const file = new URL('../crates/console-core/target/wasm32-unknown-unknown/release/console_core.wasm', import.meta.url)
-assert.ok(existsSync(file), 'missing console_core.wasm; build the release cdylib first')
+const bindings = new URL('../crates/console-core/target/bindgen/console_core.js', import.meta.url)
+const file = new URL('console_core_bg.wasm', bindings)
+assert.ok(existsSync(file) && existsSync(bindings), 'missing console bindings; run npm run build:app first')
 const core = new WebAssembly.Module(readFileSync(file))
-assert.deepEqual(WebAssembly.Module.imports(core), [])
+// The only import is local support provided by the generated web bindings.
+assert.deepEqual(WebAssembly.Module.imports(core), [
+  { module: './console_core_bg.js', name: '__wbindgen_init_externref_table', kind: 'function' },
+])
+let instance = 0
 
 const defaults = [0, 0, 0, 17, 0, 0, 100, 0, 0, 0, 0, 1, 0]
 const maxima = [2, 3, 3, 30, 1, 1, 100, 1, 1, 1, 1, 2, 1]
 
-function launch(record = defaults) {
-  const api = new WebAssembly.Instance(core).exports
+async function launch(record = defaults) {
+  // The web bindings cache one instance per module, like a fresh document per boot.
+  const api = await import(`${bindings}?instance=${++instance}`)
+  api.initSync({ module: core })
   const { boot, get, send } = api
   assert.equal(get(0), -1)
   assert.equal(send(0, 0), -1)
-  assert.equal(boot(...record), 0)
+  assert.equal(boot(new Int32Array(record)), 0)
   assert.equal(get(0), 0)
   assert.ok(get(1) > 0)
   assert.equal(get(26), -1)
@@ -61,15 +68,15 @@ function launch(record = defaults) {
   return { api, boot, get, send, prefs, act, reject, save, play, finish }
 }
 
-function games(record) {
-  const app = launch(record)
+async function games(record) {
+  const app = await launch(record)
   app.act(2, app.get(1), 1)
   return app
 }
 
 // A callback carries its original attempt ID, even after a failure, retry or Back.
 {
-  const { get, send, act, reject, play, finish } = launch()
+  const { get, send, act, reject, play, finish } = await launch()
   const intro = get(1)
   reject(1)
   act(3, intro, 7)
@@ -111,7 +118,7 @@ function games(record) {
 
 // Setup drafts, save authorization, stale acknowledgements, and backwards review.
 {
-  const { get, boot, prefs, act, reject, save, finish } = games()
+  const { get, boot, prefs, act, reject, save, finish } = await games()
   act(14, 15, 15)
   act(5, 0, 3)
   const applied = [...defaults]
@@ -133,7 +140,7 @@ function games(record) {
     applied[i] = maxima[i]
     reject(13)
     const token = save(8, 0, applied)
-    assert.equal(boot(...maxima), -1)
+    assert.equal(boot(new Int32Array(maxima)), -1)
     reject(0)
     reject(8)
     reject(10, token + 1)
@@ -173,12 +180,12 @@ function games(record) {
   assert.equal(get(4), 30)
   act(10, save(8, 0, applied), 9)
   act(8, 0, 1)
-  assert.deepEqual(games(applied).prefs(), applied)
+  assert.deepEqual((await games(applied)).prefs(), applied)
 }
 
 // A failed save can be cancelled or explicitly applied without any further writes.
 {
-  const { get, act, reject, save, play, finish } = games()
+  const { get, act, reject, save, play, finish } = await games()
   play()
   const opening = get(1)
   act(2, opening, 3)
@@ -215,7 +222,7 @@ function games(record) {
 
 // Session-only choice after a Settings failure also controls the next opening.
 {
-  const { get, act, reject, save, play, finish } = games()
+  const { get, act, reject, save, play, finish } = await games()
   act(14, 12)
   const write = save(19, 2, defaults.with(0, 2))
   act(11, write)
@@ -235,7 +242,7 @@ function games(record) {
 // A malformed field invalidates the whole restore, including the explicit -1 sentinel.
 for (const [i, max] of maxima.entries()) {
   for (const invalid of [-1, max + 1]) {
-    const { get, prefs, act, reject } = games(maxima.with(i, invalid))
+    const { get, prefs, act, reject } = await games(maxima.with(i, invalid))
     assert.deepEqual(prefs(), defaults)
     assert.equal(get(3), 3)
     act(14, 15)
@@ -246,10 +253,16 @@ for (const [i, max] of maxima.entries()) {
   }
 }
 
+for (const malformed of [[], [-1], maxima.slice(0,12), [...maxima,0]]) {
+  const { get, prefs } = await games(malformed)
+  assert.deepEqual(prefs(), defaults)
+  assert.equal(get(3), 3, 'Wrong-length settings must be session-only')
+}
+
 // Every settings group is independent; reset-all also changes future navigation drafts.
 for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 7], [8, 9, 12], [0]].entries()) {
   const initial = maxima.with(6, 33)
-  const { get, prefs, act, reject, save, play } = games(initial)
+  const { get, prefs, act, reject, save, play } = await games(initial)
   act(14, 12)
   assert.equal(get(5), 6)
   reject(25)
@@ -285,7 +298,7 @@ for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 
 
 // Only the documented routes can be opened. A replay is never a setup handoff.
 {
-  const { act, reject, play } = games()
+  const { act, reject, play } = await games()
   for (const action of [-1, 5, 8, 15, 19, 25, 26, 27]) reject(action)
   for (const invalid of [-1, 1, 3, 9, 19]) reject(14, invalid)
   for (let panel = 10; panel <= 18; panel++) {
@@ -313,7 +326,7 @@ for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 
 
 // A motion never changes the source until a matching completion. Back only cancels it.
 {
-  const { act, reject, get, finish, save } = games()
+  const { act, reject, get, finish, save } = await games()
   act(14, 15); act(5)
   function step(clip, direction, from, to) {
     act(direction); const old = get(61)
@@ -329,7 +342,7 @@ for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 
   act(10,save(8,0,defaults),5); act(0,0,4); assert.equal(get(60),0)
 }
 for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
-  const { act, get, save } = games(prefs)
+  const { act, get, save } = await games(prefs)
   act(14,15); act(5); act(10,save(8,0,prefs),4)
   assert.deepEqual([get(60), get(4)], [0, prefs[1]])
   if (prefs[8]) { act(7); assert.deepEqual([get(60), get(4)], [0,1]) }
@@ -337,7 +350,7 @@ for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
 
 // The Home row must consume Back before Android is allowed to exit.
 {
-  const { act, get, reject, send } = games()
+  const { act, get, reject, send } = await games()
   assert.equal(get(63), 0)
   reject(38,-1); reject(38,2)
   act(38,1,1); assert.equal(get(63),1)
@@ -353,19 +366,18 @@ for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
 
 // Select a game by alias, then check that only the opening has a Play route.
 {
-  const { api, act, reject, get } = games()
+  const { api, act, reject, get } = await games()
   assert.equal(api.game_field(0,0), 'Grand Theft Auto VI', 'catalog fields must cross the bridge as strings')
-  function input(value) {
-    api.query_clear()
-    for (const c of value) api.query_push(c.codePointAt(0))
-  }
-  const text = len => new TextDecoder().decode(new Uint8Array(api.memory.buffer, api.game_ptr(), len))
-  const name = i => text(api.player_name(i))
   const count = api.game_count()
-  assert(count >= 12)
+  assert.equal(count,20)
+  assert.equal(api.game_field(count,0),'')
+  assert.equal(api.game_field(0,3),'')
+  assert.equal(api.player_name(0),'')
+  assert.deepEqual([...api.search('  ')],Array.from({length:count},(_,i)=>i))
+  assert.deepEqual([...api.search('...')],[])
   const titles = Array.from({length:count},(_,i) => {
-    assert(api.game_field(i,1) > 0 && api.game_field(i,2) > 0)
-    return text(api.game_field(i,0))
+    assert(api.game_field(i,1).length > 0 && api.game_field(i,2).length > 0)
+    return api.game_field(i,0)
   })
   // Each persisted favorite bit still points to its original title after an upgrade.
   assert.deepEqual(titles.slice(0,12), ['Grand Theft Auto VI', 'Grand Theft Auto V', 'Red Dead Redemption 2',
@@ -375,38 +387,42 @@ for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
   for (const [query, title] of [['gta5','Grand Theft Auto V'], ['sims4','The Sims 4'],
     ['cod wwii','Call of Duty: WWII'], ['bf2042','Battlefield 2042']]) {
     const index = titles.indexOf(title)
-    input(query); assert.equal(api.game_matches(index),1,title)
+    assert(api.search(query).includes(index),title)
     act(37,index,14); assert.equal(get(62),index); reject(1); act(0,0,1)
   }
   act(37,0,14); act(1,0,19)
   const cancelled = get(61)
   act(0,0,14); reject(27,cancelled); act(0,0,1)
   for (const q of ['gta6','G.T.A 6',' GTA vi ','Grand Theft Auto 6','theft']) {
-    input(q); assert.equal(api.game_matches(0),1,q)
+    assert(api.search(q).includes(0),q)
   }
   for (const [q,title] of [['RDR2','Red Dead Redemption 2'],['minecraft','Minecraft'],['gta 5','Grand Theft Auto V']]) {
-    input(q); assert.equal(api.game_matches(titles.indexOf(title)),1); assert.equal(api.game_matches(0),0)
+    assert.deepEqual([...api.search(q)], [titles.indexOf(title)])
   }
   act(14,11); reject(37,-1); reject(37,count); act(37,1,14); assert.equal(get(62),1); reject(1)
   act(0,0,11); act(0,0,1); act(14,14); assert.equal(get(62),0); act(0)
   act(14,15); act(14,17); act(0,0,15); act(0)
   assert.equal(api.player_active(),-1)
   for (const invalid of ['', '  ', '✨'.repeat(21), '😀'.repeat(11)]) {
-    input(invalid); assert.equal(api.player_create(),-1)
+    assert.equal(api.player_create(invalid),-1)
   }
-  input('பாலா'); assert.equal(api.player_restore(6,0),-1); assert.equal(api.player_restore(0,2**count),-1)
-  assert.equal(api.player_restore(3,1),0); assert.equal(api.player_switch(0),0)
-  input('  Mira  '); assert.equal(api.player_create(),0); assert.equal(name(1),'Mira')
+  assert.equal(api.player_restore('பாலா',6,0),-1); assert.equal(api.player_restore('பாலா',0,2**count),-1)
+  assert.equal(api.player_restore('பாலா',3,1),0); assert.equal(api.player_switch(0),0)
+  assert.equal(api.player_create('  Mira  '),0); assert.equal(api.player_name(1),'Mira')
   assert.equal(api.player_active(),1); assert.equal(api.player_favorite(2),0); assert.equal(api.player_style(5),0)
   assert.equal(api.player_switch(-1),-1); assert.equal(api.player_style(6),-1); assert.equal(api.player_favorite(count),-1)
-  input('Sam'); assert.equal(api.player_rename(2),-1); assert.equal(api.player_rename(1),0)
-  assert.deepEqual([name(0),name(1),api.player_favorites(1),api.player_avatar(1)], ['பாலா','Sam',4,5])
+  assert.equal(api.player_rename(2,'Sam'),-1); assert.equal(api.player_rename(1,'Sam'),0)
+  assert.deepEqual([api.player_name(0),api.player_name(1),api.player_favorites(1),api.player_avatar(1)], ['பாலா','Sam',4,5])
   assert.equal(api.player_switch(0),0); assert.equal(api.player_favorites(0),1); assert.equal(api.player_avatar(0),3)
   const last = titles.indexOf('Battlefield 2042')
   assert(last >= 12)
   assert.equal(api.player_favorite(last),0); assert.equal(api.player_favorites(0),1 + 2 ** last)
   assert.equal(api.player_favorites(1),4); assert.equal(api.player_favorite(last),0)
   assert.equal(api.player_favorite(0),0); assert.equal(api.player_favorites(0),0)
+  assert.equal(api.player_create('😀'.repeat(10)),0)
+  assert.equal(api.player_name(2),'😀'.repeat(10))
+  assert.equal((await games()).api.player_count(),0, 'a fresh boot has its own roster')
+  assert.equal(api.player_count(),3)
   act(14,13); act(37,0,14); act(0,0,13)
 }
 console.log('Live console Wasm: launch, 11 motions, media, setup, 13 preferences, storage, panels, catalog and profiles passed')

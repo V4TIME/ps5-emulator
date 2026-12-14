@@ -3,6 +3,7 @@
 
 use super::{Action, Choice, Console, Effect, MediaId, Phase, Record, Rejected, Restore, SaveId, Screen};
 use std::cell::RefCell;
+use wasm_bindgen::prelude::wasm_bindgen;
 
 mod library;
 
@@ -387,31 +388,14 @@ thread_local! {
     static APP: RefCell<Option<Live>> = const { RefCell::new(None) };
 }
 
-// SAFETY: boot, send and get are unique exports of this standalone Wasm module.
-#[unsafe(no_mangle)]
-pub extern "C" fn boot(
-    nav: i32,
-    text: i32,
-    subs: i32,
-    brightness: i32,
-    scheme: i32,
-    invert: i32,
-    volume: i32,
-    mute: i32,
-    reduce_motion: i32,
-    contrast: i32,
-    clock12: i32,
-    caption_shade: i32,
-    focus_bold: i32,
-) -> i32 {
+#[wasm_bindgen]
+pub fn boot(record: &[i32]) -> i32 {
     APP.with_borrow_mut(|slot| {
         if slot.is_some() {
             return -1;
         }
-        let Ok(app) = Live::new([
-            nav, text, subs, brightness, scheme, invert, volume, mute, reduce_motion, contrast,
-            clock12, caption_shade, focus_bold,
-        ]) else {
+        let record = record.try_into().unwrap_or([-1; DEFAULTS.len()]);
+        let Ok(app) = Live::new(record) else {
             return -1;
         };
         *slot = Some(app);
@@ -419,8 +403,8 @@ pub extern "C" fn boot(
     })
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn send(action: i32, value: i32) -> i32 {
+#[wasm_bindgen]
+pub fn send(action: i32, value: i32) -> i32 {
     APP.with_borrow_mut(|slot| {
         slot.as_mut()
             .ok_or(Rejected)
@@ -429,7 +413,7 @@ pub extern "C" fn send(action: i32, value: i32) -> i32 {
     })
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn get(field: i32) -> i32 {
+#[wasm_bindgen]
+pub fn get(field: i32) -> i32 {
     APP.with_borrow(|slot| slot.as_ref().map_or(-1, |app| app.get(field)))
 }

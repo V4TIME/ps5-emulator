@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_APK = ROOT / 'android/app/build/outputs/apk/debug/app-debug.apk'
 CERTIFICATE = 'c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51'
 WEB = 'assets/www/'
-WASM = 'crates/console-core/target/wasm32-unknown-unknown/release/console_core.wasm'
+WASM = 'crates/console-core/target/bindgen/console_core_bg.wasm'
 VIDEOS = {
     'ps5-startup.mp4': 'f5d7cd1525398495a878169d32edbad3ed1802a4a85a11a3df92477abb1149c9',
     'transitions/loading.mp4': 'faf1ff225c2a72283278beb237a5a37b4547e5dc59df33ba320a622db8173850',

@@ -18,7 +18,8 @@ const names = execFileSync('unzip', ['-Z1', apk], { encoding: 'utf8' }).split('\
 const files = new Map(names.filter(n => n.startsWith('assets/www/') && !n.endsWith('/')).map(n => [n.slice(11), execFileSync('unzip', ['-p', apk, n], { maxBuffer: 80 * 1024 * 1024 })]))
 console.log('APK', hash(readFileSync(apk)), 'evidence', out)
 assert(files.has('console.wasm'), 'APK must contain the live Rust console, not the previous recorded UI')
-assert.equal(hash(files.get('console.wasm')), hash(readFileSync('crates/console-core/target/wasm32-unknown-unknown/release/console_core.wasm')))
+assert.equal(hash(files.get('console.wasm')), hash(readFileSync('crates/console-core/target/bindgen/console_core_bg.wasm')),
+  'APK must contain the processed wasm-bindgen module')
 assert(WebAssembly.validate(files.get('console.wasm')))
 const setupClips = JSON.parse(readFileSync('reviews/transitions.json')).assets
 assert.equal(setupClips.length, 13)

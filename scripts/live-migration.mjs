@@ -93,6 +93,8 @@ export async function checkMigration(page) {
     assert.deepEqual(JSON.parse(await stored(players)).favorites, [524289, 0])
     await reload(); await click('User profile'); await button(title).waitFor(); await button('Battlefield 2042').waitFor()
     await click('Switch'); assert.equal(await button('Battlefield 2042').count(), 0)
+    await click('Switch'); await button(title).waitFor(); await button('Battlefield 2042').waitFor()
+    assert.deepEqual(JSON.parse(await stored(players)).favorites, [524289, 0])
 
     // Invalid current records must survive edits even with valid older copies.
     const badSettings = JSON.stringify({ schemaVersion: 3, setup: { ...saved.setup, brightness: 23.5 } })

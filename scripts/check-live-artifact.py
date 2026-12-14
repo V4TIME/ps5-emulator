@@ -39,6 +39,7 @@ SOURCES = {
     'assets/cover.jpg': 'src/assets/cover.jpg',
     'assets/console-scene.webp': 'src/assets/console-scene.webp',
     'assets/console-strip.webp': 'src/assets/console-strip.webp',
+    'assets/console-launch.webp': 'src/assets/console-launch.webp',
     'assets/inter-400.woff2': 'src/assets/fonts/inter-400.woff2',
     'assets/inter-600.woff2': 'src/assets/fonts/inter-600.woff2',
 }
@@ -139,7 +140,7 @@ def inspect_zip(apk, report):
 
             name = path[len(WEB):]
             # Vite adds content hashes to imports, not to explicitly emitted files.
-            role = re.sub(r'^assets/(bg-desktop|cover|console-scene|console-strip|inter-400|inter-600|index)-[\w-]+(\.\w+)$',
+            role = re.sub(r'^assets/(bg-desktop|cover|console-scene|console-strip|console-launch|inter-400|inter-600|index)-[\w-]+(\.\w+)$',
                           r'assets/\1\2', name)
             if role not in SOURCES and role not in GENERATED:
                 report['unexpected'].append(path)

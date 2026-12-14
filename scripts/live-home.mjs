@@ -7,12 +7,33 @@ const rail = ['Game hub', gta, 'Call of Duty', 'Grand Theft Auto V', 'The Sims 4
   'Call of Duty: Modern Warfare 2 Campaign Remastered', 'Call of Duty: WWII', 'Battlefield 2042', 'Game library']
 const actions = ['Play Game', 'Game options', 'Local players', 'Player options']
 
+// Run after real-time playback checks so the controlled clock cannot affect them.
+export async function checkLaunchResume(page) {
+  const start = Date.now()
+  await page.clock.install({ time:new Date(start) })
+  await page.clock.pauseAt(new Date(start + 5000))
+  const click = name => page.getByRole('button', { name, exact:true }).evaluate(b => b.click())
+  const route = async name => assert.equal(await page.locator('main').getAttribute('data-screen'), name)
+  try {
+    await click('Play Game'); await route('connecting')
+    for (const ms of [400, 650]) {
+      await page.clock.fastForward(ms)
+      await page.evaluate(() => { window.__gtaPause(); window.__gtaPause() })
+      await page.clock.fastForward(5000); await route('connecting')
+      await click('Resume launch')
+    }
+    await page.clock.fastForward(740); await route('connecting')
+    await page.clock.fastForward(20); await route('opening')
+    await page.evaluate(() => window.__gtaBack()); await route('games')
+  } finally { await page.clock.resume() }
+}
+
 export async function checkHome(page, shot) {
   const button = name => page.getByRole('button', { name, exact: true })
   const key = name => page.keyboard.press(name)
   const back = () => page.evaluate(() => window.__gtaBack())
-  const settle = () => page.evaluate(() => Promise.all(document.getAnimations()
-    .filter(a => a.effect.getComputedTiming().endTime < Infinity).map(a => a.finished.catch(() => {}))))
+  const settle = () => page.waitForFunction(() => !document.getAnimations().some(a =>
+    a.playState !== 'finished' && a.effect.getComputedTiming().endTime < Infinity))
   const focus = async name => assert.equal(await page.evaluate(() =>
     document.activeElement.getAttribute('aria-label') || document.activeElement.textContent), name)
   async function layout(expanded, left = 0, right = 0) {
@@ -44,6 +65,13 @@ export async function checkHome(page, shot) {
   }
   const text = await description.boundingBox()
   close(text.x,114); close(text.y,466); close(text.height,56,10)
+  const logo = await page.getByRole('img',{ name:gta }).boundingBox()
+  close(logo.x,114); close(logo.y,342); close(logo.width,129)
+  assert.equal(await description.evaluate(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getClientRects().length
+  }),2)
   await key('ArrowUp'); await focus(gta)
   const row = await layout(true)
   await shot('expanded-home')
@@ -62,7 +90,8 @@ export async function checkHome(page, shot) {
   await back(); await focus('Grand Theft Auto V')
   await key('Escape'); await focus('Play Game'); await layout(false)
   await key('ArrowRight'); await focus('Game options')
-  await key('Enter'); await button('Details').tap(); await back(); await focus('Details')
+  await key('Enter'); await button('Details').tap(); await button('Play Game').tap()
+  await button('Cancel').tap(); await focus('Play Game'); await back(); await focus('Details')
   await back(); await focus('Game options')
   await key('ArrowDown'); await focus('Player options')
   await key('ArrowLeft'); await focus('Local players')
@@ -79,12 +108,26 @@ export async function checkHome(page, shot) {
       document.documentElement.style.setProperty('--native-right',`${r}px`)
     },[left,right])
     await layout(true,left,right); await shot(`home-rail-${left}`)
-    await button('Battlefield 2042').tap(); await page.getByText('Catalog only',{exact:true}).waitFor()
+    await button('Battlefield 2042').tap(); await page.getByRole('heading',{name:'Battlefield 2042',exact:true}).waitFor()
+    await page.getByText('Catalog only',{exact:true}).waitFor()
     await button('Back').tap(); await focus('Battlefield 2042')
     assert.equal(await back(),'handled'); await focus('Play Game'); await layout(false,left,right)
     await button('Games').tap()
   }
-  await page.evaluate(() => document.documentElement.style.removeProperty('--native-right'))
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--native-top','24px')
+    document.documentElement.style.setProperty('--native-bottom','24px')
+  })
+  const compact = await layout(true,0,34)
+  const cover = compact.find(b => b.name === gta)
+  const mark = await page.getByRole('img',{ name:gta }).boundingBox()
+  const copy = await description.boundingBox()
+  assert(cover.y + cover.height <= mark.y && mark.y + mark.height <= copy.y &&
+    copy.y + copy.height <= compact.find(b => b.name === 'Play Game').y, 'Compact artwork must clear the rail, description and Play')
+  await shot('home-combined-insets')
+  await page.evaluate(() => {
+    for (const edge of ['left','right','top','bottom']) document.documentElement.style.removeProperty('--native-'+edge)
+  })
   await back(); await page.setViewportSize({ width:844, height:390 })
   for (const reduced of [false,true]) {
     await page.emulateMedia({ reducedMotion:reduced ? 'reduce' : 'no-preference' })
@@ -92,10 +135,12 @@ export async function checkHome(page, shot) {
       el.click()
       return new Promise(resolve => requestAnimationFrame(() => {
         const animations = document.querySelector('[data-screen=connecting]').getAnimations({subtree:true})
-        resolve(animations.some(a => a.effect.getKeyframes().some(k => k.transform?.includes('scale'))))
+        resolve(animations.filter(a => a.effect.getKeyframes().some(k => k.transform?.includes('scale')))
+          .map(a => a.effect.getComputedTiming().duration))
       }))
     })
-    assert.equal(moving,!reduced, 'Launch depth motion must respect Reduce Motion')
+    if (reduced) assert.deepEqual(moving, [], 'Reduce Motion suppresses both press and sweep')
+    else assert(moving.some(t => t <= 220) && moving.some(t => t >= 400), 'Expected short press and longer depth sweep')
     await button('Cancel').tap(); await focus('Play Game')
   }
   await page.emulateMedia({ reducedMotion:'no-preference' })

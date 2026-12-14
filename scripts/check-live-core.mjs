@@ -342,9 +342,12 @@ for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
   reject(38,-1); reject(38,2)
   act(38,1,1); assert.equal(get(63),1)
   act(37,1,14); reject(38,0); act(0,0,1); assert.equal(get(63),1)
+  act(14,11); act(37,0,14); act(1,0,19); act(0,0,14)
+  act(0,0,11); act(0,0,1); assert.equal(get(63),1)
   act(0,0,1); assert.equal(get(63),0)
   act(38,1); act(38,0); assert.equal(get(63),0)
   act(38,1); act(1,0,19); reject(38,1); act(0,0,1); assert.equal(get(63),0)
+  act(38,1); act(14,15); act(5,0,3); act(0,0,1); assert.equal(get(63),0)
   assert.equal(send(0,0),1)
 }
 

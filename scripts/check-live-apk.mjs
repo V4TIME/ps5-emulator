@@ -8,7 +8,7 @@ import { checkMotion } from './live-motion.mjs'
 import { checkFocus } from './live-focus.mjs'
 import { checkFallback } from './live-fallback.mjs'
 import { checkMigration } from './live-migration.mjs'
-import { checkHome } from './live-home.mjs'
+import { checkHome, checkLaunchResume } from './live-home.mjs'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULE || '/home/kali/website-audit/package.json')('playwright')
 const apk = process.argv[2] || 'android/app/build/outputs/apk/debug/app-debug.apk'
@@ -34,7 +34,7 @@ const errors = [], requests = []
 const storageKey = 'v4time-console-v3'
 const legacyKey = 'gta6-emulator-system-v1'
 const legacy = JSON.stringify({ schemaVersion: 1, setup: { navigation: 1, textSize: 1, subtitleSize: 2, brightness: 18 } })
-const page = await browser.newPage({ viewport: { width: 844, height: 390 }, userAgent: 'Chrome/145.0.0.0 GTA6EmulatorApp/2.0.1', hasTouch: true, isMobile: true })
+const page = await browser.newPage({ viewport: { width: 844, height: 390 }, userAgent: 'Chrome/145.0.0.0 GTA6EmulatorApp/2.1', hasTouch: true, isMobile: true })
 let broken = '', hold = '', release
 page.on('pageerror', e => errors.push(e.message))
 await page.route('**/*', async route => {
@@ -275,7 +275,8 @@ try {
   pass('settings and local player upgrades, unreadable profiles, failed favorite and avatar saves')
   await page.evaluate(() => localStorage.clear()); await page.reload(); await screen('games')
   await checkFallback(page, shot)
-  pass('advancing playback without playing event and delayed setup frame fallback')
+  await checkLaunchResume(page)
+  pass('advancing playback without playing event, delayed setup frame fallback and active launch time across pauses')
   hold = 'console.wasm'
   const reload = page.reload()
   await page.waitForRequest(req => req.url() === origin + hold)

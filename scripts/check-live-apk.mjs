@@ -285,7 +285,9 @@ try {
   assert.equal(await button('Play Game').count(), 0)
   assert.deepEqual(errors, [])
   pass('startup recovery, corrupt data preserved and missing Wasm fails closed')
-  await page.reload(); await screen('games'); await checkLaunchResume(page)
+  broken = ''
+  await tap('Reload console'); await screen('games'); await checkLaunchResume(page)
+  assert.deepEqual(errors, [])
   pass('active launch time and keyboard focus survive repeated host suspension')
 } catch (error) {
   await shot('failure')

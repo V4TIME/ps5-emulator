@@ -354,6 +354,7 @@ for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
 // Select a game by alias, then check that only the opening has a Play route.
 {
   const { api, act, reject, get } = games()
+  assert.equal(api.game_field(0,0), 'Grand Theft Auto VI', 'catalog fields must cross the bridge as strings')
   function input(value) {
     api.query_clear()
     for (const c of value) api.query_push(c.codePointAt(0))

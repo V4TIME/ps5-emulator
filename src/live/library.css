@@ -167,23 +167,19 @@
   .hub-identity .hub-face {width:2.5em}
 }
 @media (max-height:520px) {
-  [data-screen=games] .hub {--card:48px;--action-bottom:max(66px,16.9vh)}
   [data-screen=games] .hub-top {padding:0 3%;gap:1vw}
-  .hub-description {bottom:calc(var(--action-bottom) + var(--tap) + 2.6vh);max-width:65%}
-  .hub-logo {bottom:calc(var(--action-bottom) + var(--tap) + 4vh + 43px);width:10.08vw;max-width:22vh}
-}
-/* Keep the viewport fallback for WebViews without size queries. */
-@media (max-height:360px) {
-  [data-screen=games] .hub {--card:45px;--action-bottom:56px}
-  .hub-logo {bottom:calc(var(--action-bottom) + var(--tap) + 9px);width:46px}
+  /* Stack the logo above the copy only when the hub fits both after safe insets. */
+  .hub-home {--card:45px;--action-bottom:56px}
+  .hub-logo {bottom:calc(var(--action-bottom) + var(--tap) + 9px);width:46px;max-width:22vh}
   .hub-description {
-    left:calc(var(--edge) + 56px);bottom:calc(var(--action-bottom) + var(--tap) + 7px);
-    font-size:calc(11.5px * var(--scale));max-width:68%
+    left:calc(var(--edge) + 56px);bottom:calc(var(--action-bottom) + var(--tap) + 7px);max-width:65%
+  }
+  @container home (height > 380px) {
+    .hub-home {--card:48px;--action-bottom:max(66px,16.9vh)}
+    .hub-description {left:var(--edge);bottom:calc(var(--action-bottom) + var(--tap) + 2.6vh)}
+    .hub-logo {bottom:calc(var(--action-bottom) + var(--tap) + 4vh + 43px);width:10.08vw}
   }
 }
-/* The hub excludes both vertical insets. Leave room for two XL lines above Play. */
-@container home (max-height:380px) {
-  .hub-home {--card:45px;--action-bottom:56px}
-  .hub-logo {bottom:calc(var(--action-bottom) + var(--tap) + 9px);width:46px}
-  .hub-description {left:calc(var(--edge) + 56px);bottom:calc(var(--action-bottom) + var(--tap) + 7px)}
+@media (max-height:360px) {
+  .hub-description {font-size:calc(11.5px * var(--scale));max-width:68%}
 }

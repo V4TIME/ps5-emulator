@@ -11,6 +11,7 @@ export default function Playback({ view, send, selection }) {
   const [attempt, setAttempt] = useState(0)
   const [phase, setPhase] = useState('loading')
   const video = useRef(null), resume = useRef(null), frame = useRef(null)
+  const close = useRef(null)
   useLayoutEffect(() => {
     // Clear in the same paint that makes the decoded video visible.
     if (phase === 'playing' && frame.current) frame.current.width = 0
@@ -142,10 +143,13 @@ export default function Playback({ view, send, selection }) {
     <video key={`${index}-${attempt}`} ref={video} controls={replay} controlsList="nofullscreen nodownload noremoteplayback" disablePictureInPicture playsInline preload="auto" aria-label={view.route === 'startup' ? 'PS5 startup' : 'Opening'} />
     {clips.length > 1 && <canvas ref={frame} width={0} height={0} aria-hidden="true"
       style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} />}
-    {phase === 'paused' && <div className="recovery"><button autoFocus onClick={() => resume.current()}>
+    {phase === 'paused' && <div className="recovery"><button autoFocus onClick={({ currentTarget }) => {
+      if (document.activeElement === currentTarget) close.current?.focus({ preventScroll: true })
+      resume.current()
+    }}>
       {view.route === 'startup' ? 'Resume startup' : 'Resume playback'}</button>
       {!replay && <button onClick={() => send('back')}>{view.route === 'startup' ? 'Return home' : 'Back'}</button>}</div>}
     {phase === 'error' && <div className="recovery"><button autoFocus onClick={() => setAttempt(attempt + 1)}>Retry playback</button></div>}
-    {replay && <button className="close" onClick={() => send('back')}>Close</button>}
+    {replay && <button ref={close} className="close" onClick={() => send('back')}>Close</button>}
   </section>
 }

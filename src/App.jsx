@@ -35,6 +35,7 @@ export default function App({ runtime }) {
   const [reset, setReset] = useState(false)
   const focus = useRef(new Map()), screen = useRef(null)
   const motionTrigger = useRef(null)
+  const instantChoice = useRef(null)
   const playing = video.includes(route)
   const recovery = route.endsWith('-error')
   const modal = reset || save === 2
@@ -54,11 +55,22 @@ export default function App({ runtime }) {
       screen.current.querySelector(next.expanded ? '.hub-cover' : '.play')?.focus()
     }
     if (next.motion && !view.motion) motionTrigger.current = active
+    if (prefs.reduceMotion && next.route === route && next.draft !== view.draft && active?.matches('.motion-selector button')) {
+      instantChoice.current = active
+    }
     if (action === 'session' && next !== view && next.save === 3) {
       setApplied({ view: next, name: setupTitles[route] || 'Settings' })
     }
     return result
   }
+  useLayoutEffect(() => {
+    // With reduced motion the arrow can become disabled without a motion completion.
+    const choice = instantChoice.current
+    instantChoice.current = null
+    if (choice?.disabled && (document.activeElement === document.body || document.activeElement === choice)) {
+      choice.closest('.motion-selector')?.querySelector('button:enabled')?.focus({ preventScroll: true })
+    }
+  }, [view.draft])
   useLayoutEffect(() => {
     const el = screen.current
     if (!el || runtime.snapshot() !== view || view.motion) return

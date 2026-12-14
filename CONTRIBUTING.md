@@ -29,23 +29,31 @@ Required local tools are:
   in `package-lock.json`, and `unzip`
 - Rust stable, Cargo, the `wasm32-unknown-unknown` standard library and the
   `wasm-bindgen` CLI on `PATH` (exactly 0.2.130, matching the Rust crate)
-- JDK 17, Gradle 8.10.2 and an installed Android SDK with build-tools 35
+- JDK 17, Gradle 8.10.2 and Android SDK Platform 35, with Build Tools 34.0.0
+  for the Android Gradle plugin and 35.0.0 for the artifact checks
 - Python 3 for the APK checks; Pillow for the separate image checks
 - Playwright on the build host for packaged-browser checks; it is not an app
   dependency
 
-On a new build host, prepare the Rust tools and Cargo cache once with approved
-network access, before switching to offline builds:
+On a new host, export `JAVA_HOME` for JDK 17, `GRADLE_BIN` as the full path to
+Gradle 8.10.2's executable and `ANDROID_HOME` for the SDK. With approved network
+access, run these setup commands from the repository root before going offline:
 
 ```bash
+npm ci
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version '=0.2.130' --locked
 cargo fetch --locked --manifest-path crates/console-core/Cargo.toml
+sdkmanager 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0'
+"$GRADLE_BIN" -p android --no-daemon -Pandroid.builder.sdkDownload=false assembleDebug
 ```
 
-The build runs offline with installed dependencies and SDK components. Set
-`JAVA_HOME` to your JDK and `GRADLE_BIN` to the Gradle executable. For browser
-checks, point `PLAYWRIGHT_MODULE` at the host project's `package.json`.
+The one-time Gradle build primes the cache for Android Gradle plugin 8.7.0
+and its dependencies. Keep the same Gradle user home (`GRADLE_USER_HOME`,
+normally `~/.gradle`), `node_modules`, Cargo cache and SDK for offline builds.
+Use `npm run apk` below to bundle the actual web assets and build offline.
+
+For browser checks, point `PLAYWRIGHT_MODULE` at the host project's `package.json`.
 Set `AAPT2_BIN` and `APKSIGNER_BIN` if the Android tools aren't on the
 checker’s default paths.
 

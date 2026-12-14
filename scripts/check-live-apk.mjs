@@ -8,6 +8,7 @@ import { checkMotion } from './live-motion.mjs'
 import { checkFocus } from './live-focus.mjs'
 import { checkFallback } from './live-fallback.mjs'
 import { checkMigration } from './live-migration.mjs'
+import { checkHome } from './live-home.mjs'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULE || '/home/kali/website-audit/package.json')('playwright')
 const apk = process.argv[2] || 'android/app/build/outputs/apk/debug/app-debug.apk'
@@ -117,6 +118,9 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Play Game')
   await shot('home')
   pass('packaged Wasm boot, preserved old storage, no opening preload, real focused Home')
+  await checkHome(page, shot)
+  assert(!requests.some(n => n.includes('loading')), 'Browsing or cancelling must not preload an opening')
+  pass('Home reference geometry, game row order, touch, directional focus, Back and launch motion')
   await tap('Play Game'); await screen('connecting'); await checkFollow()
   await page.locator('.launch-notice').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
   await shot('connection')
@@ -224,7 +228,7 @@ try {
     assert.deepEqual(obscured, [])
     await checkFollow()
     await page.locator('.floating-follow').press('ArrowRight')
-    assert(await button('Media').evaluate(el => document.activeElement === el), 'Wrap from Follow')
+    assert(await button('Games').evaluate(el => document.activeElement === el), 'Wrap from Follow')
     await page.keyboard.press('ArrowLeft')
     assert(await page.locator('.floating-follow').evaluate(el => document.activeElement === el), 'Wrap to Follow')
   }

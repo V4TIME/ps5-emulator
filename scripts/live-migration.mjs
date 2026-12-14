@@ -89,10 +89,14 @@ export async function checkMigration(page) {
     }
     await reload()
     await click('User profile'); await pressed('Avatar 5'); await button(title).waitFor()
+    await click('Back'); await click('Games'); await click('Battlefield 2042'); await click('Add to favorites')
+    assert.deepEqual(JSON.parse(await stored(players)).favorites, [524289, 0])
+    await reload(); await click('User profile'); await button(title).waitFor(); await button('Battlefield 2042').waitFor()
+    await click('Switch'); assert.equal(await button('Battlefield 2042').count(), 0)
 
     // Invalid current records must survive edits even with valid older copies.
     const badSettings = JSON.stringify({ schemaVersion: 3, setup: { ...saved.setup, brightness: 23.5 } })
-    for (const invalid of [{ avatars: [6, 1] }, { names: ['Rae', 'Sam\tLee'] }]) {
+    for (const invalid of [{ avatars: [6, 1] }, { names: ['Rae', 'Sam\tLee'] }, { favorites: [1, 1048576] }]) {
       const badPlayers = JSON.stringify({ ...profile, ...invalid })
       await page.evaluate(records => {
         for (const [key, value] of Object.entries(records)) localStorage.setItem(key, value)

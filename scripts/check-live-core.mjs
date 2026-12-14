@@ -350,7 +350,20 @@ for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
     assert(api.game_field(i,1) > 0 && api.game_field(i,2) > 0)
     return text(api.game_field(i,0))
   })
-  assert.equal(titles[0],'Grand Theft Auto VI')
+  // Each persisted favorite bit still points to its original title after an upgrade.
+  assert.deepEqual(titles.slice(0,12), ['Grand Theft Auto VI', 'Grand Theft Auto V', 'Red Dead Redemption 2',
+    'Minecraft', 'Gran Turismo 7', 'Horizon Forbidden West', 'Astro Bot', 'Elden Ring', 'Rocket League',
+    'Ghost of Tsushima', 'God of War Ragnarök', 'Marvel’s Spider-Man 2'])
+  reject(37,-1); reject(37,count)
+  for (const [query, title] of [['gta5','Grand Theft Auto V'], ['sims4','The Sims 4'],
+    ['cod wwii','Call of Duty: WWII'], ['bf2042','Battlefield 2042']]) {
+    const index = titles.indexOf(title)
+    input(query); assert.equal(api.game_matches(index),1,title)
+    act(37,index,14); assert.equal(get(62),index); reject(1); act(0,0,1)
+  }
+  act(37,0,14); act(1,0,19)
+  const cancelled = get(61)
+  act(0,0,14); reject(27,cancelled); act(0,0,1)
   for (const q of ['gta6','G.T.A 6',' GTA vi ','Grand Theft Auto 6','theft']) {
     input(q); assert.equal(api.game_matches(0),1,q)
   }
@@ -372,6 +385,10 @@ for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
   input('Sam'); assert.equal(api.player_rename(2),-1); assert.equal(api.player_rename(1),0)
   assert.deepEqual([name(0),name(1),api.player_favorites(1),api.player_avatar(1)], ['பாலா','Sam',4,5])
   assert.equal(api.player_switch(0),0); assert.equal(api.player_favorites(0),1); assert.equal(api.player_avatar(0),3)
+  const last = titles.indexOf('Battlefield 2042')
+  assert(last >= 12)
+  assert.equal(api.player_favorite(last),0); assert.equal(api.player_favorites(0),1 + 2 ** last)
+  assert.equal(api.player_favorites(1),4); assert.equal(api.player_favorite(last),0)
   assert.equal(api.player_favorite(0),0); assert.equal(api.player_favorites(0),0)
   act(14,13); act(37,0,14); act(0,0,13)
 }

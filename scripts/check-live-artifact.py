@@ -1,4 +1,4 @@
-"""Offline Android v2.0.1 gate. Print one JSON report, including on failure."""
+"""Offline Android v2.1 gate. Print one JSON report, including on failure."""
 import hashlib
 import json
 import os
@@ -37,6 +37,8 @@ SOURCES = {
     'console.wasm': WASM,
     'assets/bg-desktop.jpg': 'src/assets/bg-desktop.jpg',
     'assets/cover.jpg': 'src/assets/cover.jpg',
+    'assets/console-scene.webp': 'src/assets/console-scene.webp',
+    'assets/console-strip.webp': 'src/assets/console-strip.webp',
     'assets/inter-400.woff2': 'src/assets/fonts/inter-400.woff2',
     'assets/inter-600.woff2': 'src/assets/fonts/inter-600.woff2',
 }
@@ -90,8 +92,8 @@ def inspect_android(apk, report):
     orientations = re.findall(r':screenOrientation\(0x0101001e\)=(\S+)', xml)
     report.update(package=package, versionCode=int(code), version=version,
                   permissions=permissions, screenOrientations=orientations)
-    if (package, version, code) != ('com.v4time.ps5emulator', '2.0.1', '12'):
-        errors.append('Expected com.v4time.ps5emulator v2.0.1 (versionCode 12)')
+    if (package, version, code) != ('com.v4time.ps5emulator', '2.1', '13'):
+        errors.append('Expected com.v4time.ps5emulator v2.1 (versionCode 13)')
     if permissions:
         errors.append('Compiled manifest must request no permissions')
     if (orientations != ['6'] or xml.count('E: activity ') != 1 or
@@ -137,7 +139,7 @@ def inspect_zip(apk, report):
 
             name = path[len(WEB):]
             # Vite adds content hashes to imports, not to explicitly emitted files.
-            role = re.sub(r'^assets/(bg-desktop|cover|inter-400|inter-600|index)-[\w-]+(\.\w+)$',
+            role = re.sub(r'^assets/(bg-desktop|cover|console-scene|console-strip|inter-400|inter-600|index)-[\w-]+(\.\w+)$',
                           r'assets/\1\2', name)
             if role not in SOURCES and role not in GENERATED:
                 report['unexpected'].append(path)

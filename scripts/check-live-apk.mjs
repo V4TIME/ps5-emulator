@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { checkControls } from './live-controls.mjs'
 import { checkMotion } from './live-motion.mjs'
-import { checkFocus } from './live-focus.mjs'
+import { checkFocus, checkReducedFocus } from './live-focus.mjs'
 import { checkFallback } from './live-fallback.mjs'
 import { checkMigration } from './live-migration.mjs'
 import { checkHome, checkHomeInsets, checkLaunchResume } from './live-home.mjs'
@@ -212,15 +212,17 @@ try {
   await tap('Media'); await tap('Opening'); await screen('player')
   await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0)
   await page.evaluate(() => window.__gtaPause())
-  await tap('Resume playback')
+  await button('Resume playback').press('Enter')
   await page.waitForFunction(() => !document.querySelector('video').paused)
+  assert(await button('Close').evaluate(el => el === document.activeElement), 'Media resume must restore keyboard focus to Close')
   await page.waitForFunction(() => document.querySelector('video')?.duration > 20)
   await page.waitForFunction(() => document.querySelector('video')?.ended)
   await back(); await screen('media'); await tap('Games')
   await tap('Game options'); await tap('Artwork view'); await screen('artwork'); await back(); await screen('options'); await back(); await screen('games')
   pass('search, profile roster, media and artwork')
   await checkControls(page)
-  pass('Follow artwork, roster rename/switch, search, tabs, controls, camera, reset and cancel')
+  await checkReducedFocus(page)
+  pass('Follow artwork, roster rename/switch, search, tabs, controls, camera, reset and reduced-motion focus')
   for (const [width,height] of [[640,320],[1280,751],[915,412]]) {
     await page.setViewportSize({width,height}); await shot(`home-${width}`)
     const obscured = await page.locator('button:visible, a:visible').evaluateAll(nodes => nodes.filter(el => {
@@ -270,6 +272,12 @@ try {
   pass('all 11 supplied motions at normal speed, end frames, host suspension and cancellation')
   await checkFocus(page, shot)
   await tap('Games'); await checkHomeInsets(page, shot, 'xl')
+  // Simulate a missing size container in Chromium. This is a layout fallback
+  // check, not a claim about a specific Android WebView version.
+  const fallback = await page.addStyleTag({ content: '.hub {container-type:normal !important}' })
+  assert.equal(await page.locator('.hub').evaluate(el => getComputedStyle(el).containerType), 'normal')
+  await checkHomeInsets(page, shot, 'xl-fallback')
+  await fallback.evaluate(el => el.remove())
   pass('keyboard focus, restored selection, session-only controls and XL Home with combined insets')
   await page.setViewportSize({width:844, height:390})
   await page.evaluate(() => localStorage.clear()); await page.reload(); await screen('games')

@@ -1,5 +1,34 @@
 import assert from 'node:assert/strict'
 
+// After Reset all, both setup pages start at their first choice. Only the
+// first press targets a button explicitly: later presses rely on real focus.
+export async function checkReducedFocus(page) {
+  const button = name => page.getByRole('button', { name, exact:true })
+  const click = name => button(name).click()
+  const toggle = async () => {
+    await click('Settings'); await click('Accessibility'); await click('Reduce motion'); await click('Back')
+  }
+  await toggle()
+  await click('Game options'); await click('Setup')
+  for (const [screen, steps] of [['navigation',2], ['text',3]]) {
+    await page.locator(`[data-screen="${screen}"] [data-motion="0"]`).waitFor()
+    const next = button('Next choice'), prev = button('Previous choice')
+    assert(await prev.isDisabled())
+    await next.focus()
+    for (const [active,other] of [[next,prev],[prev,next]]) {
+      for (let step = 1; step <= steps; step++) {
+        await page.keyboard.press('Enter')
+        assert.equal(await page.locator('[data-motion]').getAttribute('data-motion'), '0')
+        assert.equal(await active.isDisabled(), step === steps)
+        assert(await (step === steps ? other : active).evaluate(el => document.activeElement === el),
+          `${screen}: keep focus on an enabled choice with Reduce Motion, step ${step}`)
+      }
+    }
+    if (screen === 'navigation') await click('Continue')
+  }
+  await click('Back'); await click('Back'); await toggle()
+}
+
 export async function checkFocus(page, shot) {
   const button = name => page.getByRole('button', { name, exact: true })
   const click = name => button(name).click()

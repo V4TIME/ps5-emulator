@@ -12,6 +12,7 @@ export async function checkLaunchResume(page) {
   const start = Date.now()
   await page.clock.install({ time:new Date(start) })
   await page.clock.pauseAt(new Date(start + 5000))
+  const button = name => page.getByRole('button', { name, exact:true })
   const click = name => page.getByRole('button', { name, exact:true }).evaluate(b => b.click())
   const route = async name => assert.equal(await page.locator('main').getAttribute('data-screen'), name)
   try {
@@ -21,6 +22,8 @@ export async function checkLaunchResume(page) {
       await page.evaluate(() => { window.__gtaPause(); window.__gtaPause() })
       await page.clock.fastForward(5000); await route('connecting')
       await click('Resume launch')
+      assert.equal(await button('Cancel').evaluate(b => document.activeElement === b), true,
+        'Resume must move keyboard focus to the remaining launch action')
     }
     await page.clock.fastForward(740); await route('connecting')
     await page.clock.fastForward(20); await route('opening')
@@ -139,13 +142,14 @@ export async function checkHome(page, shot) {
         const animations = document.querySelector('[data-screen=connecting]').getAnimations({subtree:true})
         resolve(animations.filter(a => a.animationName).map(a => ({
           name:a.animationName, duration:a.effect.getComputedTiming().duration,
-          sweep:a.effect.getKeyframes().some(k => k.maskPosition || k.webkitMaskPosition || k.clipPath)
+          sweep:a.effect.getKeyframes().some(k => k.maskPosition || k.webkitMaskPosition || k.webkitMaskPositionX || k.clipPath)
         })))
       }))
     })
     if (reduced) assert.deepEqual(moving, [], 'Reduce Motion suppresses both press and sweep')
     else assert(moving.some(a => a.name === 'cover-press' && a.duration <= 220) &&
-      moving.some(a => a.name === 'cover-sweep' && a.sweep && a.duration >= 400), 'Expected short press and directional depth sweep')
+      moving.some(a => a.name === 'cover-sweep' && a.sweep && a.duration >= 400),
+      'Expected short press and directional depth sweep')
     await button('Cancel').tap(); await focus('Play Game')
   }
   await page.emulateMedia({ reducedMotion:'no-preference' })

@@ -4,9 +4,11 @@ import './library.css'
 
 const logo = `${import.meta.env.BASE_URL}gta6-logo.png`
 const clips = ['Opening', 'Welcome screen']
+// Sprite order is independent of the persisted catalog order.
+const tiles = ['Game hub', 12, 1, 13, 14, 15, 16, 17, 18, 19, 'Game library']
 const icons = {
   search: <><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></>,
-  settings: <><circle cx="12" cy="12" r="3"/><path d="m10 2-1 3-2 1-3-1-2 4 3 2v2l-3 2 2 4 3-1 2 1 1 3h4l1-3 2-1 3 1 2-4-3-2v-2l3-2-2-4-3 1-2-1-1-3z"/></>,
+  settings: <path fill="currentColor" fillRule="evenodd" strokeWidth="1" d="m10 2-1 3-2 1-3-1-2 4 3 2v2l-3 2 2 4 3-1 2 1 1 3h4l1-3 2-1 3 1 2-4-3-2v-2l3-2-2-4-3 1-2-1-1-3z M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0"/>,
   heart: <path d="M12 21 3 12C-3 5 7 0 12 7c5-7 15-2 9 5Z"/>,
   video: <><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></>,
   game: <><path d="M7 6h10c4 0 5 8 5 11s-3 3-6-1H8c-3 4-6 4-6 1S3 6 7 6Z"/><path d="M6 11h4m-2-2v4m7-1h.1M18 10h.1"/></>,
@@ -30,6 +32,14 @@ function Avatar({ index = 0 }) {
   </svg>
 }
 
+function Guest() {
+  return <svg className="hub-face" viewBox="0 0 36 36" aria-hidden="true">
+    <rect x="2" y="2" width="30" height="30" rx="5" fill="white"/>
+    <path d="M11 11v3m12-3v3M9 20q8 11 16 0" fill="none" stroke="#0e101b" strokeWidth="2.5" strokeLinecap="round"/>
+    <circle cx="32" cy="32" r="7.5" fill="#1cd889" stroke="#0e101b"/>
+  </svg>
+}
+
 function Clock({ clock12 }) {
   const [time, setTime] = useState(() => new Date())
   useEffect(() => {
@@ -39,14 +49,31 @@ function Clock({ clock12 }) {
   return <time>{time.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:Boolean(clock12) })}</time>
 }
 
-function Home({ players, title, open, send }) {
+function GameArt({ index, fallback = null }) {
+  if (index === 0) return <img src={cover} alt=""/>
+  const tile = tiles.indexOf(index)
+  return tile < 0 ? fallback : <span className="hub-art" aria-hidden="true" style={{ '--tile': tile }}/>
+}
+
+function Home({ players, games, expanded, open, send }) {
   const { names, active, avatars } = players
-  return <section className="hub-home">
+  const title = games[0].title
+  function tile(index) {
+    const game = games[index]
+    return <button key={index} className="hub-tile" aria-label={game ? game.title : index}
+      onClick={() => game ? send('game', index) : open('search')}><GameArt index={index}/></button>
+  }
+  return <section className="hub-home" data-expanded={expanded}>
     <div className="hub-selection">
-      <button className="hub-cover" aria-label={title} onClick={() => open('details')}><img src={cover} alt=""/></button>
-      <span><b>PS5</b> {title}</span>
+      <div className="hub-rail">
+        {expanded && tile(tiles[0])}
+        <button key={0} className="hub-cover" aria-label={title} onClick={() => send('game', 0)}><GameArt index={0}/></button>
+        {expanded && tiles.slice(1).map(tile)}
+      </div>
+      <span className="hub-title"><b>PS5</b> {title}</span>
     </div>
     <img src={logo} className="hub-logo" alt={title}/>
+    <p className="hub-description">Experience the biggest, most immersive evolution of the Grand Theft Auto series.</p>
     <div className="row">
       <button className="play primary" data-start onClick={() => send('play')}>Play Game</button>
       <button aria-label="Game options" className="hub-more" onClick={() => open('options')}>•••</button>
@@ -60,7 +87,7 @@ function Home({ players, title, open, send }) {
 
 function GameList({ indexes, games, send }) {
   return <div className="hub-list">{indexes.map(i => <button key={i} aria-label={games[i].title} onClick={() => send('game', i)}>
-    {i === 0 ? <img src={cover} alt=""/> : <Icon name="game"/>}
+    <GameArt index={i} fallback={<Icon name="game"/>}/>
     <span>{games[i].title}<small>{i === 0 ? 'Opening & setup' : 'Catalog only'}</small></span>
   </button>)}</div>
 }
@@ -129,7 +156,7 @@ function Browse({ media, search, query, setQuery, games, send, watch }) {
 function Details({ index, game, players, profile, send }) {
   const favorite = Boolean(players.favorites[players.active] & (1 << index))
   return <div className="hub-details">
-    {index === 0 && <img src={cover} alt=""/>}
+    <GameArt index={index}/>
     <div>
       <strong>{game.genre}</strong>
       <p>{game.description}</p>
@@ -146,22 +173,27 @@ function Details({ index, game, players, profile, send }) {
 
 const headings = { search:'Search', media:'Media', options:'Game options', roster:'Local players', profile:'User profile' }
 export function Library({ view, route, send, watch, players, profile, search, games, query, setQuery }) {
-  const open = target => send('open', target)
+  function open(target) {
+    if (target === 'search') setQuery('')
+    send('open', target)
+  }
   const home = route === 'games'
   if (route === 'artwork') return <button className="close" onClick={() => send('back')}>Close</button>
-  return <div className="hub">
+  // A touch click need not focus its button. Record the actual opener before dispatch.
+  return <div className="hub" onClickCapture={e => e.target.closest('button:enabled')?.focus({ preventScroll: true })}>
     {(home || route === 'media') && <header className="hub-top">
-      <button aria-current={home ? 'page' : undefined} disabled={home} onClick={() => send('back')}>Games</button>
-      <button aria-current={!home ? 'page' : undefined} disabled={!home} onClick={() => open('media')}>Media</button>
+      <button aria-current={home ? 'page' : undefined} aria-expanded={home ? view.expanded : undefined}
+        onClick={() => home ? send('expand', 1) : send('back')}><span>Games</span></button>
+      <button aria-current={!home ? 'page' : undefined} disabled={!home} onClick={() => open('media')}><span>Media</span></button>
       <span className="grow"/>
       {home && <>
-        <button aria-label="Search" onClick={() => { setQuery(''); open('search') }}><Icon name="search"/></button>
+        <button aria-label="Search" onClick={() => open('search')}><Icon name="search"/></button>
         <button aria-label="Settings" onClick={() => open('settings')}><Icon name="settings"/></button>
-        <button aria-label="User profile" onClick={() => open('profile')}><Avatar index={players.avatars[players.active]}/></button>
+        <button aria-label="User profile" onClick={() => open('profile')}>{players.names.length ? <Avatar index={players.avatars[players.active]}/> : <Guest/>}</button>
       </>}
       <Clock clock12={view.prefs.clock12}/>
     </header>}
-    {home ? <Home players={players} title={games[0].title} open={open} send={send}/> :
+    {home ? <Home players={players} games={games} expanded={view.expanded} open={open} send={send}/> :
       <section className="hub-page" key={route}>
         <header><h1>{headings[route] || games[view.game].title}</h1><button onClick={() => send('back')}>Back</button></header>
         <div className="hub-body">

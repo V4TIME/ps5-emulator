@@ -8,6 +8,24 @@ import { light, Settings, Setup, setupTitles } from './live/Setup.jsx'
 const video = ['startup','opening','player']
 const target = 'button:enabled, a, input'
 
+function moveHome(controls, active, key, delta, send) {
+  const rows = ['.hub-top, .floating-follow', '.hub-rail', '.hub-home .row', '.hub-roster']
+    .map(selector => controls.filter(node => node.closest(selector)))
+  const row = rows.findIndex(nodes => nodes.includes(active))
+  if (row < 0) return
+  const buttons = rows[row]
+  const column = buttons.indexOf(active)
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    buttons[(column + delta + buttons.length) % buttons.length].focus()
+  } else if (row + delta === 1) {
+    send('expand', 1)
+  } else if (row === 1 && delta === 1) {
+    send('expand', 0)
+  } else {
+    rows[row + delta]?.[row === 1 ? 0 : column]?.focus()
+  }
+}
+
 export default function App({ runtime }) {
   const view = useSyncExternalStore(runtime.subscribe, runtime.snapshot)
   const { route, prefs, save } = view
@@ -25,12 +43,16 @@ export default function App({ runtime }) {
     if (runtime.snapshot() !== view) return 'handled'
     if (clip != null) select(clip)
     const active = document.activeElement
-    if (action === 'setup' || action === 'play') focus.current.delete('games')
     if ((action === 'open' || action === 'game') && active?.matches(target)) {
       focus.current.set(route, active.getAttribute('aria-label') || active.textContent)
     }
     const result = runtime.dispatch(action, value, view)
     const next = runtime.snapshot()
+    // A canceled launch from Details still needs its parent openers.
+    if (next.route === 'navigation' || (route === 'opening-error' && next.route === 'games')) focus.current.clear()
+    if (route === 'games' && next.route === 'games' && (action === 'expand' || next.expanded !== view.expanded)) {
+      screen.current.querySelector(next.expanded ? '.hub-cover' : '.play')?.focus()
+    }
     if (next.motion && !view.motion) motionTrigger.current = active
     if (action === 'session' && next !== view && next.save === 3) {
       setApplied({ view: next, name: setupTitles[route] || 'Settings' })
@@ -74,7 +96,8 @@ export default function App({ runtime }) {
       const controls = [...screen.current.querySelectorAll(target)].filter(n => !n.closest('[inert]') && n.getClientRects().length > 0)
       const current = controls.indexOf(document.activeElement)
       const delta = ['ArrowLeft','ArrowUp'].includes(event.key) ? -1 : 1
-      controls[(current + delta + controls.length) % controls.length]?.focus()
+      if (route === 'games' && !modal && current >= 0) moveHome(controls, controls[current], event.key, delta, send)
+      else controls[(current + delta + controls.length) % controls.length]?.focus()
       event.preventDefault()
     }
     window.__gtaBack = back

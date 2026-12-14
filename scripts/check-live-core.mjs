@@ -20,7 +20,7 @@ function launch(record = defaults) {
   assert.equal(get(26), -1)
 
   const prefs = (start = 10) => defaults.map((_, i) => get(start + (i < 6 ? i : i + 14)))
-  const snapshot = () => Array.from({ length: 63 }, (_, field) => get(field))
+  const snapshot = () => Array.from({ length: 64 }, (_, field) => get(field))
   function act(action, value = 0, route) {
     assert.equal(send(action, value), 0, `action ${action}(${value})`)
     if (route !== undefined) assert.equal(get(0), route)
@@ -333,6 +333,19 @@ for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
   act(14,15); act(5); act(10,save(8,0,prefs),4)
   assert.deepEqual([get(60), get(4)], [0, prefs[1]])
   if (prefs[8]) { act(7); assert.deepEqual([get(60), get(4)], [0,1]) }
+}
+
+// The Home row must consume Back before Android is allowed to exit.
+{
+  const { act, get, reject, send } = games()
+  assert.equal(get(63), 0)
+  reject(38,-1); reject(38,2)
+  act(38,1,1); assert.equal(get(63),1)
+  act(37,1,14); reject(38,0); act(0,0,1); assert.equal(get(63),1)
+  act(0,0,1); assert.equal(get(63),0)
+  act(38,1); act(38,0); assert.equal(get(63),0)
+  act(38,1); act(1,0,19); reject(38,1); act(0,0,1); assert.equal(get(63),0)
+  assert.equal(send(0,0),1)
 }
 
 // Select a game by alias, then check that only the opening has a Play route.

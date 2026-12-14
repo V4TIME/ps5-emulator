@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 12 December 2026
+Last updated: 14 December 2026
 
 This policy primarily covers the current Android APK. It does not certify the
 frozen legacy website under `docs/` or the version 1.0 online wrappers, which may
@@ -21,15 +21,22 @@ request and applies its own privacy policy.
 
 ## Data stored on the device
 
-The app keeps a local settings record for supported preferences such as
-navigation choice, UI text size, subtitle size and brightness. It may also retain
-legacy interface settings. The record is stored in the app's local WebView storage
-and is used only to restore the interface on the same device.
+The app uses local WebView storage to remember:
 
-- It is not sent to the project owner or any analytics service.
-- It can be removed by clearing the app's storage or uninstalling the app.
-- Unreadable or unsupported saved data shows a session-only warning; the app does
-  not silently overwrite it.
+- Settings such as navigation, text and subtitle sizes, brightness, audio,
+  controls, accessibility options and clock format.
+- Local player nicknames, the selected player, avatar choices and each
+  player's favorite games.
+
+These profiles are not online accounts. The app does not save search terms or
+send these records to the project owner or an analytics service. Compatible
+records from earlier versions may be restored and retained. You can remove
+local records by clearing the app's storage or uninstalling it.
+
+If the app cannot read a record, it warns you and keeps changes to that data
+for the session only. If a player save fails, subsequent player changes are
+also temporary. If a settings save fails, you can retry, use the changes for
+this session or go back.
 
 Android's manifest enables system backup (`android:allowBackup="true"`). If the
 device's backup service is enabled, Android may include app data in the user's

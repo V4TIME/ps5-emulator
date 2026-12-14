@@ -275,8 +275,7 @@ try {
   pass('settings and local player upgrades, unreadable profiles, failed favorite and avatar saves')
   await page.evaluate(() => localStorage.clear()); await page.reload(); await screen('games')
   await checkFallback(page, shot)
-  await checkLaunchResume(page)
-  pass('advancing playback without playing event, delayed setup frame fallback and active launch time across pauses')
+  pass('advancing playback without playing event and delayed setup frame fallback')
   hold = 'console.wasm'
   const reload = page.reload()
   await page.waitForRequest(req => req.url() === origin + hold)
@@ -286,6 +285,8 @@ try {
   assert.equal(await button('Play Game').count(), 0)
   assert.deepEqual(errors, [])
   pass('startup recovery, corrupt data preserved and missing Wasm fails closed')
+  await page.reload(); await screen('games'); await checkLaunchResume(page)
+  pass('active launch time and keyboard focus survive repeated host suspension')
 } catch (error) {
   await shot('failure')
   console.error('Page at failure', await page.evaluate(() => {

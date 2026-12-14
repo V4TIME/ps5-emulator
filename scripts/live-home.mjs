@@ -31,32 +31,58 @@ export async function checkLaunchResume(page) {
   } finally { await page.clock.resume() }
 }
 
+async function layout(page, expanded, { left = 0, right = 0, top = 0, bottom = 0 } = {}) {
+  await page.waitForFunction(() => !document.getAnimations().some(a =>
+    a.playState !== 'finished' && a.effect.getComputedTiming().endTime < Infinity))
+  const controls = await page.getByRole('button').evaluateAll(nodes => nodes.map(el => {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    const hit = [.25,.5,.75].every(u => el.contains(document.elementFromPoint(x + u * width, y + height/2)))
+    return { name: el.getAttribute('aria-label') || el.textContent, x, y, width, height, hit }
+  }))
+  assert.deepEqual(controls.map(b => b.name), [...header, ...(expanded ? rail : [gta]), ...actions])
+  const size = page.viewportSize()
+  for (const b of controls) {
+    assert(b.hit && b.x >= left - .5 && b.y >= top - .5 && b.x + b.width <= size.width - right + .5 &&
+      b.y + b.height <= size.height - bottom + .5 && b.width >= 44 && b.height >= 44, `Unsafe Home target: ${JSON.stringify(b)}`)
+  }
+  return controls
+}
+
+// Exercise the expanded rail with both migrated settings and the actual XL selection.
+export async function checkHomeInsets(page, shot, label) {
+  for (const [width,height,left,right] of [[740,365,0,34],[640,320,34,0],[844,390,0,34],[915,412,34,0]]) {
+    const edges = { left, right, top:24, bottom:24 }
+    await page.setViewportSize({ width, height })
+    await page.evaluate(values => {
+      for (const [edge,value] of Object.entries(values)) document.documentElement.style.setProperty('--native-'+edge,`${value}px`)
+    }, edges)
+    const controls = await layout(page,true,edges)
+    const cover = controls.find(b => b.name === gta)
+    const title = await page.locator('.hub-title').boundingBox()
+    const mark = await page.getByRole('img',{ name:gta }).boundingBox()
+    const copy = await page.getByText(/Experience the biggest, most immersive evolution/).boundingBox()
+    const name = `home-${label}-${width}x${height}`
+    await shot(name)
+    assert(cover.y + cover.height <= Math.min(mark.y,copy.y), `${name}: cover overlaps logo or description`)
+    assert(title.y + title.height <= copy.y, `${name}: title overlaps description`)
+    assert(mark.y + mark.height <= copy.y || mark.x + mark.width <= copy.x, `${name}: logo overlaps description`)
+    assert(Math.max(mark.y + mark.height,copy.y + copy.height) <= controls.find(b => b.name === 'Play Game').y,
+      `${name}: artwork overlaps Play`)
+  }
+  await page.evaluate(() => {
+    for (const edge of ['left','right','top','bottom']) document.documentElement.style.removeProperty('--native-'+edge)
+  })
+}
+
 export async function checkHome(page, shot) {
   const button = name => page.getByRole('button', { name, exact: true })
   const key = name => page.keyboard.press(name)
   const back = () => page.evaluate(() => window.__gtaBack())
-  const settle = () => page.waitForFunction(() => !document.getAnimations().some(a =>
-    a.playState !== 'finished' && a.effect.getComputedTiming().endTime < Infinity))
   const focus = async name => assert.equal(await page.evaluate(() =>
     document.activeElement.getAttribute('aria-label') || document.activeElement.textContent), name)
-  async function layout(expanded, left = 0, right = 0) {
-    await settle()
-    const controls = await page.getByRole('button').evaluateAll(nodes => nodes.map(el => {
-      const { x, y, width, height } = el.getBoundingClientRect()
-      const hit = [.25,.5,.75].every(u => el.contains(document.elementFromPoint(x + u * width, y + height/2)))
-      return { name: el.getAttribute('aria-label') || el.textContent, x, y, width, height, hit }
-    }))
-    assert.deepEqual(controls.map(b => b.name), [...header, ...(expanded ? rail : [gta]), ...actions])
-    const size = page.viewportSize()
-    for (const b of controls) {
-      assert(b.hit && b.x >= left - .5 && b.y >= -.5 && b.x + b.width <= size.width - right + .5 &&
-        b.y + b.height <= size.height + .5 && b.width >= 44 && b.height >= 44, `Unsafe Home target: ${JSON.stringify(b)}`)
-    }
-    return controls
-  }
   await page.setViewportSize({ width:1280, height:720 })
   await page.evaluate(() => document.fonts.ready)
-  const collapsed = await layout(false)
+  const collapsed = await layout(page,false)
   await shot('photo-home')
   assert(await button('Games').isEnabled(), 'Games must expose the expanded library row on touch')
   const description = page.getByText(/Experience the biggest, most immersive evolution/)
@@ -76,7 +102,7 @@ export async function checkHome(page, shot) {
     return range.getClientRects().length
   }),2)
   await key('ArrowUp'); await focus(gta)
-  const row = await layout(true)
+  const row = await layout(page,true)
   await shot('expanded-home')
   for (const [index,name] of rail.entries()) {
     const b = row.find(b => b.name === name)
@@ -91,7 +117,7 @@ export async function checkHome(page, shot) {
   await key('Enter'); await page.getByRole('heading',{name:'Grand Theft Auto V',exact:true}).waitFor()
   assert.equal(await button('Play Game').count(),0)
   await back(); await focus('Grand Theft Auto V')
-  await key('Escape'); await focus('Play Game'); await layout(false)
+  await key('Escape'); await focus('Play Game'); await layout(page,false)
   await key('ArrowRight'); await focus('Game options')
   await key('Enter'); await button('Details').tap(); await button('Play Game').tap()
   await button('Cancel').tap(); await focus('Play Game'); await back(); await focus('Details')
@@ -110,29 +136,14 @@ export async function checkHome(page, shot) {
       document.documentElement.style.setProperty('--native-left',`${l}px`)
       document.documentElement.style.setProperty('--native-right',`${r}px`)
     },[left,right])
-    await layout(true,left,right); await shot(`home-rail-${left}`)
+    await layout(page,true,{left,right}); await shot(`home-rail-${left}`)
     await button('Battlefield 2042').tap(); await page.getByRole('heading',{name:'Battlefield 2042',exact:true}).waitFor()
     await page.getByText('Catalog only',{exact:true}).waitFor()
     await button('Back').tap(); await focus('Battlefield 2042')
-    assert.equal(await back(),'handled'); await focus('Play Game'); await layout(false,left,right)
+    assert.equal(await back(),'handled'); await focus('Play Game'); await layout(page,false,{left,right})
     await button('Games').tap()
   }
-  await page.evaluate(() => {
-    document.documentElement.style.setProperty('--native-top','24px')
-    document.documentElement.style.setProperty('--native-bottom','24px')
-  })
-  const compact = await layout(true,0,34)
-  const cover = compact.find(b => b.name === gta)
-  const mark = await page.getByRole('img',{ name:gta }).boundingBox()
-  const copy = await description.boundingBox()
-  assert(cover.y + cover.height <= Math.min(mark.y,copy.y) &&
-    (mark.y + mark.height <= copy.y || mark.x + mark.width <= copy.x) &&
-    Math.max(mark.y + mark.height,copy.y + copy.height) <= compact.find(b => b.name === 'Play Game').y,
-    'Compact artwork must clear the rail, description and Play')
-  await shot('home-combined-insets')
-  await page.evaluate(() => {
-    for (const edge of ['left','right','top','bottom']) document.documentElement.style.removeProperty('--native-'+edge)
-  })
+  await checkHomeInsets(page,shot,'migrated')
   await back(); await page.setViewportSize({ width:844, height:390 })
   for (const reduced of [false,true]) {
     await page.emulateMedia({ reducedMotion:reduced ? 'reduce' : 'no-preference' })

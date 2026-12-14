@@ -8,7 +8,7 @@ import { checkMotion } from './live-motion.mjs'
 import { checkFocus } from './live-focus.mjs'
 import { checkFallback } from './live-fallback.mjs'
 import { checkMigration } from './live-migration.mjs'
-import { checkHome, checkLaunchResume } from './live-home.mjs'
+import { checkHome, checkHomeInsets, checkLaunchResume } from './live-home.mjs'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULE || '/home/kali/website-audit/package.json')('playwright')
 const apk = process.argv[2] || 'android/app/build/outputs/apk/debug/app-debug.apk'
@@ -269,7 +269,8 @@ try {
   await checkMotion(page, shot)
   pass('all 11 supplied motions at normal speed, end frames, host suspension and cancellation')
   await checkFocus(page, shot)
-  pass('keyboard focus, visible restored selection and session-only controls')
+  await tap('Games'); await checkHomeInsets(page, shot, 'xl')
+  pass('keyboard focus, restored selection, session-only controls and XL Home with combined insets')
   await page.setViewportSize({width:844, height:390})
   await page.evaluate(() => localStorage.clear()); await page.reload(); await screen('games')
   await checkMigration(page)

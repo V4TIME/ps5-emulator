@@ -102,10 +102,19 @@ export async function checkControls(page) {
   await page.reload(); await button('Play Game').waitFor(); await click('User profile'); await pressed('Avatar 4')
   assert.deepEqual(await page.locator('.hub-player b').allTextContents(), ['Anandha', 'Rae'])
   await click('Back'); await click(title); await button('Remove from favorites').waitFor(); await click('Back')
-  await click('Game options'); await click('Details'); await heading(title); await click('Back')
+  await click('Game options')
+  // Directional focus or a browser scroll request must not move the fixed console frame.
+  await button('Details').evaluate(el => el.scrollIntoView({ block:'start', inline:'start' }))
+  await click('Details'); await heading(title); await click('Back')
   await heading('Game options')
+  const top = await button('Back').evaluate(async el => {
+    await Promise.all(el.closest('section').getAnimations().map(a => a.finished))
+    return el.getBoundingClientRect().top
+  })
+  assert(top >= 0, `Game options Back clipped after returning from Details: top=${top}`)
   assert.equal(await follow.getAttribute('href'), href)
   await click('Back')
+  assert(await button('Game options').evaluate(el => el === document.activeElement))
 
   await click(title); await click('Play Game')
   await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0)

@@ -122,8 +122,10 @@ export async function checkHome(page, shot) {
   const cover = compact.find(b => b.name === gta)
   const mark = await page.getByRole('img',{ name:gta }).boundingBox()
   const copy = await description.boundingBox()
-  assert(cover.y + cover.height <= mark.y && mark.y + mark.height <= copy.y &&
-    copy.y + copy.height <= compact.find(b => b.name === 'Play Game').y, 'Compact artwork must clear the rail, description and Play')
+  assert(cover.y + cover.height <= Math.min(mark.y,copy.y) &&
+    (mark.y + mark.height <= copy.y || mark.x + mark.width <= copy.x) &&
+    Math.max(mark.y + mark.height,copy.y + copy.height) <= compact.find(b => b.name === 'Play Game').y,
+    'Compact artwork must clear the rail, description and Play')
   await shot('home-combined-insets')
   await page.evaluate(() => {
     for (const edge of ['left','right','top','bottom']) document.documentElement.style.removeProperty('--native-'+edge)
@@ -135,12 +137,15 @@ export async function checkHome(page, shot) {
       el.click()
       return new Promise(resolve => requestAnimationFrame(() => {
         const animations = document.querySelector('[data-screen=connecting]').getAnimations({subtree:true})
-        resolve(animations.filter(a => a.effect.getKeyframes().some(k => k.transform?.includes('scale')))
-          .map(a => a.effect.getComputedTiming().duration))
+        resolve(animations.filter(a => a.animationName).map(a => ({
+          name:a.animationName, duration:a.effect.getComputedTiming().duration,
+          sweep:a.effect.getKeyframes().some(k => k.maskPosition || k.webkitMaskPosition || k.clipPath)
+        })))
       }))
     })
     if (reduced) assert.deepEqual(moving, [], 'Reduce Motion suppresses both press and sweep')
-    else assert(moving.some(t => t <= 220) && moving.some(t => t >= 400), 'Expected short press and longer depth sweep')
+    else assert(moving.some(a => a.name === 'cover-press' && a.duration <= 220) &&
+      moving.some(a => a.name === 'cover-sweep' && a.sweep && a.duration >= 400), 'Expected short press and directional depth sweep')
     await button('Cancel').tap(); await focus('Play Game')
   }
   await page.emulateMedia({ reducedMotion:'no-preference' })

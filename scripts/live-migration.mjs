@@ -44,11 +44,12 @@ export async function checkMigration(page) {
     await pressed('Avatar 2')
     await click('Switch')
     assert.equal(await nickname.inputValue(), 'Zoe')
-    await nickname.fill('Rae'); await click('Save name'); await click('Avatar 5')
+    const renamed = 'பாலா 🎮'
+    await nickname.fill(renamed); await click('Save name'); await click('Avatar 5')
     await click('Back'); await click(title); await click('Add to favorites'); await click('Back')
     const upgraded = await stored(players)
     const profile = JSON.parse(upgraded)
-    assert.deepEqual(profile.names, ['Rae', 'Ada'])
+    assert.deepEqual(profile.names, [renamed, 'Ada'])
     assert.equal(profile.active, 0)
     assert.deepEqual(profile.avatars, [4, 1])
     assert.deepEqual(profile.favorites, [1, 0])
@@ -68,7 +69,7 @@ export async function checkMigration(page) {
     for (const avatar of [true, false]) {
       await reload()
       await click('Settings'); await click('Audio'); await pressed('Mute'); await click('Back')
-      assert.equal(await button('Local players').textContent(), 'Rae')
+      assert.equal(await button('Local players').textContent(), renamed)
       await click('User profile'); await pressed('Avatar 5')
       await button(title).waitFor()
       if (!avatar) await click(title)
@@ -98,7 +99,8 @@ export async function checkMigration(page) {
 
     // Invalid current records must survive edits even with valid older copies.
     const badSettings = JSON.stringify({ schemaVersion: 3, setup: { ...saved.setup, brightness: 23.5 } })
-    for (const invalid of [{ avatars: [6, 1] }, { names: ['Rae', 'Sam\tLee'] }, { favorites: [1, 1048576] }]) {
+    for (const invalid of [{ avatars: [6, 1] }, { names: ['Rae', 'Sam\tLee'] },
+      { names: ['Rae', 'Sam\uD800'] }, { favorites: [1, 1048576] }]) {
       const badPlayers = JSON.stringify({ ...profile, ...invalid })
       await page.evaluate(records => {
         for (const [key, value] of Object.entries(records)) localStorage.setItem(key, value)

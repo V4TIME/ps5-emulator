@@ -6,7 +6,7 @@ const extra = ['volume', 'mute', 'reduceMotion', 'contrast', 'clock12', 'caption
 const actions = ['back', 'play', 'ended', 'failed', 'retryMedia', 'setup', 'prev', 'next', 'continue',
   'draft', 'saved', 'unsaved', 'retry', 'session', 'open', 'tab', 'context', 'pause', 'input',
   'nav', 'text', 'subs', 'brightness', 'scheme', 'invert', 'resetGroup', 'resetAll',
-  'connected', 'motionDone', null, ...extra, 'game']
+  'connected', 'motionDone', null, ...extra, 'game', 'expand']
 const key = 'v4time-console-v3'
 const fields = ['navigation', 'textSize', 'subtitleSize', 'brightness', 'scheme', 'invert', ...extra]
 const defaults = [0, 0, 0, 17, 0, 0, 100, 0, 0, 0, 0, 1, 0]
@@ -113,7 +113,7 @@ export async function startConsole() {
   const prefs = offset => Object.fromEntries(fields.map((name, i) => [name, get(offset + (i < 6 ? i : i + 14))]))
   const read = () => ({ route: routes[get(0)], mediaId: get(1), save: get(3), draft: get(4),
     tab: get(5), context: get(6), paused: Boolean(get(7)), input: get(8), prefs: prefs(10),
-    motion: get(60), operation: get(61), game: get(62), players: catalog.players })
+    motion: get(60), operation: get(61), game: get(62), expanded: Boolean(get(63)), players: catalog.players })
   let view = read()
   if (view.route !== 'startup') throw new Error('Unable to initialize console')
   function notify() {

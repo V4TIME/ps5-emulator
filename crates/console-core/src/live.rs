@@ -49,6 +49,7 @@ struct Live {
     practice: i32,
     operation: Option<(i32, Operation)>,
     game: i32,
+    expanded: bool,
 }
 
 impl Live {
@@ -73,6 +74,7 @@ impl Live {
             practice: 0,
             operation: None,
             game: 0,
+            expanded: false,
         })
     }
 
@@ -125,6 +127,7 @@ impl Live {
             },
             (61, _) => self.operation.as_ref().map_or(0, |(id, _)| *id),
             (62, _) => self.game,
+            (63, _) => self.expanded.into(),
             _ => -1,
         }
     }
@@ -132,7 +135,10 @@ impl Live {
     fn enter(&mut self, page: i32) {
         self.page = page;
         match page {
-            NAVIGATION => self.console.phase = Phase::Editing(self.console.applied),
+            NAVIGATION => {
+                self.expanded = false;
+                self.console.phase = Phase::Editing(self.console.applied);
+            }
             TEXT..=BRIGHTNESS => self.draft = self.applied[(page - NAVIGATION) as usize],
             SETTINGS => {
                 self.tab = 6;
@@ -145,6 +151,7 @@ impl Live {
 
     fn back(&mut self) -> Result<i32, Rejected> {
         match self.route() {
+            GAMES if self.expanded => self.expanded = false,
             TEXT..=BRIGHTNESS => self.enter(self.page - 1),
             FINISH => self.enter(BRIGHTNESS),
             MEDIA..=PLAYER => {
@@ -157,6 +164,7 @@ impl Live {
                     return Ok(1);
                 }
                 if matches!(route, NAVIGATION | OPENING_ERROR) {
+                    self.expanded = false;
                     self.page = GAMES;
                     self.parent = GAMES;
                 }
@@ -273,7 +281,7 @@ impl Live {
 
     fn send(&mut self, action: i32, value: i32) -> Result<i32, Rejected> {
         use Action::*;
-        if value != 0 && !matches!(action, 2 | 3 | 9..=11 | 14..=16 | 18..=24 | 27 | 28 | 30..=37) {
+        if value != 0 && !matches!(action, 2 | 3 | 9..=11 | 14..=16 | 18..=24 | 27 | 28 | 30..=38) {
             return Err(Rejected);
         }
         if let Some((id, operation)) = &self.operation {
@@ -299,13 +307,17 @@ impl Live {
         }
         match (self.route(), action) {
             (_, 0) => return self.back(),
-            (GAMES, 1) => self.begin(Operation::Launch)?,
+            (GAMES, 1) => {
+                self.begin(Operation::Launch)?;
+                self.expanded = false;
+            }
             (DETAILS, 1) if self.game == 0 => self.begin(Operation::Launch)?,
             (STARTUP, 2) => {
                 self.console.dispatch(IntroEnded(MediaId(value as u64)))?;
             }
             (OPENING, 2) => {
                 self.console.dispatch(OpeningEnded(MediaId(value as u64)))?;
+                self.expanded = false;
                 self.page = NAVIGATION;
             }
             (STARTUP | OPENING, 3) => {
@@ -354,11 +366,12 @@ impl Live {
                 }
                 self.enter(value);
             }
-            (SEARCH | PROFILE, 37) if (0..library::game_count()).contains(&value) => {
+            (GAMES | SEARCH | PROFILE, 37) if (0..library::game_count()).contains(&value) => {
                 self.parent = self.page;
                 self.game = value;
                 self.enter(DETAILS);
             }
+            (GAMES, 38) if matches!(value, 0 | 1) => self.expanded = value == 1,
             (SETTINGS, 15) if (0..=9).contains(&value) => self.tab = value,
             (SETTINGS, 16) if (0..=4).contains(&value) => self.binding = value,
             (SETTINGS, 17) => self.paused = !self.paused,

@@ -16,6 +16,14 @@ const GAMES: &[(&str, &str, &str, &[&str])] = &[
     ("Ghost of Tsushima", "Adventure", "Follow the wind across an island in feudal Japan.", &[]),
     ("God of War Ragnarök", "Action adventure", "A father and son travel across the nine realms of Norse myth.", &["God of War Ragnarok", "GOW Ragnarok"]),
     ("Marvel’s Spider-Man 2", "Action adventure", "Switch between two heroes as you swing across New York City.", &["Spider Man II"]),
+    ("Call of Duty", "Action", "Explore the series, from historical campaigns to stories set in the future.", &["COD"]),
+    ("The Sims 4", "Life simulation", "Create a household, design a home and shape the stories of your Sims.", &["Sims IV"]),
+    ("Destiny 2", "Science fiction", "Travel the solar system as a Guardian and explore its lost worlds.", &["D2"]),
+    ("Call of Duty: Infinite Warfare", "Science fiction", "Follow the crew of the Retribution on a journey beyond Earth.", &["COD Infinite Warfare", "COD IW"]),
+    ("Call of Duty: Modern Warfare Remastered", "Action", "Revisit the original Modern Warfare story with remastered visuals and sound.", &["COD Modern Warfare Remastered", "COD MWR"]),
+    ("Call of Duty: Modern Warfare 2 Campaign Remastered", "Action", "A remastered edition of the 2009 single-player story.", &["COD Modern Warfare 2", "COD MW2", "MW2 Remastered"]),
+    ("Call of Duty: WWII", "Historical action", "Follow a squad through the European campaign of World War II.", &["COD WWII", "COD WW2", "Call of Duty WW2"]),
+    ("Battlefield 2042", "Action", "A near-future multiplayer setting with vast landscapes and shifting weather.", &["BF 2042"]),
 ];
 
 struct Player {

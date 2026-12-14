@@ -22,6 +22,7 @@
 /* Home coordinates are fractions of the safe 1280×720 reference. Compact screens
    spend the blank space between the selection and the logo on larger hit areas. */
 [data-screen=games] .hub {
+  container:home / size;
   --tap:clamp(44px,6.8vh,72px);
   --edge:8.91%;
   --header:max(50px,11.67%);
@@ -168,17 +169,21 @@
 @media (max-height:520px) {
   [data-screen=games] .hub {--card:48px;--action-bottom:max(66px,16.9vh)}
   [data-screen=games] .hub-top {padding:0 3%;gap:1vw}
-}
-@media (max-height:520px) {
   .hub-description {bottom:calc(var(--action-bottom) + var(--tap) + 2.6vh);max-width:65%}
   .hub-logo {bottom:calc(var(--action-bottom) + var(--tap) + 4vh + 43px);width:10.08vw;max-width:22vh}
 }
+/* Keep the viewport fallback for WebViews without size queries. */
 @media (max-height:360px) {
-  [data-screen=games] .hub {--card:45px;--action-bottom:66px}
-  /* Side-by-side clears short content boxes even when safe insets reduce viewport height. */
-  .hub-logo {bottom:calc(var(--action-bottom) + var(--tap) + 9px);width:46px;max-width:46px}
+  [data-screen=games] .hub {--card:45px;--action-bottom:56px}
+  .hub-logo {bottom:calc(var(--action-bottom) + var(--tap) + 9px);width:46px}
   .hub-description {
     left:calc(var(--edge) + 56px);bottom:calc(var(--action-bottom) + var(--tap) + 7px);
     font-size:calc(11.5px * var(--scale));max-width:68%
   }
+}
+/* The hub excludes both vertical insets. Leave room for two XL lines above Play. */
+@container home (max-height:380px) {
+  .hub-home {--card:45px;--action-bottom:56px}
+  .hub-logo {bottom:calc(var(--action-bottom) + var(--tap) + 9px);width:46px}
+  .hub-description {left:calc(var(--edge) + 56px);bottom:calc(var(--action-bottom) + var(--tap) + 7px)}
 }

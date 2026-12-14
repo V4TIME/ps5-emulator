@@ -1,4 +1,10 @@
-// The integer ABI is shared with crates/console-core/src/live.rs.
+import init, {
+  boot, get, send, game_count, game_field, search as searchGames,
+  player_count, player_active, player_name, player_avatar, player_favorites,
+  player_restore, player_create, player_rename, player_switch, player_style, player_favorite,
+} from '../../crates/console-core/target/bindgen/console_core.js'
+
+// Route, field and action IDs are shared with crates/console-core/src/live.rs.
 const routes = ['startup', 'games', 'opening', 'navigation', 'text', 'subtitles', 'brightness',
   'startup-error', 'opening-error', 'finish', 'media', 'search', 'settings', 'profile', 'details',
   'options', 'roster', 'artwork', 'player', 'connecting']
@@ -33,24 +39,17 @@ function restore() {
   } catch { return [-1] }
 }
 
-// Rust owns catalog strings, matching, profile edits and favorites. Decode the
-// current result before another call can grow Wasm memory or reuse the buffer.
-function library(core) {
-  const decoder = new TextDecoder()
-  const text = length => decoder.decode(new Uint8Array(core.memory.buffer, core.game_ptr(), length))
-  const games = Array.from({ length: core.game_count() }, (_, i) => ({
-    title: text(core.game_field(i, 0)), genre: text(core.game_field(i, 1)), description: text(core.game_field(i, 2)),
+function library() {
+  const games = Array.from({ length: game_count() }, (_, i) => ({
+    title: game_field(i, 0), genre: game_field(i, 1), description: game_field(i, 2),
   }))
-  function input(value) {
-    core.query_clear()
-    for (const char of value) core.query_push(char.codePointAt(0))
-  }
   function search(query) {
-    input(query)
-    return games.flatMap((_, i) => core.game_matches(i) === 1 ? [i] : [])
+    return Array.from(searchGames(query))
   }
 
   const playerKey = 'v4time-local-players-v2'
+  // Reject unpaired surrogates before the bindings' UTF-8 encoder replaces them.
+  const validName = n => typeof n === 'string' && n.length <= 20 && n.trim() && !/[\p{Cc}\p{Cs}]/u.test(n)
   let temporary = false
   try {
     const current = localStorage.getItem(playerKey)
@@ -58,8 +57,7 @@ function library(core) {
     if (source !== null) {
       const { names, active, avatars, favorites } = JSON.parse(source)
       const valid = (n, limit) => Number.isInteger(n) && n >= 0 && n < limit
-      // player_restore appends immediately. Reject controls and unpaired surrogates before importing anyone.
-      const validName = n => typeof n === 'string' && n.length <= 20 && n.trim() && !/[\p{Cc}\p{Cs}]/u.test(n)
+      // player_restore appends immediately. Validate everyone before importing anyone.
       if (!Array.isArray(names) || !valid(active, names.length) ||
         !names.every(validName) ||
         (current !== null && (!Array.isArray(avatars) || avatars.length !== names.length || !avatars.every(n => valid(n, 6)) ||
@@ -67,28 +65,26 @@ function library(core) {
         throw new Error('Unreadable local profiles')
       }
       names.forEach((name, index) => {
-        input(name)
-        if (core.player_restore(current === null ? index % 6 : avatars[index], current === null ? 0 : favorites[index]) !== 0)
+        if (player_restore(name, current === null ? index % 6 : avatars[index], current === null ? 0 : favorites[index]) !== 0)
           throw new Error('Invalid saved player')
       })
-      if (core.player_switch(active) !== 0) throw new Error('Invalid active player')
+      if (player_switch(active) !== 0) throw new Error('Invalid active player')
     }
   } catch { temporary = true }
   function readPlayers() {
-    const indexes = Array.from({ length: core.player_count() }, (_, i) => i)
-    return { active: core.player_active(), temporary,
-      names: indexes.map(i => text(core.player_name(i))),
-      avatars: indexes.map(i => core.player_avatar(i)), favorites: indexes.map(i => core.player_favorites(i)) }
+    const indexes = Array.from({ length: player_count() }, (_, i) => i)
+    return { active: player_active(), temporary, names: indexes.map(player_name),
+      avatars: indexes.map(player_avatar), favorites: indexes.map(player_favorites) }
   }
   let players = readPlayers()
   function edit(action, value) {
     let result
     switch (action) {
-      case 'create': input(value); result = core.player_create(); break
-      case 'rename': input(value.name); result = core.player_rename(value.index); break
-      case 'switch': result = core.player_switch(value); break
-      case 'style': result = core.player_style(value); break
-      case 'favorite': result = core.player_favorite(value); break
+      case 'create': result = validName(value) ? player_create(value) : -1; break
+      case 'rename': result = validName(value.name) ? player_rename(value.index, value.name) : -1; break
+      case 'switch': result = player_switch(value); break
+      case 'style': result = player_style(value); break
+      case 'favorite': result = player_favorite(value); break
       default: return false
     }
     if (result !== 0) return false
@@ -103,12 +99,11 @@ function library(core) {
 }
 
 export async function startConsole() {
-  const response = await fetch(`${import.meta.env.BASE_URL}console.wasm`)
+  const response = await fetch(`${import.meta.env.BASE_URL}console.wasm`, { mode: 'same-origin' })
   if (!response.ok) throw new Error('Missing console')
-  const { instance } = await WebAssembly.instantiate(await response.arrayBuffer())
-  const { boot, get, send } = instance.exports
-  if (boot(...restore()) !== 0) throw new Error('Console boot failed')
-  const catalog = library(instance.exports)
+  await init({ module_or_path: response })
+  if (boot(new Int32Array(restore())) !== 0) throw new Error('Console boot failed')
+  const catalog = library()
   const listeners = new Set()
   const prefs = offset => Object.fromEntries(fields.map((name, i) => [name, get(offset + (i < 6 ? i : i + 14))]))
   const read = () => ({ route: routes[get(0)], mediaId: get(1), save: get(3), draft: get(4),

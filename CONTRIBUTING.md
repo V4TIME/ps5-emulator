@@ -25,12 +25,23 @@ React renders the interface in Android WebView. Vite builds the Rust state
 machine into `console.wasm` and bundles it with the local artwork and videos.
 Required local tools are:
 
-- Node.js with the dependencies declared in `package-lock.json`, and `unzip`
-- Rust stable, Cargo and the `wasm32-unknown-unknown` standard library
+- Node.js with `--disable-wasm-trap-handler` support, the dependencies declared
+  in `package-lock.json`, and `unzip`
+- Rust stable, Cargo, the `wasm32-unknown-unknown` standard library and the
+  `wasm-bindgen` CLI on `PATH` (exactly 0.2.130, matching the Rust crate)
 - JDK 17, Gradle 8.10.2 and an installed Android SDK with build-tools 35
 - Python 3 for the APK checks; Pillow for the separate image checks
 - Playwright on the build host for packaged-browser checks; it is not an app
   dependency
+
+On a new build host, prepare the Rust tools and Cargo cache once with approved
+network access, before switching to offline builds:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version '=0.2.130' --locked
+cargo fetch --locked --manifest-path crates/console-core/Cargo.toml
+```
 
 The build runs offline with installed dependencies and SDK components. Set
 `JAVA_HOME` to your JDK and `GRADLE_BIN` to the Gradle executable. For browser
@@ -54,7 +65,7 @@ git diff --check
 ```
 
 For a saved APK, pass `-- /path/to/build.apk` to `npm run check:artifact`
-and `npm run check:apk`. Use the matching `dist-app/` and release Wasm build.
+and `npm run check:apk`. Use the matching `dist-app/` and processed Wasm build.
 The artifact gate requires the preview signing certificate. An APK signed
 with your own debug key will fail that identity check.
 
@@ -81,7 +92,18 @@ failure. `reviews/verification-v1.8-preview.1.json` covers the recorded preview 
 ## Rust console core
 
 The [Rust library](crates/console-core/) manages routes, playback attempts and
-preference changes. Check the native library and Wasm target with Clippy:
+preference changes. Vite runs Cargo offline with the lockfile, generates web
+bindings in `crates/console-core/target/bindgen/`, bundles the JavaScript and
+emits `console_core_bg.wasm` as `dist-app/console.wasm`. To refresh the bindings
+and test them without building an APK, run:
+
+```bash
+npm --offline run build:app
+npm --offline run check:core
+```
+
+`npm run check:core` runs `node --disable-wasm-trap-handler scripts/check-live-core.mjs`
+against those generated files. Check the native library and Wasm target with Clippy:
 
 ```bash
 cargo test --offline --locked --manifest-path crates/console-core/Cargo.toml

@@ -16,7 +16,9 @@ function consoleCore() {
     buildStart() {
       execFileSync('cargo', ['build', '--release', '--offline', '--locked', '--target', 'wasm32-unknown-unknown',
         '--target-dir', target, '--manifest-path', 'crates/console-core/Cargo.toml'], { stdio: 'inherit' })
-      bytes = readFileSync(`${target}/wasm32-unknown-unknown/release/console_core.wasm`)
+      execFileSync('wasm-bindgen', ['--target', 'web', '--no-typescript', '--omit-default-module-path',
+        '--out-dir', `${target}/bindgen`, `${target}/wasm32-unknown-unknown/release/console_core.wasm`], { stdio: 'inherit' })
+      bytes = readFileSync(`${target}/bindgen/console_core_bg.wasm`)
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {

@@ -43,6 +43,7 @@ function list(items) {
 function validateSeats({ seats, requiredResultJoins: joins }) {
   check(Array.isArray(seats) && Array.isArray(joins), 'invalid seat join');
   if (!seats.length && !joins.length) return;
+  check(new Set(seats.map(s => s.scope)).size === seats.length, 'duplicate seat scope');
   if (seats.length !== 7 || new Set(seats.map(s => s.id)).size !== 7 ||
       joins.length !== 7 || !list(joins)) throw new Error('invalid seven-seat join');
   for (const seat of seats) {
@@ -72,6 +73,7 @@ function validateActions(actions) {
 function validateConsole({ planID, plan, migration, seats, tasks }) {
   check(planID === 'console-2.2-plan' && plan === 'reviews/console-2.2-plan.md');
   check(migration && seats.length === 7 && tasks.length === 4);
+  for (const seat of seats) check(seat.scope === history[seat.id].scope, 'changed Console seat scope');
   onlyKeys(migration, ['board', 'ledger', 'acceptedCommits', 'implementationCommit']);
   check(migration.board === 'reviews/console-2.2-seven-astra-board.md' &&
     migration.ledger === '.superpowers/sdd/console-2.2-plan/progress.md' &&
@@ -162,13 +164,13 @@ const historyHashes = {
 
 // Dispositions follow the board's integration order and the ledger's rulings.
 const history = {
-  'seat-1': ['PASS', 'resolved', 'task-1'],
-  'seat-2': ['FAIL', 'deferred', 'task-2'],
-  'seat-3': ['BLOCKED', 'deferred', 'task-2'],
-  'seat-4': ['FINDINGS', 'deferred', 'task-2'],
-  'seat-5': ['FINDINGS', 'deferred', 'task-3'],
-  'seat-6': ['SECURITY_PASS', 'deferred', 'task-4'],
-  'seat-7': ['P0', 'deferred', 'task-4'],
+  'seat-1': { scope: 'profile-gate', outcome: 'PASS', disposition: 'resolved', taskID: 'task-1' },
+  'seat-2': { scope: 'rust-state-machine', outcome: 'FAIL', disposition: 'deferred', taskID: 'task-2' },
+  'seat-3': { scope: 'recorded-media', outcome: 'BLOCKED', disposition: 'deferred', taskID: 'task-2' },
+  'seat-4': { scope: 'touch-accessibility', outcome: 'FINDINGS', disposition: 'deferred', taskID: 'task-2' },
+  'seat-5': { scope: 'personalization', outcome: 'FINDINGS', disposition: 'deferred', taskID: 'task-3' },
+  'seat-6': { scope: 'android-webview', outcome: 'SECURITY_PASS', disposition: 'deferred', taskID: 'task-4' },
+  'seat-7': { scope: 'artifact-gate', outcome: 'P0', disposition: 'deferred', taskID: 'task-4' },
 };
 
 function seedConsole(state, board, evidence) {
@@ -182,7 +184,7 @@ function seedConsole(state, board, evidence) {
   for (const [, number, model, sessionID] of evidence.board.matchAll(row)) {
     const id = `seat-${number}`;
     if (state.analysis.seats[id]?.model !== model || results[id]) return pause(state);
-    const [outcome, disposition, taskID] = history[id];
+    const { outcome, disposition, taskID } = history[id];
     results[id] = { sessionID, outcome, disposition, taskID, reportID: `${historyHashes.board}:${id}` };
   }
   if (new Set(Object.values(results).map(r => r.sessionID)).size !== 7) return pause(state);
@@ -249,8 +251,8 @@ export function reduceSupervisor(state, event) {
   }
   if (event?.type === 'analysis-result') {
     const next = cloneJSON(state);
-    const { seatID } = event.result;
-    if (next.paused || next.blocked || next.analysis.status !== 'pending' ||
+    const seatID = event.result?.seatID;
+    if (!isID(seatID) || next.paused || next.blocked || next.analysis.status !== 'pending' ||
         !Object.hasOwn(next.analysis.seats, seatID) || next.analysis.results[seatID]) {
       return transition(next);
     }
@@ -261,6 +263,7 @@ export function reduceSupervisor(state, event) {
   throw new Error('unsupported supervisor event');
 }
 
+// Proposals only. The reducer emits no prompt, dispatch or execution effects.
 export function nextAssignments(state, board) {
   if (state.paused || state.blocked || state.activeWriter || state.planID !== board.planID || state.runID !== board.runID) {
     return freezeDeep([]);
@@ -268,11 +271,15 @@ export function nextAssignments(state, board) {
   const complete = task => task?.phase === 'complete' && task.status === 'complete';
   const queued = task => task?.phase === 'queued' && task.status === 'pending';
   if (Object.values(state.tasks).some(task => !queued(task) && !complete(task))) return freezeDeep([]);
-  if (state.analysis.status !== 'complete') {
-    return freezeDeep(board.requiredResultJoins.filter(id => !state.analysis.results[id]).map(seatID => {
-      const { model, role, scope } = board.seats.find(seat => seat.id === seatID);
-      return { seatID, model, role, scope };
-    }));
+  const { seats, results, status, openFindings } = state.analysis;
+  if (Object.keys(seats).length !== board.seats.length || board.seats.some(({ id, scope, model, role }) =>
+    seats[id]?.scope !== scope || seats[id].model !== model || seats[id].role !== role)) return freezeDeep([]);
+  if (status === 'pending') {
+    return freezeDeep(board.requiredResultJoins.filter(id => !results[id]).map(seatID => ({ seatID, ...seats[seatID] })));
+  }
+  if (status !== 'complete' || openFindings.length || board.requiredResultJoins.some(id =>
+    !results[id]?.sessionID || !results[id].reportID || !['resolved', 'deferred'].includes(results[id].disposition))) {
+    return freezeDeep([]);
   }
   const task = board.tasks.find(candidate => queued(state.tasks[candidate.id]) &&
     candidate.dependsOn.every(id => complete(state.tasks[id])));

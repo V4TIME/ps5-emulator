@@ -15,19 +15,86 @@ const providers = {
   'seat-5': 'xingchi', 'seat-6': 'xingchi2', 'seat-7': 'xingchi4',
 };
 
+const limits = {
+  maxWritersPerWorktree: 1, maxParallelReadOnlySeats: 7, maxFixRounds: 5,
+  maxWriterContinuations: 2, maxSeatContinuations: 2,
+};
+
+function check(condition, message = 'invalid supervisor board') {
+  if (!condition) throw new Error(message);
+}
+
+function onlyKeys(object, keys) {
+  check(Object.keys(object).every(key => keys.includes(key)));
+}
+
+function isID(value) {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,95}$/i.test(value);
+}
+
+function list(items) {
+  return Array.isArray(items) && new Set(items).size === items.length;
+}
+
 function validateSeats({ seats, requiredResultJoins: joins }) {
+  check(Array.isArray(seats) && Array.isArray(joins), 'invalid seat join');
   if (!seats.length && !joins.length) return;
   if (seats.length !== 7 || new Set(seats.map(s => s.id)).size !== 7 ||
-      joins.length !== 7 || new Set(joins).size !== 7) throw new Error('invalid seven-seat join');
+      joins.length !== 7 || !list(joins)) throw new Error('invalid seven-seat join');
   for (const seat of seats) {
+    onlyKeys(seat, ['id', 'model', 'role', 'scope', 'weight']);
     if (!Object.hasOwn(providers, seat.id) || !joins.includes(seat.id) ||
         seat.model !== `${providers[seat.id]}/gpt-6.3-astra#max` || seat.weight !== 1 ||
-        seat.role !== 'analysis' || !seat.scope) throw new Error('invalid analysis seat');
+        seat.role !== 'analysis' || !isID(seat.scope)) throw new Error('invalid analysis seat');
+  }
+}
+
+function validateActions(actions) {
+  const ids = new Set();
+  for (const action of actions) {
+    onlyKeys(action, ['id', 'argv']);
+    const { id, argv } = action;
+    check(isID(id) && !ids.has(id) && Array.isArray(argv));
+    ids.add(id);
+    const [program, flag, script] = argv;
+    const node = program === 'node' && argv.length === 3 &&
+      ['--check', '--disable-wasm-trap-handler'].includes(flag) && /^scripts\/[\w-]+\.mjs$/.test(script);
+    const cargo = ['cargo', 'test', '--offline', '--locked', '--manifest-path', 'crates/console-core/Cargo.toml'];
+    check(node || (cargo.length === argv.length && cargo.every((value, i) => value === argv[i])));
+  }
+  return ids;
+}
+
+function validateConsole({ planID, plan, migration, seats, tasks }) {
+  check(planID === 'console-2.2-plan' && plan === 'reviews/console-2.2-plan.md');
+  check(migration && seats.length === 7 && tasks.length === 4);
+  onlyKeys(migration, ['board', 'ledger', 'acceptedCommits', 'implementationCommit']);
+  check(migration.board === 'reviews/console-2.2-seven-astra-board.md' &&
+    migration.ledger === '.superpowers/sdd/console-2.2-plan/progress.md' &&
+    JSON.stringify(migration.acceptedCommits) === '["485d046","6d0490f"]' && migration.implementationCommit === 'fbd4385');
+  for (const [i, task] of tasks.entries()) {
+    const prefix = `.superpowers/sdd/${planID}/task-${i + 1}`;
+    check(task.id === `task-${i + 1}` && task.brief === `${prefix}-brief.md`);
+    check(i === 0 ? !Object.hasOwn(task, 'report') : task.report === `${prefix}-report.md`);
   }
 }
 
 export function validateBoard(board) {
+  onlyKeys(board, ['planID', 'runID', 'plan', 'migration', ...Object.keys(limits), 'escalationModel',
+    'tasks', 'seats', 'requiredResultJoins', 'verificationActions']);
+  check(isID(board.planID) && isID(board.runID) && board.escalationModel === null);
+  check(Object.entries(limits).every(([key, value]) => board[key] === value));
   validateSeats(board);
+  const actions = validateActions(board.verificationActions);
+  check(Array.isArray(board.tasks) && board.tasks.length > 0);
+  const consolePlan = board.planID === 'console-2.2-plan' || board.plan === 'reviews/console-2.2-plan.md';
+  if (consolePlan || Object.hasOwn(board, 'migration')) validateConsole(board);
+  for (const task of board.tasks) {
+    onlyKeys(task, ['id', 'dependsOn', 'brief', 'report', 'writeScope', 'verification']);
+    check(isID(task.id) && list(task.dependsOn) && list(task.writeScope) && task.writeScope.length > 0);
+    check(consolePlan && task.id === 'task-1' || task.report && task.writeScope.includes(task.report));
+    check(list(task.verification) && task.verification.length && task.verification.every(id => actions.has(id)));
+  }
   return freezeDeep(cloneJSON(board));
 }
 

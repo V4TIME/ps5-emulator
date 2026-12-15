@@ -39,17 +39,28 @@ function restore() {
   } catch { return [-1] }
 }
 
-// Read the frame size before asking the image decoder to allocate pixels.
+// Walk segment boundaries through the first scan. A frame alone has no image data.
 export function jpegSize(bytes) {
   if (bytes.getUint16(0) !== 0xffd8) return null
+  let frame = 0
   for (let p = 2; p + 9 <= bytes.byteLength;) {
     if (bytes.getUint8(p++) !== 0xff) return null
     while (bytes.getUint8(p) === 0xff) p++
     const marker = bytes.getUint8(p++)
+    if (marker === 0xd8 || marker === 0xd9) return null
     const length = bytes.getUint16(p)
-    if (length < 2 || p + length > bytes.byteLength || marker === 0xda) return null
-    if ([0xc0, 0xc1, 0xc2].includes(marker) && length >= 11)
-      return [bytes.getUint16(p + 5), bytes.getUint16(p + 3)]
+    if (length < 2 || p + length > bytes.byteLength) return null
+    if ([0xc0, 0xc1, 0xc2].includes(marker)) {
+      if (frame || length < 11 || length !== 8 + 3 * bytes.getUint8(p + 7)) return null
+      frame = p
+    } else if (marker === 0xda) {
+      const count = bytes.getUint8(p + 2)
+      const data = p + length
+      if (!frame || !count || count > Math.min(4, bytes.getUint8(frame + 7)) || length !== 6 + 2 * count) return null
+      // An initial 0xff data byte must be stuffed with 0x00, otherwise it's another marker.
+      if (data + 2 >= bytes.byteLength || (bytes.getUint8(data) === 0xff && bytes.getUint8(data + 1) !== 0)) return null
+      return [bytes.getUint16(frame + 5), bytes.getUint16(frame + 3)]
+    }
     p += length
   }
   return null

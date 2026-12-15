@@ -104,13 +104,22 @@ export async function checkProfile(page) {
   assert.equal(await button('User profile').locator('img').count(), 0)
 
   // An unreadable extension must not result in a partial import or overwrite.
-  const bad = { ...await stored(), photos: ['', 'data:image/jpeg;base64,AAAA'] }
-  await page.evaluate(([k, record]) => localStorage.setItem(k, JSON.stringify(record)), [key, bad])
-  await reload(); await click('User profile')
-  await page.getByText(/Player changes.*session only/i).waitFor()
-  assert.equal(await page.locator('.hub-player').count(), 0)
-  await nickname.fill('Temp'); await click('Add player')
-  assert.deepEqual(await stored(), bad)
+  const saved = await stored()
+  const frame = 'ffd8ffc0000b0800c000c001011100' // 192×192, one component
+  for (const [reason, hex] of [
+    ['missing scan', frame + 'ffd9'],
+    ['empty scan', frame + 'ffda0008010100003f00ffd9'],
+    ['invalid JPEG', '000000'],
+  ]) {
+    const invalid = 'data:image/jpeg;base64,' + Buffer.from(hex, 'hex').toString('base64')
+    const bad = JSON.stringify({ ...saved, photos: ['', invalid] })
+    await page.evaluate(([k, raw]) => localStorage.setItem(k, raw), [key, bad])
+    await reload(); await click('User profile')
+    assert.equal(await page.locator('.hub-player').count(), 0, `Imported players with ${reason}`)
+    await page.getByText(/Player changes.*session only/i).waitFor()
+    await nickname.fill('Temp'); await click('Add player')
+    assert.equal(await page.evaluate(k => localStorage.getItem(k), key), bad)
+  }
   await page.evaluate(k => localStorage.removeItem(k), key)
   await reload()
 }

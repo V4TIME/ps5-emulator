@@ -136,7 +136,162 @@ function manifestIsDeclarative() {
   }
 }
 
-const fixtures = { minimalBoardInitializesImmutableState, validBoardInitializesSevenSeatsOnce, manifestIsDeclarative };
+// The ignored ledger may legitimately be absent in a fresh checkout.
+function localEvidence() {
+  const read = path => {
+    try {
+      return readFileSync(resolve(root, path), 'utf8');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    }
+  };
+  return {
+    board: read('reviews/console-2.2-seven-astra-board.md'),
+    ledger: read('.superpowers/sdd/console-2.2-plan/progress.md'),
+  };
+}
+
+function assertReconciliation(board, migration) {
+  const state = initialState(board, migration);
+  assert.equal(state.paused, true);
+  assert.equal(state.blocked, 'owner-reconciliation');
+  assert.deepEqual(nextAssignments(state, board), []);
+  assert.notEqual(state.tasks['task-1'].status, 'complete');
+  assert.deepEqual(state.analysis.results, {});
+}
+
+function duplicateSeatBlocksMigration() {
+  const input = consoleBoard();
+  const board = validateBoard(input, root);
+  const source = localEvidence();
+  assertReconciliation(board, { ...source, board: source.board?.replace('**Seat 2', '**Seat 1') });
+  assertReconciliation(board, { ...source, board: source.board?.replace(
+    'ses_d884dd249ffe94tSyzeiyVFefT', 'ses_d884dd294ffeqnUx3YWQSf3MxE') });
+  input.seats[1] = input.seats[0];
+  assert.throws(() => validateBoard(input, root), /seat/);
+}
+
+function missingDispositionBlocksMigration() {
+  const board = validateBoard(consoleBoard(), root);
+  const source = localEvidence();
+  assertReconciliation(board, { ...source, board: source.board?.replace('FAIL recommendation', '') });
+  assertReconciliation(board, { ...source, ledger: source.ledger?.replace(/^Seat 5 report.*$/m, '') });
+  assertReconciliation(board, { ...source, ledger: source.ledger?.replace('Scoped re-review: ADDRESSED', '') });
+}
+
+function absentOrInconsistentEvidencePauses() {
+  const board = validateBoard(consoleBoard(), root);
+  const source = localEvidence();
+  for (const migration of [
+    undefined, null, {}, { ...source, board: null }, { ...source, ledger: null },
+    { ...source, board: source.board?.replace('ses_d884dd1efffeupeNWQRyfdR2lK', '') },
+    { ...source, ledger: source.ledger?.replace('485d046', '0000000') },
+    { ...source, ledger: source.ledger?.replace('Task 1 complete', 'Task 1 incomplete') },
+    { ...source, ledger: source.ledger?.replace('fbd4385', 'badhead') },
+    { ...source, ledger: source.ledger?.replace('task-2-report.md', 'task-3-report.md') },
+    { ...source, ledger: `${source.ledger}\nContradictory later status` },
+    { ...source, board: 'x'.repeat(65537) },
+  ]) assertReconciliation(board, migration);
+}
+
+function conflictingSeatFindingsStayOpen() {
+  const board = validateBoard(sevenSeats(), root);
+  let state = initialState(board);
+  for (let i = 1; i <= 7; i++) {
+    const event = resultEvent(i, { findingID: 'checkpoint', recommendation: i === 4 ? 'remove' : 'retain' });
+    state = reduceSupervisor(state, event).state;
+  }
+  assert.equal(state.analysis.status, 'unresolved');
+  assert.deepEqual(state.analysis.openFindings, ['checkpoint']);
+  assert.equal(state.analysis.results['seat-4'].recommendation, 'remove');
+  assert.equal(state.analysis.results['seat-5'].recommendation, 'retain');
+  assert.deepEqual(nextAssignments(state, board), []);
+  assert.deepEqual(reduceSupervisor(state, resultEvent(4)), { state, effects: [] });
+}
+
+function invalidAnalysisDoesNotCount() {
+  const board = validateBoard(sevenSeats(), root);
+  const { state } = reduceSupervisor(initialState(board), resultEvent(1));
+  for (const change of [
+    { sessionID: 'ses_example1' }, { reportID: 'report-1' }, { sessionID: '' }, { reportID: undefined },
+    { disposition: null }, { disposition: 'assumed' }, { outcome: 'unknown' }, { findingID: 'incomplete' },
+  ]) {
+    const step = reduceSupervisor(state, resultEvent(2, change));
+    assert.equal(step.state.paused, true);
+    assert.deepEqual(Object.keys(step.state.analysis.results), ['seat-1']);
+    assert.deepEqual(nextAssignments(step.state, board), []);
+  }
+  const open = resultEvent(2, { disposition: 'open', findingID: 'unresolved', recommendation: 'keep' });
+  let current = reduceSupervisor(state, open).state;
+  for (let n = 3; n <= 7; n++) current = reduceSupervisor(current, resultEvent(n)).state;
+  assert.equal(current.analysis.status, 'unresolved');
+  assert.deepEqual(nextAssignments(current, board), []);
+}
+
+function task2SeedsReviewPending() {
+  const input = consoleBoard();
+  input.seats.reverse();
+  const board = validateBoard(input, root);
+  const migration = localEvidence();
+  if (!migration.board || !migration.ledger) {
+    assertReconciliation(board, migration);
+    console.log('Local history absent; verified reconciliation pause only');
+    return;
+  }
+  const event = { type: 'load', board, migration };
+  const { state, effects } = reduceSupervisor(null, event);
+  assert.equal(state.tasks['task-2'].phase, 'review');
+  assert.equal(state.tasks['task-2'].status, 'pending');
+  assert.deepEqual(state.tasks['task-2'].implementation, {
+    status: 'done', commit: 'fbd4385', report: '.superpowers/sdd/console-2.2-plan/task-2-report.md',
+  });
+  assert.deepEqual(state.tasks['task-2'].reviewResults, {});
+  assert.equal(state.tasks['task-1'].status, 'complete');
+  assert.deepEqual(state.tasks['task-1'].acceptedCommits, ['485d046', '6d0490f']);
+  assert.equal(state.tasks['task-1'].acceptedBy, 'ses_d886e0063ffeob6etORFECm1uf');
+  assert.ok(!Object.hasOwn(state.tasks['task-1'], 'report'));
+  assert.equal(effects.length, 1);
+  assert.equal(effects[0].type, 'persist-state');
+  assert.equal(state.analysis.status, 'complete');
+  const expected = [
+    ['ses_d886e0063ffeob6etORFECm1uf', 'PASS', 'resolved', 'task-1'],
+    ['ses_d884dd483ffe7BeHNAc4uddJAg', 'FAIL', 'deferred', 'task-2'],
+    ['ses_d884dd294ffeqnUx3YWQSf3MxE', 'BLOCKED', 'deferred', 'task-2'],
+    ['ses_d884dd249ffe94tSyzeiyVFefT', 'FINDINGS', 'deferred', 'task-2'],
+    ['ses_d884dd227ffeJlobzYAhS9P56E', 'FINDINGS', 'deferred', 'task-3'],
+    ['ses_d884dd220ffeUmEgRu2eqwGE24', 'SECURITY_PASS', 'deferred', 'task-4'],
+    ['ses_d884dd1efffeupeNWQRyfdR2lK', 'P0', 'deferred', 'task-4'],
+  ];
+  const ids = new Set();
+  for (const { id, scope, model, role } of input.seats) {
+    const result = state.analysis.results[id];
+    const { sessionID, outcome, disposition, taskID, reportID } = result;
+    assert.deepEqual([sessionID, outcome, disposition, taskID], expected[Number(id.slice(-1)) - 1]);
+    assert.deepEqual(state.analysis.seats[id], { scope, model, role });
+    assert.ok(reportID);
+    ids.add(reportID);
+  }
+  assert.equal(ids.size, 7);
+  assert.doesNotMatch(JSON.stringify(state), /\/tmp\/|malformed-scan|Task 1 initial review|activeWriter/);
+  assert.deepEqual(nextAssignments(state, board), []);
+  assert.deepEqual(reduceSupervisor(state, { ...event, migration: null }), { state, effects: [] });
+  const restored = JSON.parse(JSON.stringify(state));
+  restored.tasks['task-2'].phase = 'fixing';
+  restored.tasks['task-2'].fixRound = 1;
+  restored.revision = 8;
+  const reload = reduceSupervisor(restored, event);
+  assert.deepEqual(reload, { state: restored, effects: [] });
+  assert.ok(!Object.isFrozen(restored.tasks));
+  assert.throws(() => { reload.state.tasks['task-1'].status = 'pending'; }, TypeError);
+  assert.deepEqual(nextAssignments(reload.state, board), []);
+}
+
+const fixtures = {
+  minimalBoardInitializesImmutableState, validBoardInitializesSevenSeatsOnce, manifestIsDeclarative,
+  duplicateSeatBlocksMigration, missingDispositionBlocksMigration, absentOrInconsistentEvidencePauses,
+  conflictingSeatFindingsStayOpen, invalidAnalysisDoesNotCount, task2SeedsReviewPending,
+};
 const selected = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(fixtures);
 let failures = 0;
 for (const name of selected) {

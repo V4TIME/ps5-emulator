@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 function cloneJSON(value) {
   return JSON.parse(JSON.stringify(value));
 }
@@ -98,16 +100,93 @@ export function validateBoard(board) {
   return freezeDeep(cloneJSON(board));
 }
 
-export function initialState(board) {
-  return freezeDeep({
+function pause(state) {
+  state.paused = true;
+  state.blocked = 'owner-reconciliation';
+}
+
+// Verified snapshot at fbd4385. A new ledger or board needs reconciliation,
+// not another interpretation of free-form prose or reads of /tmp reports.
+const historyHashes = {
+  board: '14c4e2b191f1a979511b3ab85a8249ef6a6e3b3db4d9006c97f87b33865ca793',
+  ledger: 'a24430692f2a49b9191c267a4bf8c4dd20056a6da717673ddf78350cba0aa5c0',
+};
+
+// Dispositions follow the board's integration order and the ledger's rulings.
+const history = {
+  'seat-1': ['PASS', 'resolved', 'task-1'],
+  'seat-2': ['FAIL', 'deferred', 'task-2'],
+  'seat-3': ['BLOCKED', 'deferred', 'task-2'],
+  'seat-4': ['FINDINGS', 'deferred', 'task-2'],
+  'seat-5': ['FINDINGS', 'deferred', 'task-3'],
+  'seat-6': ['SECURITY_PASS', 'deferred', 'task-4'],
+  'seat-7': ['P0', 'deferred', 'task-4'],
+};
+
+function seedConsole(state, board, evidence) {
+  for (const [key, expected] of Object.entries(historyHashes)) {
+    const text = evidence?.[key];
+    if (typeof text !== 'string' || Buffer.byteLength(text) > 65536 ||
+        createHash('sha256').update(text).digest('hex') !== expected) return pause(state);
+  }
+  const results = {};
+  const row = /^- \[x\] \*\*Seat (\d) .*? · `([^`]+)` · `(ses_\w+)` · .+$/gm;
+  for (const [, number, model, sessionID] of evidence.board.matchAll(row)) {
+    const id = `seat-${number}`;
+    if (state.analysis.seats[id]?.model !== model || results[id]) return pause(state);
+    const [outcome, disposition, taskID] = history[id];
+    results[id] = { sessionID, outcome, disposition, taskID, reportID: `${historyHashes.board}:${id}` };
+  }
+  if (new Set(Object.values(results).map(r => r.sessionID)).size !== 7) return pause(state);
+  state.migration = { ...historyHashes };
+  state.analysis.results = results;
+  state.analysis.status = 'complete';
+  Object.assign(state.tasks['task-1'], {
+    phase: 'complete', status: 'complete', acceptedBy: results['seat-1'].sessionID,
+    acceptedCommits: [...board.migration.acceptedCommits],
+  });
+  Object.assign(state.tasks['task-2'], {
+    phase: 'review',
+    implementation: { status: 'done', commit: board.migration.implementationCommit, report: board.tasks[1].report },
+  });
+}
+
+export function initialState(board, migration) {
+  const seats = Object.fromEntries(board.seats.map(({ id, model, role, scope }) => [id, { model, role, scope }]));
+  const state = {
     planID: board.planID,
     runID: board.runID,
     revision: 0,
-    analysis: { status: board.seats.length ? 'pending' : 'complete', results: {} },
+    paused: false,
+    blocked: null,
+    analysis: { status: board.seats.length ? 'pending' : 'complete', seats, results: {}, openFindings: [] },
     tasks: Object.fromEntries(board.tasks.map(task => [task.id, {
       phase: 'queued', status: 'pending', reviewResults: {},
     }])),
-  });
+  };
+  if (board.migration) seedConsole(state, board, migration);
+  return freezeDeep(state);
+}
+
+function collectResult(analysis, result) {
+  const { seatID, sessionID, reportID, outcome, disposition, findingID, recommendation } = result;
+  const prior = Object.values(analysis.results);
+  if (!isID(sessionID) || !sessionID.startsWith('ses_') || !isID(reportID) ||
+      prior.some(r => r.sessionID === sessionID || r.reportID === reportID) ||
+      !['PASS', 'FAIL', 'BLOCKED', 'FINDINGS'].includes(outcome) ||
+      !['resolved', 'deferred', 'open'].includes(disposition)) return false;
+  const receipt = { sessionID, reportID, outcome, disposition };
+  if (findingID !== undefined || recommendation !== undefined || disposition === 'open') {
+    if (!isID(findingID) || !isID(recommendation)) return false;
+    Object.assign(receipt, { findingID, recommendation });
+    const conflict = prior.some(r => r.findingID === findingID && r.recommendation !== recommendation);
+    if ((conflict || disposition === 'open') && !analysis.openFindings.includes(findingID)) {
+      analysis.openFindings.push(findingID);
+    }
+  }
+  analysis.results[seatID] = receipt;
+  if (prior.length === 6) analysis.status = analysis.openFindings.length ? 'unresolved' : 'complete';
+  return true;
 }
 
 function transition(state, key) {
@@ -122,13 +201,12 @@ export function reduceSupervisor(state, event) {
   }
   if (event?.type === 'analysis-result') {
     const next = cloneJSON(state);
-    const { results } = next.analysis;
-    const { seatID, sessionID, reportID, outcome, disposition } = event.result;
-    if (next.analysis.status !== 'pending' || !Object.hasOwn(providers, seatID) || results[seatID]) {
+    const { seatID } = event.result;
+    if (next.paused || next.blocked || next.analysis.status !== 'pending' ||
+        !Object.hasOwn(next.analysis.seats, seatID) || next.analysis.results[seatID]) {
       return transition(next);
     }
-    results[seatID] = { sessionID, reportID, outcome, disposition };
-    if (Object.keys(results).length === 7) next.analysis.status = 'complete';
+    if (!collectResult(next.analysis, event.result)) pause(next);
     next.revision++;
     return transition(next, seatID);
   }
@@ -136,6 +214,7 @@ export function reduceSupervisor(state, event) {
 }
 
 export function nextAssignments(state, board) {
+  if (state.paused || state.blocked) return freezeDeep([]);
   if (state.analysis.status !== 'complete') {
     return freezeDeep(board.requiredResultJoins.filter(id => !state.analysis.results[id]).map(seatID => {
       const { model, role, scope } = board.seats.find(seat => seat.id === seatID);
@@ -143,5 +222,5 @@ export function nextAssignments(state, board) {
     }));
   }
   const task = board.tasks.find(candidate => state.tasks[candidate.id].status !== 'complete');
-  return task ? freezeDeep([{ taskID: task.id, role: 'writer' }]) : freezeDeep([]);
+  return task && state.tasks[task.id].phase === 'queued' ? freezeDeep([{ taskID: task.id, role: 'writer' }]) : freezeDeep([]);
 }

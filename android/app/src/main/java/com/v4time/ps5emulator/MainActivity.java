@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
   private static final String APP_HOST = "appassets.androidplatform.net";
   private static final String START_URL = "https://" + APP_HOST + "/index.html";
   private static final int PICK_PHOTO = 101;
-  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/2.1";
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/2.2";
 
   private WebView web;
   private ValueCallback<Uri[]> pendingPhoto;

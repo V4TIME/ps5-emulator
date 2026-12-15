@@ -4,9 +4,12 @@ import { Library } from './live/Library.jsx'
 import { Follow } from './live/Follow.jsx'
 import Launch from './live/Launch.jsx'
 import { light, Settings, Setup, setupTitles } from './live/Setup.jsx'
+import RecordedSetup, { PracticeTour } from './live/RecordedSetup.jsx'
 
 const video = ['startup','opening','player']
 const target = 'button:enabled, a, input'
+const setupTabs = [6,0,1,2,3,4,5,7,8,9]
+const focusKey = (route, stage) => route === 'recorded' ? `recorded:${stage}` : route
 
 function moveHome(controls, active, key, delta, send) {
   const rows = ['.hub-top, .floating-follow', '.hub-rail', '.hub-home .row', '.hub-roster']
@@ -28,7 +31,7 @@ function moveHome(controls, active, key, delta, send) {
 
 export default function App({ runtime }) {
   const view = useSyncExternalStore(runtime.subscribe, runtime.snapshot)
-  const { route, prefs, save } = view
+  const { route, prefs, save, stage } = view
   const [selection, select] = useState(0)
   const [query, setQuery] = useState('')
   const [applied, setApplied] = useState(null)
@@ -39,16 +42,26 @@ export default function App({ runtime }) {
   const playing = video.includes(route)
   const recovery = route.endsWith('-error')
   const modal = reset || save === 2
+  const modalRef = useRef(false)
+  modalRef.current = modal
+  const retainRecorded = route === 'recorded' || route === 'settings' && view.parent === 20
+  const sendRef = useRef(null)
 
   function send(action, value, clip) {
     if (runtime.snapshot() !== view) return 'handled'
     if (clip != null) select(clip)
     const active = document.activeElement
     if ((action === 'open' || action === 'game') && active?.matches(target)) {
-      focus.current.set(route, active.getAttribute('aria-label') || active.textContent)
+      focus.current.set(focusKey(route, stage), active.getAttribute('aria-label') || active.textContent)
     }
     const result = runtime.dispatch(action, value, view)
     const next = runtime.snapshot()
+    if (next.route === 'recorded' && next.stage >= 0 &&
+        (route !== next.route || stage !== next.stage) &&
+        !(route === 'settings' && view.parent === 20 && action === 'back')) {
+      const returning = action === 'back' || action === 'virtualInput' && value === 5
+      focus.current.set(focusKey(next.route, next.stage), returning ? 'Back' : 'Continue')
+    }
     // A canceled launch from Details still needs its parent openers.
     if (next.route === 'navigation' || (route === 'opening-error' && next.route === 'games')) focus.current.clear()
     if (route === 'games' && next.route === 'games' && (action === 'expand' || next.expanded !== view.expanded)) {
@@ -63,6 +76,7 @@ export default function App({ runtime }) {
     }
     return result
   }
+  sendRef.current = (action, value) => send(action, value)
   useLayoutEffect(() => {
     // With reduced motion the arrow can become disabled without a motion completion.
     const choice = instantChoice.current
@@ -82,13 +96,14 @@ export default function App({ runtime }) {
       trigger.focus({ preventScroll: true })
       return
     }
-    const label = focus.current.get(route)
+    const key = focusKey(route, stage)
+    const label = focus.current.get(key)
     const returned = label && [...el.querySelectorAll(target)].find(node => (node.getAttribute('aria-label') || node.textContent) === label)
-    if (!modal) focus.current.delete(route)
+    if (!modal) focus.current.delete(key)
     const first = modal ? el.querySelector('dialog button') : returned || el.querySelector('[data-start],input[type=search],.choice button:enabled,.settings-body [aria-pressed=true],.primary:enabled') || el.querySelector('.surface')?.querySelector(target)
     first?.focus({ preventScroll: true })
     if (returned && !modal) returned.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [route, modal, reset, view.motion])
+  }, [route, stage, modal, reset, view.motion])
   useLayoutEffect(() => {
     const back = () => {
       if (runtime.snapshot() !== view) return 'handled'
@@ -101,6 +116,13 @@ export default function App({ runtime }) {
       if (event.key === 'Escape' || (!input && event.key === 'Backspace')) {
         event.preventDefault()
         if (!event.repeat) back()
+      }
+      const arrows = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 }
+      if ((route === 'recorded' || route === 'practice') && event.key in arrows) {
+        if (input) return
+        event.preventDefault()
+        if (!event.repeat && !modal && route === 'practice') sendRef.current?.('virtualInput', arrows[event.key])
+        return
       }
       // Horizontal arrows still edit text or change the range value.
       if (input && !['ArrowUp','ArrowDown'].includes(event.key)) return
@@ -117,15 +139,53 @@ export default function App({ runtime }) {
     return () => { window.removeEventListener('keydown', handle); delete window.__gtaBack }
   }, [view, reset])
 
-  return <main ref={screen} data-screen={route} data-session={save === 3} data-reduced={prefs.reduceMotion} data-contrast={prefs.contrast}
-    data-bold-focus={prefs.focusBold} style={{ '--scale': [1,1.08,1.16,1.24][prefs.textSize], '--brightness': route === 'brightness' ? 1 : light(prefs.brightness) }}>
+  useLayoutEffect(() => {
+    if (!['practice','settings'].includes(route)) return
+    const previous = new Map()
+    let frame
+    const poll = () => {
+      if (!document.hidden) {
+        const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean)
+        const buttons = pad?.buttons || []
+        const mapping = route === 'practice'
+          ? [[12,0],[15,1],[13,2],[14,3],[0,4],[1,5],[2,6],[3,7]]
+          : [[4,-1],[5,-2]]
+        for (const [index,value] of mapping) {
+          const down = !!buttons[index]?.pressed
+          const wasDown = previous.get(index) || false
+          previous.set(index, down)
+          if (down && !wasDown) {
+            if (modalRef.current) continue
+            if (route === 'practice') sendRef.current?.('virtualInput', value)
+            else {
+              const current = setupTabs.indexOf(runtime.snapshot().tab)
+              const next = Math.max(0, Math.min(setupTabs.length - 1, current + value))
+              if (next !== current) sendRef.current?.('tab', setupTabs[next])
+            }
+          }
+        }
+        if (!pad) previous.clear()
+      } else previous.clear()
+      frame = requestAnimationFrame(poll)
+    }
+    frame = requestAnimationFrame(poll)
+    return () => cancelAnimationFrame(frame)
+  }, [route])
+
+  return <main ref={screen} data-screen={route} data-stage={route === 'recorded' ? stage : undefined}
+    data-session={save === 3} data-reduced={prefs.reduceMotion} data-contrast={prefs.contrast}
+    data-bold-focus={prefs.focusBold} style={{ '--scale': [1,1.08,1.16,1.24][prefs.textSize], '--brightness': route === 'recorded' ? 1 : route === 'brightness' ? 1 : light(prefs.brightness) }}>
     <div className="surface" inert={modal ? '' : undefined}>
+      {retainRecorded && <div className="recorded-slot" hidden={route !== 'recorded'}>
+        <RecordedSetup view={view} send={send} active={route === 'recorded'}/>
+      </div>}
       {playing ? <Playback key={view.mediaId + ':' + route} view={view} selection={selection} send={send}/> :
         route === 'connecting' ? <Launch view={view} send={send}/> :
         recovery ? <section className="center" role="alert"><h1>Playback interrupted</h1>
           {route === 'opening-error' && <p id="restart-help">“Start from beginning” returns you to Home. Select Play Game to start the opening from the beginning.</p>}
           <div className="row"><button className="primary" onClick={() => send('retryMedia')}>{route === 'startup-error' ? 'Retry startup' : 'Retry playback'}</button>
           <button aria-describedby={route === 'opening-error' ? 'restart-help' : undefined} onClick={() => send('back')}>{route === 'startup-error' ? 'Continue to home' : 'Start from beginning'}</button></div></section> :
+        route === 'recorded' ? null : route === 'practice' ? <PracticeTour view={view} send={send}/> :
         setupTitles[route] ? <Setup view={view} send={send}/> :
         route === 'settings' ? <Settings view={view} send={send} confirmReset={({ currentTarget }) => {
           focus.current.set(route, currentTarget.getAttribute('aria-label') || currentTarget.textContent)

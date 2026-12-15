@@ -9,25 +9,40 @@ import { checkFocus, checkReducedFocus } from './live-focus.mjs'
 import { checkFallback } from './live-fallback.mjs'
 import { checkMigration } from './live-migration.mjs'
 import { checkHome, checkHomeInsets, checkLaunchResume } from './live-home.mjs'
+import { checkPad } from './live-pad.mjs'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULE || '/home/kali/website-audit/package.json')('playwright')
-const apk = process.argv[2] || 'android/app/build/outputs/apk/debug/app-debug.apk'
+const task2Only = process.argv.includes('--task2-only')
+const apk = process.argv.slice(2).find(arg => !arg.startsWith('--')) || 'android/app/build/outputs/apk/debug/app-debug.apk'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const out = mkdtempSync('/tmp/opencode/live-apk-')
 const names = execFileSync('unzip', ['-Z1', apk], { encoding: 'utf8' }).split('\n')
 const files = new Map(names.filter(n => n.startsWith('assets/www/') && !n.endsWith('/')).map(n => [n.slice(11), execFileSync('unzip', ['-p', apk, n], { maxBuffer: 80 * 1024 * 1024 })]))
-console.log('APK', hash(readFileSync(apk)), 'evidence', out)
-assert(files.has('console.wasm'), 'APK must contain the live Rust console, not the previous recorded UI')
-assert.equal(hash(files.get('console.wasm')), hash(readFileSync('crates/console-core/target/bindgen/console_core_bg.wasm')),
-  'APK must contain the processed wasm-bindgen module')
-assert(WebAssembly.validate(files.get('console.wasm')))
-const setupClips = JSON.parse(readFileSync('reviews/transitions.json')).assets
-assert.equal(setupClips.length, 13)
-for (const file of ['ps5-startup.mp4', ...setupClips.map(entry => entry.file), 'instagram-logo.png', 'gta6-logo.png']) {
-  assert(files.has(file), `Missing supplied media: ${file}`)
-  assert.equal(hash(files.get(file)), hash(readFileSync(`public/${file}`)), file)
+console.log('Package', hash(readFileSync(apk)), 'evidence', out)
+if (!task2Only) {
+  assert(files.has('console.wasm'), 'APK must contain the live Rust console, not the previous recorded UI')
+  assert.equal(hash(files.get('console.wasm')), hash(readFileSync('crates/console-core/target/bindgen/console_core_bg.wasm')),
+    'APK must contain the processed wasm-bindgen module')
+  assert(WebAssembly.validate(files.get('console.wasm')))
+  const setupClips = JSON.parse(readFileSync('reviews/transitions.json')).assets
+  assert.equal(setupClips.length, 13)
+  for (const file of ['ps5-startup.mp4', ...setupClips.map(entry => entry.file), 'instagram-logo.png', 'gta6-logo.png']) {
+    assert(files.has(file), `Missing supplied media: ${file}`)
+    assert.equal(hash(files.get(file)), hash(readFileSync(`public/${file}`)), file)
+  }
+  assert(![...files.keys()].some(n => /gta6-home|\.apk$|^sw\.js/.test(n) || n.startsWith('gta6-opening') && n !== 'gta6-opening.mp4'))
+} else {
+  assert(files.has('console.wasm'), 'Bundle must contain the Rust/Wasm state machine')
+  assert.equal(hash(files.get('console.wasm')), hash(readFileSync('crates/console-core/target/bindgen/console_core_bg.wasm')))
+  assert(WebAssembly.validate(files.get('console.wasm')))
 }
-assert(![...files.keys()].some(n => /gta6-home|gta6-opening|\.apk$|^sw\.js/.test(n)))
+const recorded = files.get('gta6-opening.mp4')
+assert(recorded, 'Bundle must include the supplied recorded setup video')
+assert.equal(recorded.length, 11_022_371)
+assert.equal(hash(recorded), 'b4d3e88d8e1e358a8ac19fdca6aaa018a5a21139bf10044b5401586d615e7848')
+const mp4Paths = names.filter(name => name.startsWith('assets/www/') && name.endsWith('.mp4'))
+assert.equal(mp4Paths.length, 15)
+assert.equal(new Set(mp4Paths).size, 15)
 const origin = 'https://appassets.androidplatform.net/'
 // MainActivity sets setMediaPlaybackRequiresUserGesture(false).
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
@@ -35,7 +50,7 @@ const errors = [], requests = []
 const storageKey = 'v4time-console-v3'
 const legacyKey = 'gta6-emulator-system-v1'
 const legacy = JSON.stringify({ schemaVersion: 1, setup: { navigation: 1, textSize: 1, subtitleSize: 2, brightness: 18 } })
-const page = await browser.newPage({ viewport: { width: 844, height: 390 }, userAgent: 'Chrome/145.0.0.0 GTA6EmulatorApp/2.1', hasTouch: true, isMobile: true })
+const page = await browser.newPage({ viewport: { width: 844, height: 390 }, userAgent: 'Chrome/145.0.0.0 GTA6EmulatorApp/2.2', hasTouch: true, isMobile: true })
 let broken = '', hold = '', release
 page.on('pageerror', e => errors.push(e.message))
 await page.route('**/*', async route => {
@@ -58,7 +73,7 @@ await page.addInitScript(({ legacyKey, legacy }) => {
   }
   const real = HTMLMediaElement.prototype.play
   HTMLMediaElement.prototype.play = function () {
-    if (!this.closest('[data-motion]')) this.defaultPlaybackRate = this.playbackRate = 8
+    if (!this.closest('[data-motion]') && !this.matches('[data-recorded]')) this.defaultPlaybackRate = this.playbackRate = 8
     return real.call(this)
   }
 }, { legacyKey, legacy })
@@ -96,12 +111,23 @@ async function checkFollow() {
   const link = page.locator('.floating-follow')
   const bounds = await link.boundingBox()
   const { width, height } = page.viewportSize()
-  assert(bounds && Math.abs(bounds.y + bounds.height/2 - height/2) < 1 && bounds.x > width * .75 && bounds.x + bounds.width <= width &&
-    bounds.height >= 44 && bounds.width >= 44, `Follow must stay on the right at mid-height: ${JSON.stringify(bounds)}`)
+  assert(bounds && bounds.y <= 24 && bounds.x > width * .75 && bounds.x + bounds.width <= width &&
+    bounds.height >= 64 && bounds.width >= 64, `Follow must stay in the safe top-right: ${JSON.stringify(bounds)}`)
   assert(await link.evaluate(a => { const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) }))
   assert.equal(await link.getAttribute('href'), 'https://www.instagram.com/anandhan.apk?cnvx=Nm1vM3Zwc3JwMm0z')
   return bounds
 }
+if (task2Only) {
+  try {
+    await page.goto(origin + 'index.html')
+    await screen('games')
+    await checkPad(page)
+    pass('recorded source, decoded holds, explicit stages and safe thumb controls')
+  } catch (error) {
+    await shot('task2-failure')
+    throw error
+  } finally { await browser.close() }
+} else {
 try {
   hold = 'ps5-startup.mp4'
   await Promise.all([blackWhileLoading('startup-load'), page.goto(origin + 'index.html')])
@@ -188,18 +214,42 @@ try {
   assert.equal(await page.locator('main').getAttribute('data-screen'), 'text', 'Double tap must not skip Text')
   await tap('Next choice'); await idle(); await back(); await screen('navigation'); await tap('Continue')
   await page.getByText('Medium', { exact: true }).first().waitFor()
-  await tap('Next choice'); await idle(); await tap('Next choice'); await idle(); await tap('Continue'); await screen('subtitles')
+  await tap('Next choice'); await idle(); await tap('Next choice'); await idle(); await tap('Continue'); await screen('recorded')
   assert.equal(JSON.parse(await stored(storageKey)).setup.textSize, 3)
-  await page.setViewportSize({width:640,height:320}); await shot('xl-subtitles')
-  await tap('Next choice'); await tap('Continue'); await screen('brightness')
-  await tap('Restore default'); await tap('Continue'); await screen('finish')
-  await shot('xl-finish')
-  await tap('Settings'); await screen('settings'); await shot('settings'); await tap('UI')
-  await tap('Restore defaults'); await back(); await screen('finish'); await tap('Finish')
+  assert.equal(await page.getByRole('button',{name:/captions/i}).count(),0,'Subtitle-size editor is absent')
+  await page.setViewportSize({width:640,height:320}); await shot('recorded-brightness')
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
+  await tap('Restore default')
+  const savedBrightness = JSON.parse(await stored(storageKey)).setup.brightness
+  await page.evaluate(key => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (name, value) {
+      Storage.prototype.setItem = write
+      if (name === key) throw new DOMException('Storage full', 'QuotaExceededError')
+      return write.call(this, name, value)
+    }
+  }, storageKey)
+  await tap('Continue'); await button('Retry').waitFor()
+  assert.equal(await page.locator('main').getAttribute('data-stage'), '0', 'Failed brightness save cannot advance')
+  assert.equal(JSON.parse(await stored(storageKey)).setup.brightness, savedBrightness, 'Failed write retains the durable brightness')
+  assert(await page.locator('video[data-recorded]').evaluate(el => el.paused && el.currentTime >= 74.56 && el.currentTime <= 74.64),
+    'Failed save leaves the decoded brightness frame held')
+  await tap('Retry'); await page.locator('main[data-screen="recorded"][data-stage="1"]').waitFor()
+  assert.equal(JSON.parse(await stored(storageKey)).setup.brightness, 17, 'Fresh retry commits the applied brightness')
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
+  await tap('Continue'); await page.locator('main[data-screen="recorded"][data-stage="2"]').waitFor()
+  await page.waitForFunction(() => document.querySelector('video[data-recorded]')?.ended)
+  await shot('recorded-controller')
+  await tap('Settings'); await screen('settings'); await shot('settings')
+  await tap('UI'); await tap('Restore defaults'); await back()
+  await page.locator('main[data-screen="recorded"][data-stage="2"]').waitFor()
+  await tap('Resume'); await tap('Continue'); await screen('practice')
+  assert.equal(await button('Continue to Home').count(),1)
+  await button('Continue to Home').click(); await screen('games')
   await screen('games'); assert.equal(await back(), 'exit')
   await page.setViewportSize({width:844,height:390})
   assert(await stored(storageKey)); assert.equal(await stored(legacyKey), legacy)
-  pass('setup stages, scoped restore, settings returns to Finish, explicit exit')
+  pass('recorded stages, explicit Continue/Back, brightness save, settings return and explicit exit')
   await page.reload(); await screen('games'); await tap('Game options'); await tap('Setup')
   await page.getByText('Minimap Always On', { exact: true }).waitFor()
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full') } })
@@ -249,19 +299,21 @@ try {
   await tap('Invert vertical: Off')
   assert.equal(await indicator.innerText(), direction, 'Paused camera must not move when settings change')
   await tap('Resume preview'); assert.notEqual(await indicator.innerText(), direction)
-  await back(); await tap('Game options'); await tap('Setup')
-  for (const route of ['text','subtitles','brightness']) { await tap('Continue'); await screen(route); if (route === 'text') await idle() }
+  await back(); await tap('Game options'); await tap('Setup'); await screen('navigation'); await idle()
+  await tap('Continue'); await screen('text'); await idle(); await tap('Continue'); await screen('recorded')
+  await page.locator('main[data-screen="recorded"][data-stage="0"]').waitFor()
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
+  assert.equal(await page.getByRole('slider', { name:'App brightness' }).inputValue(), '0')
   await tap('Restore default')
-  const brightness = await page.locator('.sample').evaluate(el => {
-    let value = 1
-    for (let n = el; n; n = n.parentElement) {
-      for (const m of getComputedStyle(n).filter.matchAll(/brightness\(([\d.]+)\)/g)) value *= Number(m[1])
-    }
-    return value
-  })
-  assert(Math.abs(brightness - 1) < .001, 'Restored preview must not also inherit previous brightness')
-  await tap('Continue'); await tap('Finish'); await screen('games')
-  pass('paused camera and absolute brightness preview')
+  assert.equal(await page.locator('video[data-recorded]').evaluate(el => getComputedStyle(el).filter), 'brightness(1)',
+    'Restore default must map the saved zero brightness to full brightness exactly once')
+  await tap('Continue'); await page.locator('main[data-screen="recorded"][data-stage="1"]').waitFor()
+  assert.equal(JSON.parse(await stored(storageKey)).setup.brightness, 17)
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
+  await tap('Continue'); await page.locator('main[data-screen="recorded"][data-stage="2"]').waitFor()
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
+  await tap('Continue'); await screen('practice'); await button('Continue to Home').click(); await screen('games')
+  pass('paused camera and recorded app-brightness restore/save path')
   await page.evaluate(k => localStorage.setItem(k, '{bad'), storageKey)
   broken = 'ps5-startup.mp4'; await page.reload(); await screen('startup-error')
   broken = ''; await tap('Retry startup'); await screen('games'); await tap('Game options'); await tap('Setup'); await tap('Use for this session')
@@ -312,3 +364,4 @@ try {
   }), { errors, requests: requests.slice(-8) })
   throw error
 } finally { await browser.close() }
+}

@@ -1,4 +1,4 @@
-"""Offline Android v2.1 gate. Print one JSON report, including on failure."""
+"""Offline Android v2.2 gate. Print one JSON report, including on failure."""
 import hashlib
 import json
 import os
@@ -15,6 +15,7 @@ CERTIFICATE = 'c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51'
 WEB = 'assets/www/'
 WASM = 'crates/console-core/target/bindgen/console_core_bg.wasm'
 VIDEOS = {
+    'gta6-opening.mp4': 'b4d3e88d8e1e358a8ac19fdca6aaa018a5a21139bf10044b5401586d615e7848',
     'ps5-startup.mp4': 'f5d7cd1525398495a878169d32edbad3ed1802a4a85a11a3df92477abb1149c9',
     'transitions/loading.mp4': 'faf1ff225c2a72283278beb237a5a37b4547e5dc59df33ba320a622db8173850',
     'transitions/loading-page.mp4': 'ffb0d843591a0cbfe2b3a6a10f6ac65a5f9aa282a05cf45adacfa66b25e9ea93',
@@ -93,8 +94,8 @@ def inspect_android(apk, report):
     orientations = re.findall(r':screenOrientation\(0x0101001e\)=(\S+)', xml)
     report.update(package=package, versionCode=int(code), version=version,
                   permissions=permissions, screenOrientations=orientations)
-    if (package, version, code) != ('com.v4time.ps5emulator', '2.1', '13'):
-        errors.append('Expected com.v4time.ps5emulator v2.1 (versionCode 13)')
+    if (package, version, code) != ('com.v4time.ps5emulator', '2.2', '14'):
+        errors.append('Expected com.v4time.ps5emulator v2.2 (versionCode 14)')
     if permissions:
         errors.append('Compiled manifest must request no permissions')
     if (orientations != ['6'] or xml.count('E: activity ') != 1 or
@@ -109,8 +110,8 @@ def inspect_zip(apk, report):
     with ZipFile(apk) as archive:
         names = archive.namelist()
         videos = [name for name in names if name.lower().endswith('.mp4')]
-        if len(videos) != 14 or set(videos) != {WEB + name for name in VIDEOS}:
-            errors.append(f'Expected exactly 14 pinned MP4 paths, found {len(videos)} MP4 entries')
+        if len(videos) != 15 or set(videos) != {WEB + name for name in VIDEOS}:
+            errors.append(f'Expected exactly 15 pinned MP4 paths, found {len(videos)} MP4 entries')
         unique = len(set(names)) == len(names)
         if not unique:
             errors.append('Duplicate ZIP entry names')

@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
+import { validI32 } from '../src/live/console.js'
+
+assert.deepEqual([-1, 0, 1, 0x7fffffff].map(validI32), [true, true, true, true])
+assert.deepEqual([undefined, null, '1', 1.5, NaN, Infinity, -0x80000001, 0x80000000].map(validI32),
+  [false, false, false, false, false, false, false, false])
 
 const bindings = new URL('../crates/console-core/target/bindgen/console_core.js', import.meta.url)
 const file = new URL('console_core_bg.wasm', bindings)
@@ -27,7 +32,7 @@ async function launch(record = defaults) {
   assert.equal(get(26), -1)
 
   const prefs = (start = 10) => defaults.map((_, i) => get(start + (i < 6 ? i : i + 14)))
-  const snapshot = () => Array.from({ length: 64 }, (_, field) => get(field))
+  const snapshot = () => Array.from({ length: 68 }, (_, field) => get(field))
   function act(action, value = 0, route) {
     assert.equal(send(action, value), 0, `action ${action}(${value})`)
     if (route !== undefined) assert.equal(get(0), route)
@@ -116,71 +121,78 @@ async function games(record) {
   assert.equal(send(0, 0), 1)
 }
 
-// Setup drafts, save authorization, stale acknowledgements, and backwards review.
+// Setup drafts, save authorization, stale acknowledgements, and stage history.
 {
   const { get, boot, prefs, act, reject, save, finish } = await games()
-  act(14, 15, 15)
-  act(5, 0, 3)
+  act(14, 15, 15); act(5, 0, 3)
   const applied = [...defaults]
-  for (const [i, next] of [4, 5, 6, 9].entries()) {
-    assert.equal(get(4), defaults[i])
-    act(9, 0)
-    reject(6)
-    reject(9, -1)
-    reject(9, maxima[i] + 1)
-    act(9, maxima[i])
-    reject(7)
-    act(6)
-    if (i < 2) finish([4, 11][i])
-    assert.equal(get(4), maxima[i] - 1)
-    act(7)
-    if (i < 2) finish([3, 10][i])
-    assert.equal(get(4), maxima[i])
-    assert.deepEqual(prefs(), applied)
-    applied[i] = maxima[i]
-    reject(13)
-    const token = save(8, 0, applied)
-    assert.equal(boot(new Int32Array(maxima)), -1)
-    reject(0)
-    reject(8)
-    reject(10, token + 1)
-    reject(13)
-    act(11, token, 3 + i)
-    assert.equal(get(3), 2)
-    assert.equal(get(4), maxima[i])
-    assert.equal(get(20), -1)
-    reject(9, 0)
-    reject(10, token)
-    const retry = save(12, 0, applied)
-    reject(10, token)
-    reject(11, token)
-    act(10, retry, next)
-    assert.equal(get(3), 0)
-    assert.deepEqual(prefs(), applied)
-    reject(10, retry)
-    if (i === 0) {
-      finish(5)
-      act(7)
-      finish(6)
-      act(0, 0, 3)
-      assert.equal(get(4), 2)
-      act(10, save(8, 0, applied), 4)
-      finish(5)
-      assert.equal(get(4), 0)
-    }
-  }
-  act(14, 12, 12)
-  assert.equal(get(9), 9)
-  act(11, save(22, 9, applied.with(3, 9)))
-  act(0, 0, 12)
-  assert.equal(get(3), 0)
+  assert.equal(get(4), 0)
+  reject(9, -1); reject(9, 3)
+  act(9, 2); applied[0] = 2
+  const nav = save(8, 0, applied)
+  assert.equal(boot(new Int32Array(maxima)), -1)
+  reject(0); reject(8); reject(10, nav + 1); reject(13)
+  act(11, nav, 3)
+  assert.deepEqual([get(0), get(3), get(4)], [3, 2, 2])
+  reject(10, nav)
+  const navRetry = save(12, 0, applied)
+  reject(10, nav); reject(11, nav)
+  act(10, navRetry, 4)
+  assert.equal(get(0), 4)
+  finish(5)
+
+  assert.equal(get(4), 0)
+  reject(9, -1); reject(9, 4)
+  act(9, 3); applied[1] = 3
+  act(10, save(8, 0, applied), 20)
+  assert.deepEqual([get(0), get(66), get(4), get(3)], [20, 0, 17, 0])
   assert.deepEqual(prefs(), applied)
-  act(0, 0, 9)
-  act(0, 0, 6)
-  assert.equal(get(4), 30)
-  act(10, save(8, 0, applied), 9)
-  act(8, 0, 1)
-  assert.deepEqual((await games(applied)).prefs(), applied)
+  reject(14, 5); reject(14, 6); reject(14, 9); reject(21, 3)
+  reject(39, 1); reject(40, 0); reject(8); reject(13)
+
+  act(9, 30)
+  reject(9, -1); reject(9, 31)
+  const brightness = applied.with(3, 30)
+  const first = save(39, 0, brightness)
+  assert.deepEqual(prefs(), applied)
+  assert.deepEqual([get(0), get(66), get(4), get(23)], [20, 0, 30, 30])
+  reject(0); reject(8); reject(9, 17); reject(13); reject(39)
+  act(11, first)
+  assert.deepEqual([get(0), get(66), get(3), get(4)], [20, 0, 2, 30])
+  const retry = save(12, 0, brightness)
+  reject(10, first)
+  act(10, retry)
+  assert.deepEqual([get(0), get(66), get(3), get(4)], [20, 1, 0, -1])
+  assert.deepEqual(prefs(), brightness)
+  reject(10, retry)
+  act(0, 0, 20)
+  assert.deepEqual([get(0), get(66), get(4)], [20, 0, 30])
+  act(0, 0, 4)
+  assert.deepEqual([get(0), get(4)], [4, 3])
+  act(0, 0, 3)
+  assert.deepEqual([get(0), get(4)], [3, 2])
+  act(0, 0, 1)
+  assert.equal(get(0), 1)
+  assert.deepEqual((await games(brightness)).prefs(), brightness)
+}
+
+// Back after a failed recorded brightness save returns to Text without applying
+// the draft, and acknowledgements from the dismissed save stay retired.
+{
+  const { get, act, reject, save, finish, prefs } = await games()
+  act(14, 15, 15); act(5, 0, 3)
+  act(10, save(8, 0, defaults), 4); finish(5)
+  act(10, save(8, 0, defaults), 20)
+  act(9, 23)
+  const token = save(39, 0, defaults.with(3, 23))
+  act(11, token)
+  assert.deepEqual([get(0), get(66), get(3), get(4)], [20, 0, 2, 23])
+  act(0, 0, 4)
+  assert.deepEqual([get(0), get(3), get(4), get(13)], [4, 0, 0, 17])
+  assert.deepEqual(prefs(), defaults)
+  reject(10, token); reject(11, token)
+  act(0, 0, 3)
+  assert.equal(get(0), 3)
 }
 
 // A failed save can be cancelled or explicitly applied without any further writes.
@@ -209,18 +221,20 @@ async function games(record) {
   assert.equal(get(10), 1)
   assert.equal(get(3), 3)
   reject(8)
-  act(13, 0, 5)
-  act(0, 0, 4)
-  act(0, 0, 3)
-  assert.equal(get(4), 1)
-  act(0, 0, 1)
+  act(13, 0, 20)
+  assert.deepEqual([get(0), get(66), get(3), get(4)], [20, 0, 3, 17])
+  act(13, 0, 20)
+  assert.deepEqual([get(0), get(66), get(4)], [20, 1, -1])
+  act(39, 0, 20); act(39, 0, 21)
+  assert.equal(get(0), 21)
+  act(8, 0, 1)
   act(14, 12)
   act(22, 14)
   assert.equal(get(13), 14)
   assert.equal(get(3), 3)
 }
 
-// Session-only choice after a Settings failure also controls the next opening.
+// Session-only Settings choices and recorded progression do not persist.
 {
   const { get, act, reject, save, play, finish } = await games()
   act(14, 12)
@@ -234,7 +248,8 @@ async function games(record) {
   act(2, get(1), 3)
   assert.equal(get(4), 2)
   act(13, 0, 4); finish(5)
-  for (const route of [5, 6, 9]) act(13, 0, route)
+  act(13, 0, 20); act(13, 0, 20); act(39, 0, 20); act(39, 0, 21)
+  assert.equal(get(0), 21)
   act(8, 0, 1)
   assert.equal(get(3), 3)
 }
@@ -260,7 +275,7 @@ for (const malformed of [[], [-1], maxima.slice(0,12), [...maxima,0]]) {
 }
 
 // Every settings group is independent; reset-all also changes future navigation drafts.
-for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 7], [8, 9, 12], [0]].entries()) {
+for (const [tab, fields] of [[4], [4], [4], [3], [1, 10, 11], [5], null, [6, 7], [8, 9, 12], [0]].entries()) {
   const initial = maxima.with(6, 33)
   const { get, prefs, act, reject, save, play } = await games(initial)
   act(14, 12)
@@ -282,8 +297,9 @@ for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 
   reject(26)
   act(10, save(12, 0, reset), 12)
   assert.deepEqual(prefs(), reset)
-  act(10, save(26, 0, defaults), 12)
-  assert.deepEqual(prefs(), defaults)
+  const resetAll = defaults.with(2, initial[2])
+  act(10, save(26, 0, resetAll), 12)
+  assert.deepEqual(prefs(), resetAll)
   for (const i of fields) {
     const action = i < 6 ? 19 + i : 24 + i
     reject(action, -1)
@@ -300,7 +316,7 @@ for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 
 {
   const { act, reject, play } = await games()
   for (const action of [-1, 5, 8, 15, 19, 25, 26, 27]) reject(action)
-  for (const invalid of [-1, 1, 3, 9, 19]) reject(14, invalid)
+  for (const invalid of [-1, 1, 3, 5, 6, 9, 19, 20, 21]) reject(14, invalid)
   for (let panel = 10; panel <= 18; panel++) {
     act(14, panel, panel)
     reject(14, 13)
@@ -339,7 +355,8 @@ for (const [tab, fields] of [[4], [4], [4], [3], [1, 2, 10, 11], [5], null, [6, 
   act(10,save(8,0,defaults),4); finish(5)
   step(6,7,0,1); step(8,7,1,2); step(10,7,2,3)
   step(11,6,3,2); step(9,6,2,1); step(7,6,1,0)
-  act(10,save(8,0,defaults),5); act(0,0,4); assert.equal(get(60),0)
+  act(10,save(8,0,defaults),20); assert.equal(get(66),0)
+  act(0,0,4); assert.equal(get(60),0)
 }
 for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
   const { act, get, save } = await games(prefs)
@@ -425,4 +442,68 @@ for (const prefs of [defaults.with(1,2), defaults.with(8,1)]) {
   assert.equal(api.player_count(),3)
   act(14,13); act(37,0,14); act(0,0,13)
 }
-console.log('Live console Wasm: launch, 11 motions, media, setup, 13 preferences, storage, panels, catalog and profiles passed')
+// Recorded setup exposes explicit stage/history transitions and a separate
+// practice-pad state. These cases were captured red against the pinned 2.1 Wasm.
+{
+  const { act, reject, get, save, prefs, finish } = await games()
+  act(14, 15, 15)
+  act(5, 0, 3)
+  act(10, save(8, 0, defaults), 4)
+  finish(5)
+  act(10, save(8, 0, defaults), 20)
+  assert.deepEqual([get(0), get(66), get(4), get(3)], [20, 0, 17, 0])
+
+  act(9, 30)
+  reject(9, -1); reject(9, 31)
+  reject(39, 1); reject(40, 0); reject(8)
+  const changed = defaults.with(3, 30)
+  const first = save(39, 0, changed)
+  assert.deepEqual(prefs(), defaults)
+  reject(0); reject(8); reject(9, 17); reject(13); reject(39)
+  act(11, first)
+  assert.deepEqual([get(0), get(66), get(3), get(4)], [20, 0, 2, 30])
+  const retry = save(12, 0, changed)
+  reject(10, first)
+  act(10, retry)
+  assert.deepEqual([get(0), get(66), get(3), get(4), prefs()[3]], [20, 1, 0, -1, 30])
+  reject(10, retry)
+
+  act(0, 0, 20)
+  assert.deepEqual([get(0), get(66), get(4)], [20, 0, 30])
+  act(0, 0, 4)
+  assert.deepEqual([get(0), get(4)], [4, 0])
+  act(0, 0, 3)
+  assert.deepEqual([get(0), get(4)], [3, 0])
+  act(0, 0, 1)
+  assert.equal(get(0), 1)
+}
+
+{
+  const { act, reject, get, save, finish } = await games()
+  act(14, 15, 15); act(5, 0, 3)
+  act(10, save(8, 0, defaults), 4)
+  finish(5)
+  act(10, save(8, 0, defaults), 20)
+  act(10, save(39, 0, defaults), 20)
+  assert.deepEqual([get(0), get(66), get(3), get(4)], [20, 1, 0, -1])
+  act(39, 0, 20)
+  assert.deepEqual([get(0), get(66), get(4)], [20, 2, -1])
+  reject(9, 18); reject(39, 1); reject(40, 0)
+  act(39, 0, 21)
+  assert.deepEqual([get(0), get(64), get(65), get(4)], [21, 0, -1, -1])
+  for (const [input, context] of [[0,4],[1,0],[2,1],[3,0],[4,0]]) {
+    act(40, input)
+    assert.deepEqual([get(64), get(65)], [context, input])
+  }
+  act(40, 7); assert.deepEqual([get(67), get(7)], [1, 0])
+  reject(40, -1); reject(40, 0); reject(40, 4); reject(40, 6); reject(40, 8)
+  reject(40, 16); reject(40, 17); reject(40, 18); reject(40, 0x7fffffff)
+  act(40, 7); assert.deepEqual([get(67), get(7)], [0, 0])
+  act(40, 4); assert.equal(get(0), 21)
+  act(40, 5); assert.equal(get(0), 20); assert.equal(get(66), 2)
+  act(0, 0, 20); assert.deepEqual([get(0), get(66)], [20, 1])
+  act(0, 0, 20); assert.deepEqual([get(0), get(66)], [20, 0])
+  act(0, 0, 4); act(0, 0, 3); act(0, 0, 1)
+}
+
+console.log('Live console Wasm: launch, 11 motions, media, recorded stages, pad, preferences, storage and profiles passed')

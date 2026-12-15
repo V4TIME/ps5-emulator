@@ -5,6 +5,7 @@ export async function checkControls(page) {
   const click = name => button(name).click()
   const pressed = async name => assert.equal(await button(name).getAttribute('aria-pressed'), 'true', name)
   const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('v4time-console-v3')).setup)
+  const dormantSubtitleSize = (await prefs()).subtitleSize
   const players = () => page.evaluate(() => JSON.parse(localStorage.getItem('v4time-local-players-v2')))
   const follow = page.locator('.floating-follow')
   const href = 'https://www.instagram.com/anandhan.apk?cnvx=Nm1vM3Zwc3JwMm0z'
@@ -67,7 +68,13 @@ export async function checkControls(page) {
   await query.fill('gTa 6'); await click(title); await click('Add to favorites'); await button('Remove from favorites').waitFor()
   await click('Play Game'); await click('Cancel'); await heading(title); await click('Back')
   assert.equal(await query.inputValue(), 'gTa 6', 'Keep the search after canceling a launch from Details')
-  await query.fill('Opening'); await click('Opening'); await click('Close')
+  await query.fill('Opening'); await click('Opening')
+  const close = page.locator('.playback .close'), followBounds = await follow.boundingBox()
+  const closeBounds = await close.boundingBox()
+  assert(followBounds && closeBounds && (closeBounds.right <= followBounds.x || followBounds.x + followBounds.width <= closeBounds.x ||
+    closeBounds.bottom <= followBounds.y || followBounds.y + followBounds.height <= closeBounds.y),
+  'Replay Close must not overlap the persistent Follow control')
+  await click('Close')
   assert.equal(await query.inputValue(), 'Opening', 'Keep the search after closing a video')
   await query.fill('minecraft'); await click('Minecraft'); await heading('Minecraft')
   assert.equal(await button('Play Game').count(), 0)
@@ -161,8 +168,10 @@ export async function checkControls(page) {
   await click('Restore defaults'); await button('× Run').waitFor()
   assert.equal((await prefs()).brightness, 30, 'Group reset must preserve Display')
   await click('Next scheme'); await click('UI'); await pressed('UI')
-  await click('Next text size'); await click('Next captions')
-  await page.getByText('Welcome to Vice City.').waitFor()
+  await click('Next text size'); await click('Next caption shade')
+  await page.getByText('Sample text').waitFor()
+  assert.equal(await page.getByRole('button', { name: /captions/i }).count(), 0, 'Subtitle-size UI is retired')
+  assert.equal((await prefs()).subtitleSize, dormantSubtitleSize, 'Dormant subtitleSize round-trips unchanged')
   await click('R1'); await pressed('Camera')
   await click('Up'); assert.equal(await preview.textContent(), 'Up')
   await click('Invert vertical: Off'); await pressed('Invert vertical: On')
@@ -175,7 +184,7 @@ export async function checkControls(page) {
   assert.deepEqual(await prefs(), edited)
   await click('Reset all'); await click('Confirm reset')
   await button('Invert vertical: Off').waitFor()
-  assert.deepEqual(await prefs(), { navigation: 0, textSize: 0, subtitleSize: 0, brightness: 17, scheme: 0, invert: 0,
+  assert.deepEqual(await prefs(), { navigation: 0, textSize: 0, subtitleSize: dormantSubtitleSize, brightness: 17, scheme: 0, invert: 0,
     volume:100, mute:0, reduceMotion:0, contrast:0, clock12:0, captionShade:1, focusBold:0 })
   await click('Display'); assert.equal(await slider.inputValue(), '17')
   await click('Back')

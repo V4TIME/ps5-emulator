@@ -38,15 +38,16 @@ header,footer,.row,.brightness,.choice{display:flex;align-items:center;gap:var(-
 .follow img{height:clamp(22px,3.7vh,35px);width:auto}
 .follow span{background:linear-gradient(100deg,#ffe296,#ffacc4,#e3c7ff);background-clip:text;-webkit-background-clip:text;color:transparent;font-weight:700}
 .floating-follow{
-  position:absolute;z-index:4;right:calc(var(--safe-right) + 6px);top:50%;transform:translateY(-50%);
-  flex-direction:column;gap:5px;padding:8px 4px;min-width:0;width:62px;border-radius:16px;
+  position:absolute;z-index:4;right:calc(var(--safe-right) + 8px);top:calc(var(--safe-top) + 8px);
+  flex-direction:column;gap:4px;padding:5px 3px;min-width:64px;min-height:64px;width:64px;height:64px;border-radius:16px;
   background:#05050adb;font-size:11px;white-space:normal;text-align:center;letter-spacing:.01em;line-height:1.28
 }
 .floating-follow img{height:clamp(24px,5.4vh,32px)}
 .floating-follow span{max-width:100%}
-.floating-follow:active{transform:translateY(-50%) scale(.96)}
+.floating-follow:active{transform:scale(.96)}
 .center,.playback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em;background:black;position:absolute;inset:0}
 .playback[aria-busy=true] video{opacity:0}
+.playback .close{top:auto;right:auto;bottom:calc(var(--safe-bottom) + 12px);left:calc(var(--safe-left) + 12px)}
 video{display:block;background:#000;width:100%;height:100%;object-fit:contain;object-position:50% 50%}
 .playback video{position:absolute;inset:0}
 .center,.recovery{padding-inline:calc(var(--safe-left) + 12px) calc(var(--safe-right) + 76px)}
@@ -113,6 +114,10 @@ footer button{min-width:7em}
 .compass b{color:#ff92b7}
 .caption{bottom:7%}
 .sample-text{top:14%;white-space:normal;min-width:65%;max-width:96%}
+.sample-caption{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);padding:.3em .8em;border-radius:.3em;background:#0e1026d9;text-align:center;white-space:nowrap}
+.sample-caption[data-shade="0"]{background:transparent}
+.sample-caption[data-shade="1"]{background:#111327ad}
+.sample-caption[data-shade="2"]{background:black}
 .settings{padding:3.5vh 5%;gap:2vh}
 .settings.console-settings{animation:arrive .21s ease-out}
 .settings-body{gap:3vw}

@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { CHOICE_CLIPS, OPENING_CLIPS } from './src/system/recording.js'
+import { CHOICE_CLIPS, OPENING_CLIPS, RECORDING } from './src/system/recording.js'
 
 // The GitHub Pages build keeps the repository subpath. The Android build uses
 // relative URLs because the same bundle is served from inside the APK.
@@ -30,7 +30,7 @@ function consoleCore() {
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'console.wasm', source: bytes })
       const setup = Object.values(CHOICE_CLIPS).flat(2).map(name => `transitions/${name}`)
-      for (const fileName of ['ps5-startup.mp4', ...OPENING_CLIPS, ...setup, 'transitions/text-page.mp4',
+      for (const fileName of ['ps5-startup.mp4', ...OPENING_CLIPS, ...setup, 'transitions/text-page.mp4', RECORDING,
         'instagram-logo.png', 'gta6-logo.png', 'site.webmanifest', 'favicon-32.png', 'favicon-64.png',
         'apple-touch-icon.png', 'icon-192.png', 'icon-512.png']) {
         this.emitFile({ type: 'asset', fileName, source: readFileSync(`public/${fileName}`) })

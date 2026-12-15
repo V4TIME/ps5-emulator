@@ -25,6 +25,8 @@ const OPTIONS: i32 = 15;
 const ARTWORK: i32 = 17;
 const PLAYER: i32 = 18;
 const CONNECTING: i32 = 19;
+const RECORDED: i32 = 20;
+const PRACTICE: i32 = 21;
 
 // navigation, text, subtitles, brightness, scheme, invert, volume, mute,
 // reduced motion, contrast, 12-hour clock, caption shade, bold focus
@@ -48,6 +50,10 @@ struct Live {
     binding: i32,
     paused: bool,
     practice: i32,
+    stage: i32,
+    pad_context: i32,
+    pad_action: i32,
+    pad_paused: bool,
     operation: Option<(i32, Operation)>,
     game: i32,
     expanded: bool,
@@ -73,6 +79,10 @@ impl Live {
             binding: 0,
             paused: false,
             practice: 0,
+            stage: 0,
+            pad_context: 0,
+            pad_action: -1,
+            pad_paused: false,
             operation: None,
             game: 0,
             expanded: false,
@@ -95,7 +105,8 @@ impl Live {
     fn current_draft(&self) -> Result<i32, Rejected> {
         match (self.page, self.console.view().screen) {
             (NAVIGATION, Screen::Navigation { draft }) => Ok(draft as i32),
-            (TEXT..=BRIGHTNESS, _) => Ok(self.draft),
+            (TEXT, _) => Ok(self.draft),
+            (RECORDED, _) if self.stage == 0 => Ok(self.draft),
             _ => Err(Rejected),
         }
     }
@@ -117,6 +128,7 @@ impl Live {
             (7, _) => self.paused.into(),
             (8, _) => self.practice,
             (9, _) if self.page == SETTINGS && self.parent == FINISH => FINISH,
+            (9, _) if self.page == SETTINGS && self.parent == RECORDED => RECORDED,
             (9, _) => 0,
             (10..=15, _) => self.applied[(field - 10) as usize],
             (20..=25, Saving { .. }) => self.pending[(field - 20) as usize],
@@ -129,6 +141,10 @@ impl Live {
             (61, _) => self.operation.as_ref().map_or(0, |(id, _)| *id),
             (62, _) => self.game,
             (63, _) => self.expanded.into(),
+            (64, _) if self.page == PRACTICE => self.pad_context,
+            (65, _) if self.page == PRACTICE => self.pad_action,
+            (66, _) if self.page == RECORDED => self.stage,
+            (67, _) if self.page == PRACTICE => self.pad_paused.into(),
             _ => -1,
         }
     }
@@ -140,12 +156,35 @@ impl Live {
                 self.expanded = false;
                 self.console.phase = Phase::Editing(self.console.applied);
             }
-            TEXT..=BRIGHTNESS => self.draft = self.applied[(page - NAVIGATION) as usize],
+            TEXT => self.draft = self.applied[1],
             SETTINGS => {
-                self.tab = 6;
-                self.binding = 0;
-                self.practice = 0;
+                self.tab = if self.parent == RECORDED && self.stage == 2 { 0 } else { 6 };
             }
+            _ => {}
+        }
+    }
+
+    fn enter_recorded(&mut self, stage: i32) {
+        self.page = RECORDED;
+        self.stage = stage;
+        if stage == 0 {
+            self.draft = self.applied[3];
+            self.pad_context = 0;
+            self.pad_action = -1;
+            self.pad_paused = false;
+        } else {
+            self.draft = -1;
+        }
+    }
+
+    fn back_setup(&mut self) {
+        match self.page {
+            NAVIGATION => { self.page = GAMES; self.console.phase = Phase::Games; },
+            TEXT => self.enter(NAVIGATION),
+            RECORDED if self.stage == 0 => self.enter(TEXT),
+            RECORDED if self.stage == 1 => self.enter_recorded(0),
+            RECORDED if self.stage == 2 => self.enter_recorded(1),
+            PRACTICE => self.enter_recorded(2),
             _ => {}
         }
     }
@@ -153,8 +192,16 @@ impl Live {
     fn back(&mut self) -> Result<i32, Rejected> {
         match self.route() {
             GAMES if self.expanded => self.expanded = false,
-            TEXT..=BRIGHTNESS => self.enter(self.page - 1),
-            FINISH => self.enter(BRIGHTNESS),
+            NAVIGATION => {
+                self.console.dispatch(Action::Back)?;
+                self.page = GAMES;
+                self.parent = GAMES;
+            }
+            TEXT | RECORDED | PRACTICE => self.back_setup(),
+            SETTINGS if self.parent != GAMES => {
+                self.page = self.parent;
+                self.parent = GAMES;
+            }
             MEDIA..=PLAYER => {
                 self.paused = false;
                 self.page = self.parent;
@@ -185,7 +232,8 @@ impl Live {
                     let _ = self.begin(Operation::Motion { clip: 5, target: 0 });
                 }
             }
-            TEXT..BRIGHTNESS => self.enter(self.page + 1),
+            TEXT => self.enter_recorded(0),
+            RECORDED if self.stage == 0 => self.enter_recorded(1),
             _ => {} // Immediate settings edits stay on the selected tab.
         }
     }
@@ -218,8 +266,8 @@ impl Live {
         }
         match result {
             SaveSucceeded(_) | UseForSession => self.apply(self.pending),
-            Back if self.page == NAVIGATION => self.page = GAMES,
-            Back if self.page != SETTINGS => self.enter(self.page - 1),
+            Back if self.page == PRACTICE || self.page == SETTINGS => {}
+            Back => self.back_setup(),
             _ => {}
         }
         Ok(0)
@@ -228,7 +276,7 @@ impl Live {
     fn settings(&mut self, action: i32, value: i32) -> Result<i32, Rejected> {
         let mut record = self.applied;
         match action {
-            19..=24 | 30..=36 => {
+            19 | 20 | 22..=24 | 30..=36 => {
                 let index = if action < 25 { action - 19 } else { action - 24 } as usize;
                 if !(0..=MAX[index]).contains(&value) {
                     return Err(Rejected);
@@ -239,7 +287,7 @@ impl Live {
                 let fields: &[usize] = match self.tab {
                     0..=2 => &[4],
                     3 => &[3],
-                    4 => &[1, 2, 10, 11],
+                    4 => &[1, 10, 11],
                     5 => &[5],
                     7 => &[6, 7],
                     8 => &[8, 9, 12],
@@ -250,7 +298,10 @@ impl Live {
                     record[field] = DEFAULTS[field];
                 }
             }
-            26 if self.tab != 6 => record = DEFAULTS,
+            26 if self.tab != 6 => {
+                record = DEFAULTS;
+                record[2] = self.applied[2];
+            }
             _ => return Err(Rejected),
         }
         self.submit(record)
@@ -282,7 +333,7 @@ impl Live {
 
     fn send(&mut self, action: i32, value: i32) -> Result<i32, Rejected> {
         use Action::*;
-        if value != 0 && !matches!(action, 2 | 3 | 9..=11 | 14..=16 | 18..=24 | 27 | 28 | 30..=38) {
+        if value != 0 && !matches!(action, 2 | 3 | 9..=11 | 14..=16 | 18..=24 | 27 | 28 | 30..=38 | 40) {
             return Err(Rejected);
         }
         if let Some((id, operation)) = &self.operation {
@@ -335,30 +386,71 @@ impl Live {
             (NAVIGATION, 9) => {
                 self.console.phase = Phase::Editing(Choice::decode(value).ok_or(Rejected)?);
             }
-            (TEXT..=BRIGHTNESS, 6 | 7 | 9) => {
+            (TEXT, 6 | 7 | 9) | (RECORDED, 9) if self.page != RECORDED || self.stage == 0 => {
                 let draft = match action {
                     6 => self.draft - 1,
                     7 => self.draft + 1,
                     _ => value,
                 };
-                if !(0..=MAX[(self.page - NAVIGATION) as usize]).contains(&draft) {
+                let max = if self.page == RECORDED { MAX[3] } else { MAX[1] };
+                if !(0..=max).contains(&draft) {
                     return Err(Rejected);
                 }
                 self.draft = draft;
             }
-            (NAVIGATION..=BRIGHTNESS, 8 | 13) if self.console.session_only == (action == 13) => {
+            (NAVIGATION | TEXT, 8 | 13) if self.console.session_only == (action == 13) => {
                 let mut record = self.applied;
-                record[(self.page - NAVIGATION) as usize] = self.current_draft()?;
+                record[if self.page == NAVIGATION { 0 } else { 1 }] = self.current_draft()?;
                 return self.submit(record);
             }
-            (FINISH, 8) => self.enter(GAMES),
+            (RECORDED, 13) if self.stage == 0 && self.console.session_only => {
+                let mut record = self.applied;
+                record[3] = self.current_draft()?;
+                return self.submit(record);
+            }
+            (RECORDED, 39) if (0..=2).contains(&self.stage) => {
+                match self.stage {
+                    0 if !self.console.session_only => {
+                        let mut record = self.applied;
+                        record[3] = self.current_draft()?;
+                        return self.submit(record);
+                    }
+                    0 => return Err(Rejected),
+                    1 => self.enter_recorded(2),
+                    2 => self.page = PRACTICE,
+                    _ => unreachable!(),
+                }
+            }
+            (PRACTICE, 8) => {
+                self.page = GAMES;
+                self.parent = GAMES;
+                self.pad_paused = false;
+                self.console.phase = Phase::Games;
+            }
+            (PRACTICE, 40) if (0..=7).contains(&value) => {
+                if self.pad_paused && !matches!(value, 5 | 7) { return Err(Rejected); }
+                self.pad_action = value;
+                match value {
+                    0 | 3 => self.pad_context = (self.pad_context + 4) % 5,
+                    1 | 2 => self.pad_context = (self.pad_context + 1) % 5,
+                    5 => self.back_setup(),
+                    6 => {
+                        let mut record = self.applied;
+                        record[4] = 1 - record[4];
+                        return self.submit(record);
+                    }
+                    7 => self.pad_paused = !self.pad_paused,
+                    _ => {}
+                }
+            }
+            (PRACTICE, 40) => return Err(Rejected),
             (page, 14) => {
                 match (page, value) {
                     (GAMES, MEDIA..=PLAYER)
                     | (OPTIONS, ARTWORK)
                     | (OPTIONS | SEARCH, DETAILS | PLAYER)
                     | (MEDIA, PLAYER)
-                    | (FINISH, SETTINGS) => {}
+                    | (RECORDED, SETTINGS) if page != RECORDED || self.stage == 2 => {}
                     _ => return Err(Rejected),
                 }
                 self.parent = page;

@@ -5,17 +5,20 @@ import init, {
 } from '../../crates/console-core/target/bindgen/console_core.js'
 
 // Route, field and action IDs are shared with crates/console-core/src/live.rs.
-const routes = ['startup', 'games', 'opening', 'navigation', 'text', 'subtitles', 'brightness',
-  'startup-error', 'opening-error', 'finish', 'media', 'search', 'settings', 'profile', 'details',
-  'options', 'roster', 'artwork', 'player', 'connecting']
+const routes = ['startup', 'games', 'opening', 'navigation', 'text', null, null,
+  'startup-error', 'opening-error', null, 'media', 'search', 'settings', 'profile', 'details',
+  'options', 'roster', 'artwork', 'player', 'connecting', 'recorded', 'practice']
 const extra = ['volume', 'mute', 'reduceMotion', 'contrast', 'clock12', 'captionShade', 'focusBold']
 const actions = ['back', 'play', 'ended', 'failed', 'retryMedia', 'setup', 'prev', 'next', 'continue',
   'draft', 'saved', 'unsaved', 'retry', 'session', 'open', 'tab', 'context', 'pause', 'input',
   'nav', 'text', 'subs', 'brightness', 'scheme', 'invert', 'resetGroup', 'resetAll',
-  'connected', 'motionDone', null, ...extra, 'game', 'expand']
+  'connected', 'motionDone', null, ...extra, 'game', 'expand', 'recordedNext', 'virtualInput']
+actions[21] = null
 const key = 'v4time-console-v3'
 const fields = ['navigation', 'textSize', 'subtitleSize', 'brightness', 'scheme', 'invert', ...extra]
 const defaults = [0, 0, 0, 17, 0, 0, 100, 0, 0, 0, 0, 1, 0]
+
+export const validI32 = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff
 
 function restore() {
   try {
@@ -160,8 +163,9 @@ export async function startConsole() {
   const catalog = library()
   const listeners = new Set()
   const prefs = offset => Object.fromEntries(fields.map((name, i) => [name, get(offset + (i < 6 ? i : i + 14))]))
-  const read = () => ({ route: routes[get(0)], mediaId: get(1), save: get(3), draft: get(4),
+  const read = () => ({ route: routes[get(0)], mediaId: get(1), save: get(3), draft: get(4), stage: get(66), parent: get(9),
     tab: get(5), context: get(6), paused: Boolean(get(7)), input: get(8), prefs: prefs(10),
+    padContext: get(64), padAction: get(65), padPaused: get(67) === 1,
     motion: get(60), operation: get(61), game: get(62), expanded: Boolean(get(63)), players: catalog.players })
   let view = read()
   if (view.route !== 'startup') throw new Error('Unable to initialize console')
@@ -174,9 +178,18 @@ export async function startConsole() {
     notify()
     return true
   }
-  function dispatch(action, value = 0, owner = view) {
+  function dispatch(action, value, owner = view) {
     if (owner !== view) return 'handled'
-    const effect = send(actions.indexOf(action), action === 'open' ? routes.indexOf(value) : value)
+    let payload
+    if (action === 'open') {
+      payload = routes.indexOf(value)
+      if (payload < 0) return 'handled'
+    } else {
+      if (action === 'virtualInput' && value === undefined) return 'handled'
+      payload = value === undefined ? 0 : value
+      if (!validI32(payload)) return 'handled'
+    }
+    const effect = send(actions.indexOf(action), payload)
     if (effect === 1) return 'exit'
     if (effect < 0) return 'handled'
     if (effect === 2) {

@@ -4,6 +4,12 @@ export const HOME_SIZE = [1280, 751]
 export const OPENING_CLIPS = ['transitions/loading.mp4', 'transitions/loading-page.mp4']
 // The original recording still supplies only the later setup pages.
 export const RECORDING = 'gta6-opening.mp4'
+export const RECORDING_DURATION = 82.415656
+export const RECORDED_STAGES = [
+  { label: 'Brightness', start: 65.8, hold: 74.6 },
+  { label: 'Finish', start: 75, hold: 78.2 },
+  { label: 'Controller', start: 79.2, hold: RECORDING_DURATION },
+]
 export const CHOICE_CLIPS = {
   navigation: [
     ['navigation-dynamic-to-compass.mp4', 'navigation-compass-to-dynamic.mp4'],

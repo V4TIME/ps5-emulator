@@ -5,14 +5,7 @@ import './settings.css'
 
 const navigation = ['Minimap (Dynamic)', 'Minimap & Compass (Dynamic)', 'Minimap Always On']
 const textSizes = ['Small', 'Medium', 'Large', 'X Large']
-const captions = ['Off', 'Small', 'Medium', 'Large']
-export const setupTitles = { navigation: 'Navigation experience', text: 'Interface text', subtitles: 'Subtitles', brightness: 'Brightness', finish: 'Ready to go' }
-const pages = Object.keys(setupTitles)
-const tips = {
-  subtitles: 'Preview dialogue captions. Text recorded in a video cannot be changed.',
-  brightness: 'Adjust the picture in the app. Your phone’s brightness stays the same.',
-  finish: 'Review your choices or fine-tune them in Settings.',
-}
+export const setupTitles = { navigation: 'Navigation experience', text: 'Interface text' }
 
 function Choice({ options, value, change, label = 'choice' }) {
   return <div className="choice">
@@ -29,7 +22,7 @@ function Brightness({ value, change }) {
     <output>{value}</output></div>
 }
 
-function Sample({ nav, text, subs, brightness, shade }) {
+function Sample({ nav, text, brightness, shade }) {
   return <div className="sample" style={{ '--light': brightness == null ? 1 : light(brightness) }}>
     {nav != null && <><div className={`map ${nav < 2 ? 'dynamic' : ''}`} aria-label="Minimap preview">
       <svg viewBox="0 0 200 120" aria-hidden="true"><path d="M-5 55L74 42L90 3L150 -5M70 125L85 65L82 22M-5 88L102 66L160 72L210 40M15 -5L39 50L50 120M124 0L130 75L178 125M150 120L142 85L210 78" stroke="#e5eaf0" strokeWidth="4" fill="none"/>
@@ -37,44 +30,25 @@ function Sample({ nav, text, subs, brightness, shade }) {
         <path d="M100 52L112 80L100 73L88 80Z" stroke="#182a41" strokeWidth="2" fill="white"/></svg></div>
       {nav === 1 && <div className="compass">NW　 ·　 <b>N</b>　 ·　 NE</div>}</>}
     {text != null && <strong className="sample-text" style={{fontSize: `max(${14 + text*2}px,${[3,3.8,4.5,5.3][text]}vh)`}}>Grand Theft Auto VI</strong>}
-    {(subs > 0 || text != null) && <span className="caption" data-shade={shade}
-      style={{fontSize: `max(${12 + subs*2}px,${[0,3.1,3.8,4.5][subs]}vh)`}}>
-      {subs ? 'Welcome to Vice City.' : 'Subtitles off'}</span>}
+    {text != null && <span className="sample-caption" data-shade={shade}>Sample text</span>}
   </div>
 }
 
 export const light = level => 0.65 + level * 0.35 / 17
 
 export function Setup({ view, send }) {
-  const { route, draft, prefs, save } = view
+  const { route, prefs, save } = view
   const lastTouch = useRef(-Infinity)
-  const i = pages.indexOf(route)
   function advance(event) {
-    // Keep the guard here: the motion player unmounts between Text and Subtitles.
+    // Keep the guard here: the motion player unmounts between setup choices.
     if (event.nativeEvent.pointerType === 'touch' || event.nativeEvent.sourceCapabilities?.firesTouchEvents) {
       const elapsed = event.timeStamp - lastTouch.current
       lastTouch.current = event.timeStamp
       if (elapsed < 300) return
     }
-    send(save === 3 && i < 4 ? 'session' : 'continue')
+    send(save === 3 ? 'session' : 'continue')
   }
-  if (route === 'navigation' || route === 'text') return <SetupMotion view={view} send={send} advance={advance}/>
-  return <section className="setup setup-review">
-    <div className="steps" aria-label={`Step ${i + 1} of 5`}>{pages.map((page, n) => <i className={i >= n ? 'done' : ''} key={page}/>)}</div>
-    <div className="setup-body" key={route}><div className="question">
-      <h1>{setupTitles[route]}</h1><p>{tips[route]}</p>
-      {i === 2 && <Choice options={captions} value={draft} change={n => send(n > draft ? 'next' : 'prev')} />}
-      {i === 3 && <><Brightness value={draft} change={n => send('draft', n)} />
-        <button className="subtle" onClick={() => send('draft', 17)}>Restore default</button></>}
-      {i === 4 && <><p>{navigation[prefs.navigation]}<br/>Text: {textSizes[prefs.textSize]} · Subtitles: {captions[prefs.subtitleSize]}<br/>Brightness: {prefs.brightness}</p>
-        <button onClick={() => send('open','settings')}>Settings</button></>}
-    </div>
-    <Sample nav={i === 4 ? prefs.navigation : null} shade={prefs.captionShade}
-      subs={i === 2 ? draft : null} brightness={i === 3 ? draft : null} /></div>
-    <footer><button onClick={() => send('back')}>Back</button>
-      <button className="primary" onClick={advance}>
-        {i === 4 ? 'Finish' : save === 3 ? 'Use for this session' : 'Continue'}</button></footer>
-  </section>
+  return <SetupMotion view={view} send={send} advance={advance}/>
 }
 
 const tabs = [
@@ -141,13 +115,12 @@ function Category({ view, send }) {
     </div>
     case 3: return <>
       <Brightness value={prefs.brightness} change={edit('brightness')} />
-      <p className="pref-hint">{tips.brightness}</p><Sample />
+      <p className="pref-hint">Adjust the picture in the app. Your phone’s brightness stays the same.</p><Sample />
     </>
     case 4: return <>
       <div className="pref-step"><span>Interface text</span><Choice options={textSizes} value={prefs.textSize} label="text size" change={edit('text')}/></div>
-      <div className="pref-step"><span>Subtitles</span><Choice options={captions} value={prefs.subtitleSize} label="captions" change={edit('subs')}/></div>
       <div className="pref-step"><span>Caption shade</span><Choice options={['Clear','Dim','Solid']} value={prefs.captionShade} label="caption shade" change={edit('captionShade')}/></div>
-      <Sample text={prefs.textSize} subs={prefs.subtitleSize} shade={prefs.captionShade}/>
+      <Sample text={prefs.textSize} shade={prefs.captionShade}/>
       <Toggle label="12-hour clock" value={prefs.clock12} change={edit('clock12')}>Home screen · {prefs.clock12 ? '8:30 PM' : '20:30'}</Toggle>
     </>
     case 7: return <>
@@ -162,7 +135,7 @@ function Category({ view, send }) {
       <Toggle label="Reduce motion" value={prefs.reduceMotion} change={edit('reduceMotion')}>Skip setup transitions and limit menu animation.</Toggle>
       <Toggle label="High contrast" value={prefs.contrast} change={edit('contrast')}>Make text and controls stand out.</Toggle>
       <Toggle label="Bold focus" value={prefs.focusBold} change={edit('focusBold')}>Thicken the outline on the focused control.</Toggle>
-      <p className="pref-hint">Find text size, subtitles and caption shade in UI.</p>
+      <p className="pref-hint">Find text size and caption shade in UI.</p>
     </>
     case 9: return <>
       <div className="nav-modes">{navigation.map((name, i) => <button key={name} aria-label={name} aria-pressed={i === prefs.navigation}

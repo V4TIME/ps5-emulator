@@ -10,11 +10,11 @@
 
 ## Owner additions — supersede the earlier draft
 
-Use the top right safe corner for the existing logo-first Follow. Add photo selection, editing a bio, replacing or removing a photo in User profile, keeping the existing nickname, favorites and avatar controls. Photos are chosen locally with the Android document picker and only a cropped, compressed thumbnail is stored. No account or external upload.
+Use the top right safe corner for the existing logo-first Follow. Add photo selection, editing a bio, replacing or removing a photo in User profile, keeping the existing nickname, favorites and avatar controls. Photos are chosen locally with Android's document picker and only a cropped, compressed 192px thumbnail is stored. No account or external upload.
 
-Skip the custom Subtitles page. Replace custom brightness and Ready to go with interactive scenes from the supplied `public/gta6-opening.mp4`: brightness near 70s, the recorded Finish setup? prompt, and its transition to the PS5 controller view at 80s. Maintain real controls over source imagery and keep them reachable without clashes at phone sizes. The supplied recording stops at 82.416s in controller settings. Continue from there provides an interactive touch practice surface (movement, actions and remapping); no fabricated extra footage or real game execution.
+Remove subtitle-size controls from the setup flow and Settings → UI; the recorded v2.1 subtitle-size value remains readable during migration, but becomes unused. The recording's own subtitles are baked in. Replace the custom setup Brightness page and Ready to go with interactive overlays on the supplied `public/gta6-opening.mp4`: brightness at 65.8–74.6s, the Finish setup prompt at 75–78.2s, and Controller from 79.2s through the video end at 82.416s. Keep the regular Settings → Display app-brightness option. Continue from the recorded controller screen into interactive phone control practice; no extra footage, uploads or character gameplay.
 
-Use near-black #080912, source violet #24182e, focus #ffffff, active #ff77ae and cool #a8e4ff with local Inter. Preserve visible game imagery, put glass-like D-pad/stick and action clusters near the thumbs, outline a pressed target, keep center clear. Test at 640×320 including insets. The touch surface is specific to this stage, not another row of dashboard cards.
+Use near-black #080912, source violet #24182e, focus #ffffff, active #ff77ae and cool #a8e4ff with local Inter. Preserve visible game imagery, put D-pad/stick and action clusters near the thumbs, outline a pressed target, keep the center clear. Test at 640×320 including insets. Map D-pad/stick to context movement, ×/A to confirm, ○/B to Back, □/X to scheme switch, △/Y to pause/resume, and Settings to local controller settings. Continue leads to phone-control practice. The touch surface is specific to this stage, not another dashboard-card row.
 
 ## Intent and approaches
 

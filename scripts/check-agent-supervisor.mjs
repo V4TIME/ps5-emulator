@@ -40,7 +40,62 @@ function minimalBoardInitializesImmutableState() {
   assert.deepEqual(nextAssignments(state, event.board), [{ taskID: 'task-1', role: 'writer' }]);
 }
 
-const fixtures = { minimalBoardInitializesImmutableState };
+function sevenSeats() {
+  const board = minimal();
+  const providers = ['xingchi3', 'keyruo', 'omniai', 'openminds2', 'xingchi', 'xingchi2', 'xingchi4'];
+  board.seats = providers.map((provider, i) => ({
+    id: `seat-${i + 1}`, model: `${provider}/gpt-6.3-astra#max`, role: 'analysis',
+    scope: `surface-${i + 1}`, weight: 1,
+  }));
+  board.requiredResultJoins = board.seats.map(seat => seat.id);
+  return board;
+}
+
+function resultEvent(n, overrides = {}) {
+  return { type: 'analysis-result', result: {
+    seatID: `seat-${n}`, sessionID: `ses_example${n}`, reportID: `report-${n}`,
+    outcome: 'PASS', disposition: 'resolved', ...overrides,
+  } };
+}
+
+function validBoardInitializesSevenSeatsOnce() {
+  const input = sevenSeats();
+  input.seats.reverse();
+  const board = validateBoard(input, root);
+  let state = initialState(board);
+  const proposals = nextAssignments(state, board);
+  assert.equal(proposals.length, 7);
+  assert.deepEqual(proposals[0], { seatID: 'seat-1', model: 'xingchi3/gpt-6.3-astra#max',
+    role: 'analysis', scope: 'surface-1' });
+  const receipts = new Set();
+  for (const n of [6, 4, 5, 3, 1, 7, 2]) {
+    const event = resultEvent(n);
+    const step = reduceSupervisor(state, event);
+    assert.equal(step.effects.length, 1);
+    assert.equal(step.effects[0].type, 'persist-state');
+    receipts.add(step.effects[0].id);
+    state = step.state;
+    assert.deepEqual(reduceSupervisor(state, event), { state, effects: [] });
+    assert.equal(Object.keys(state.analysis.results).length, receipts.size);
+    if (n !== 2) assert.ok(nextAssignments(state, board).every(p => p.role === 'analysis' && p.seatID !== event.result.seatID));
+  }
+  assert.equal(receipts.size, 7);
+  assert.equal(state.analysis.status, 'complete');
+  assert.deepEqual(nextAssignments(state, board), [{ taskID: 'task-1', role: 'writer' }]);
+
+  for (const mutate of [
+    b => b.seats.pop(), b => b.seats.push({ ...b.seats[0], id: 'seat-8' }),
+    b => { b.seats[0].model = b.seats[1].model; }, b => { b.seats[1].weight = 2; },
+    b => { b.seats[0].role = 'writer'; }, b => { b.seats[0].scope = ''; },
+    b => b.requiredResultJoins.pop(), b => { b.requiredResultJoins[0] = 'seat-3'; },
+  ]) {
+    const invalid = sevenSeats();
+    mutate(invalid);
+    assert.throws(() => validateBoard(invalid, root), /seat|join/);
+  }
+}
+
+const fixtures = { minimalBoardInitializesImmutableState, validBoardInitializesSevenSeatsOnce };
 const selected = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(fixtures);
 let failures = 0;
 for (const name of selected) {

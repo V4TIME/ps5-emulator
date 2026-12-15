@@ -52,11 +52,75 @@ function sevenSeats() {
   return board;
 }
 
+function reservation(n, overrides = {}) {
+  return { type: 'reserve-analysis', assignment: {
+    runID: 'sample-1', seatID: `seat-${n}`, assignmentID: `assignment-${n}`,
+    sessionID: `ses_example${n}`, reportID: `report-${n}`, ...overrides,
+  } };
+}
+
 function resultEvent(n, overrides = {}) {
   return { type: 'analysis-result', result: {
-    seatID: `seat-${n}`, sessionID: `ses_example${n}`, reportID: `report-${n}`,
-    outcome: 'PASS', disposition: 'resolved', ...overrides,
+    ...reservation(n).assignment, outcome: 'PASS', disposition: 'resolved', ...overrides,
   } };
+}
+
+function reservedSeats(board) {
+  let state = initialState(board);
+  for (let i = 1; i <= 7; i++) state = reduceSupervisor(state, reservation(i)).state;
+  return state;
+}
+
+function analysisRequiresCurrentReservation() {
+  const board = validateBoard(sevenSeats(), root);
+  const initial = initialState(board);
+  const ignored = (state, event) => assert.deepEqual(reduceSupervisor(state, event), { state, effects: [] });
+  ignored(initial, resultEvent(1));
+  for (const change of [{ runID: undefined }, { runID: 'old-run' }, { sessionID: 'invalid' },
+    { assignmentID: '' }, { reportID: null }, { seatID: 'seat-8' }]) ignored(initial, reservation(1, change));
+
+  const event = reservation(1);
+  const { state, effects } = reduceSupervisor(initial, event);
+  assert.equal(effects.length, 1);
+  assert.equal(effects[0].type, 'persist-state');
+  event.assignment.sessionID = 'ses_changed';
+  assert.throws(() => { state.analysis.assignments['seat-1'].sessionID = 'ses_changed'; }, TypeError);
+  assert.equal(nextAssignments(initial, board).length, 7);
+  assert.deepEqual(nextAssignments(state, board).map(p => p.seatID),
+    ['seat-2', 'seat-3', 'seat-4', 'seat-5', 'seat-6', 'seat-7']);
+  ignored(state, reservation(1));
+  ignored(state, reservation(1, { assignmentID: 'replacement', sessionID: 'ses_replacement' }));
+  for (const change of [{ assignmentID: 'assignment-1' }, { sessionID: 'ses_example1' }, { reportID: 'report-1' }]) {
+    ignored(state, reservation(2, change));
+  }
+
+  const restored = reduceSupervisor(JSON.parse(JSON.stringify(state)), { type: 'load', board }).state;
+  for (const change of [{ runID: undefined }, { runID: 'old-run' }, { seatID: 'seat-2' },
+    { sessionID: undefined }, { sessionID: 'ses_foreign' }, { assignmentID: undefined },
+    { assignmentID: 'stale-attempt' }, { reportID: undefined }, { reportID: 'another-report' }]) {
+    ignored(restored, resultEvent(1, change));
+  }
+  const accepted = reduceSupervisor(restored, resultEvent(1));
+  assert.deepEqual(Object.keys(accepted.state.analysis.results), ['seat-1']);
+  assert.equal(accepted.state.analysis.results['seat-1'].outcome, 'PASS');
+  assert.equal(accepted.effects.length, 1);
+  assert.notEqual(accepted.effects[0].id, effects[0].id);
+  ignored(accepted.state, resultEvent(1));
+  ignored(accepted.state, resultEvent(1, { outcome: 'FAIL' }));
+  ignored(accepted.state, reservation(2, { sessionID: 'ses_example1' }));
+}
+
+function unboundRestoredAnalysisCannotJoin() {
+  const board = validateBoard(sevenSeats(), root);
+  const restored = structuredClone(initialState(board));
+  restored.analysis.status = 'complete';
+  for (let n = 1; n <= 7; n++) restored.analysis.results[`seat-${n}`] = resultEvent(n).result;
+  assert.deepEqual(nextAssignments(restored, board), []);
+  let current = reservedSeats(board);
+  for (let n = 1; n <= 7; n++) current = reduceSupervisor(current, resultEvent(n)).state;
+  const stale = structuredClone(current);
+  stale.analysis.results['seat-4'].assignmentID = 'stale';
+  assert.deepEqual(nextAssignments(stale, board), []);
 }
 
 function validBoardInitializesSevenSeatsOnce() {
@@ -70,6 +134,7 @@ function validBoardInitializesSevenSeatsOnce() {
     role: 'analysis', scope: 'surface-1' });
   const receipts = new Set();
   for (const n of [6, 4, 5, 3, 1, 7, 2]) {
+    state = reduceSupervisor(state, reservation(n)).state;
     const event = resultEvent(n);
     const step = reduceSupervisor(state, event);
     assert.equal(step.effects.length, 1);
@@ -197,7 +262,7 @@ function absentOrInconsistentEvidencePauses() {
 
 function conflictingSeatFindingsStayOpen() {
   const board = validateBoard(sevenSeats(), root);
-  let state = initialState(board);
+  let state = reservedSeats(board);
   for (let i = 1; i <= 7; i++) {
     const event = resultEvent(i, { findingID: 'checkpoint', recommendation: i === 4 ? 'remove' : 'retain' });
     state = reduceSupervisor(state, event).state;
@@ -212,9 +277,8 @@ function conflictingSeatFindingsStayOpen() {
 
 function invalidAnalysisDoesNotCount() {
   const board = validateBoard(sevenSeats(), root);
-  const { state } = reduceSupervisor(initialState(board), resultEvent(1));
+  const { state } = reduceSupervisor(reservedSeats(board), resultEvent(1));
   for (const change of [
-    { sessionID: 'ses_example1' }, { reportID: 'report-1' }, { sessionID: '' }, { reportID: undefined },
     { disposition: null }, { disposition: 'assumed' }, { outcome: 'unknown' }, { findingID: 'incomplete' },
   ]) {
     const step = reduceSupervisor(state, resultEvent(2, change));
@@ -381,7 +445,7 @@ function incompleteJoinNeverProposesWriter() {
   const restored = structuredClone(initialState(board));
   restored.analysis.status = 'complete';
   assert.deepEqual(nextAssignments(restored, board), []);
-  let state = initialState(board);
+  let state = reservedSeats(board);
   for (let i = 1; i <= 7; i++) state = reduceSupervisor(state, resultEvent(i)).state;
   const inconsistent = structuredClone(state);
   inconsistent.analysis.openFindings.push('pending-ruling');
@@ -392,6 +456,7 @@ function incompleteJoinNeverProposesWriter() {
 }
 
 const fixtures = {
+  analysisRequiresCurrentReservation, unboundRestoredAnalysisCannotJoin,
   minimalBoardInitializesImmutableState, validBoardInitializesSevenSeatsOnce, manifestIsDeclarative,
   duplicateSeatBlocksMigration, missingDispositionBlocksMigration, absentOrInconsistentEvidencePauses,
   conflictingSeatFindingsStayOpen, invalidAnalysisDoesNotCount, task2SeedsReviewPending,

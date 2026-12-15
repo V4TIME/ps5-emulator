@@ -39,6 +39,33 @@ function restore() {
   } catch { return [-1] }
 }
 
+// Read the frame size before asking the image decoder to allocate pixels.
+export function jpegSize(bytes) {
+  if (bytes.getUint16(0) !== 0xffd8) return null
+  for (let p = 2; p + 9 <= bytes.byteLength;) {
+    if (bytes.getUint8(p++) !== 0xff) return null
+    while (bytes.getUint8(p) === 0xff) p++
+    const marker = bytes.getUint8(p++)
+    const length = bytes.getUint16(p)
+    if (length < 2 || p + length > bytes.byteLength || marker === 0xda) return null
+    if ([0xc0, 0xc1, 0xc2].includes(marker) && length >= 11)
+      return [bytes.getUint16(p + 5), bytes.getUint16(p + 3)]
+    p += length
+  }
+  return null
+}
+
+function validPhoto(photo) {
+  if (photo === '') return true
+  if (typeof photo !== 'string' || photo.length > 32768 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo)) return false
+  try {
+    const raw = atob(photo.split(',')[1])
+    if (!raw.endsWith('\xff\xd9')) return false
+    const [w, h] = jpegSize(new DataView(Uint8Array.from(raw, c => c.charCodeAt(0)).buffer)) || []
+    return w === 192 && h === 192
+  } catch { return false }
+}
+
 function library() {
   const games = Array.from({ length: game_count() }, (_, i) => ({
     title: game_field(i, 0), genre: game_field(i, 1), description: game_field(i, 2),
@@ -50,18 +77,21 @@ function library() {
   const playerKey = 'v4time-local-players-v2'
   // Reject unpaired surrogates before the bindings' UTF-8 encoder replaces them.
   const validName = n => typeof n === 'string' && n.length <= 20 && n.trim() && !/[\p{Cc}\p{Cs}]/u.test(n)
+  const validBio = b => typeof b === 'string' && [...b].length <= 160 && !/[\p{Cc}\p{Cs}]/u.test(b)
+  let photos = [], bios = []
   let temporary = false
   try {
     const current = localStorage.getItem(playerKey)
     const source = current ?? localStorage.getItem('v4time-local-players-v1')
     if (source !== null) {
-      const { names, active, avatars, favorites } = JSON.parse(source)
+      const { names, active, avatars, favorites, photos: images, bios: text } = JSON.parse(source)
       const valid = (n, limit) => Number.isInteger(n) && n >= 0 && n < limit
+      const list = (values, check) => Array.isArray(values) && values.length === names.length && values.every(check)
       // player_restore appends immediately. Validate everyone before importing anyone.
       if (!Array.isArray(names) || !valid(active, names.length) ||
         !names.every(validName) ||
-        (current !== null && (!Array.isArray(avatars) || avatars.length !== names.length || !avatars.every(n => valid(n, 6)) ||
-          !Array.isArray(favorites) || favorites.length !== names.length || !favorites.every(n => valid(n, 2 ** games.length))))) {
+        (current !== null && (!list(avatars, n => valid(n, 6)) || !list(favorites, n => valid(n, 2 ** games.length)) ||
+          images !== undefined && !list(images, validPhoto) || text !== undefined && !list(text, validBio)))) {
         throw new Error('Unreadable local profiles')
       }
       names.forEach((name, index) => {
@@ -69,12 +99,17 @@ function library() {
           throw new Error('Invalid saved player')
       })
       if (player_switch(active) !== 0) throw new Error('Invalid active player')
+      if (current !== null) {
+        photos = images ?? []
+        bios = text ?? []
+      }
     }
   } catch { temporary = true }
   function readPlayers() {
     const indexes = Array.from({ length: player_count() }, (_, i) => i)
     return { active: player_active(), temporary, names: indexes.map(player_name),
-      avatars: indexes.map(player_avatar), favorites: indexes.map(player_favorites) }
+      avatars: indexes.map(player_avatar), favorites: indexes.map(player_favorites),
+      photos: indexes.map(i => photos[i] ?? ''), bios: indexes.map(i => bios[i] ?? '') }
   }
   let players = readPlayers()
   function edit(action, value) {
@@ -85,6 +120,14 @@ function library() {
       case 'switch': result = player_switch(value); break
       case 'style': result = player_style(value); break
       case 'favorite': result = player_favorite(value); break
+      case 'identity': {
+        const { index, photo, bio } = value
+        if (index !== players.active || !players.names[index] || !validPhoto(photo) || !validBio(bio)) return false
+        photos[index] = photo
+        bios[index] = bio
+        result = 0
+        break
+      }
       default: return false
     }
     if (result !== 0) return false

@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 14 December 2026
+Last updated: 15 December 2026
 
 This policy primarily covers the current Android APK. It does not certify the
 frozen legacy website under `docs/` or the version 1.0 online wrappers, which may
@@ -13,7 +13,7 @@ and not a cloud service.
 The Android app does not require an account, does not show ads, does not contain
 analytics or crash reporting, and requests **no Android permissions**. It does not
 upload gameplay, recordings, contacts, location, camera, microphone or files. All
-media and interface assets are bundled in the APK.
+playback media and interface assets are bundled in the APK.
 
 The app can open the owner's approved Instagram profile in an external app or
 browser when the user taps **FOLLOW ME**. That external service receives the
@@ -25,8 +25,16 @@ The app uses local WebView storage to remember:
 
 - Settings such as navigation, text and subtitle sizes, brightness, audio,
   controls, accessibility options and clock format.
-- Local player nicknames, the selected player, avatar choices and each
-  player's favorite games.
+- Local player nicknames, the selected player, avatar choices, optional
+  profile photos and bios, and each player's favorite games.
+
+**Choose photo** opens Android's document picker for one local JPEG or PNG.
+The app reads your selection to prepare a preview. Saving keeps a cropped
+192 × 192 JPEG thumbnail, not the original file, its location or ongoing
+access to your photos. A bio is plain text (up to 160 characters). Anyone
+using these local players can see their profiles. To clear a photo or bio,
+choose **Remove photo** or erase the bio in **User profile**, then tap
+**Save profile**. This does not change the original file.
 
 These profiles are not online accounts. The app does not save search terms or
 send these records to the project owner or an analytics service. Compatible

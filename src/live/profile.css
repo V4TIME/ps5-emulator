@@ -1,0 +1,7 @@
+img.hub-face {border-radius:50%;aspect-ratio:1;object-fit:cover}
+.profile-editor {display:grid;gap:var(--gap);margin-top:1em}
+.profile-editor .hub-face {width:clamp(48px,10vh,88px);border-radius:50%;outline:2px solid #88dfff;outline-offset:2px;margin-right:.4em}
+.profile-editor p,.profile-editor span {font-size:.9em;color:#d2cfdb}
+.profile-editor label {color:#88dfff;font-weight:600;font-size:1.08em}
+.profile-editor span {margin-left:auto;font-variant-numeric:tabular-nums}
+.profile-editor input:not([type=file]) {width:100%}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import cover from '../assets/cover.jpg'
 import './library.css'
+import { ProfilePhoto } from './ProfilePhoto.jsx'
 
 const logo = `${import.meta.env.BASE_URL}gta6-logo.png`
 const clips = ['Opening', 'Welcome screen']
@@ -25,7 +26,8 @@ const portraits = [
   ['#79efc3', <path d="M8 28V17a10 10 0 0 1 20 0v11l-5-4-5 4-5-4Zm6-12v2m8-2v2"/>],
   ['#ff997f', <path d="m21 5-14 15h9l-1 11 14-16h-10Z"/>],
 ]
-function Avatar({ index = 0 }) {
+function Avatar({ index = 0, photo }) {
+  if (photo) return <img className="hub-face" src={photo} alt=""/>
   const [color, face] = portraits[index]
   return <svg className="hub-face" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#111327" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
     <circle cx="18" cy="18" r="18" fill={color} stroke="none"/>{face}
@@ -79,7 +81,7 @@ function Home({ players, games, expanded, open, send }) {
       <button aria-label="Game options" className="hub-more" onClick={() => open('options')}>•••</button>
     </div>
     <div className="hub-roster">
-      <button aria-label="Local players" onClick={() => open('roster')}><Avatar index={avatars[active]}/><span>{names[active] || 'Local players'}</span></button>
+      <button aria-label="Local players" onClick={() => open('roster')}><Avatar index={avatars[active]} photo={players.photos[active]}/><span>{names[active] || 'Local players'}</span></button>
       <button aria-label="Player options" onClick={() => open('roster')}>•••</button>
     </div>
   </section>
@@ -117,7 +119,7 @@ function Profiles({ dashboard, players, profile, games, send }) {
   }
   return <div className="hub-dashboard">
     <div>
-      <div className="hub-identity"><Avatar index={avatars[active]}/><strong>{names[active] ? `Playing as ${names[active]}` : 'Add a nickname to this device.'}</strong></div>
+      <div className="hub-identity"><Avatar index={avatars[active]} photo={players.photos[active]}/><strong>{names[active] ? `Playing as ${names[active]}` : 'Add a nickname to this device.'}</strong></div>
       {editingOther && <strong className="hub-identity" id="rename-target">Renaming {names[editing]}</strong>}
       <form className="row" onSubmit={submit}>
         <input ref={input} aria-label="Nickname" aria-describedby={editingOther ? 'rename-target' : undefined} autoComplete="off" placeholder="Nickname" maxLength={20} value={nickname} onChange={e => { setName(e.target.value); setError(false) }}/>
@@ -126,13 +128,16 @@ function Profiles({ dashboard, players, profile, games, send }) {
       </form>
       {error && <p role="alert">Couldn’t save this nickname. Try another name.</p>}
       {players.temporary && <p role="status">Player changes are kept for this session only.</p>}
+      {dashboard && names[active] && !editingOther && <ProfilePhoto key={active} players={players} profile={profile}>
+        <Avatar index={avatars[active]}/>
+      </ProfilePhoto>}
       {names[active] && !editingOther && <><h2>Avatar</h2><div className="hub-avatars">{portraits.map((_, i) =>
         <button key={i} aria-label={`Avatar ${i + 1}`} aria-pressed={avatars[active] === i} onClick={() => profile('style', i)}><Avatar index={i}/></button>)}</div></>}
     </div>
     <div>
       {names.length > 0 && <h2>Players</h2>}
       {names.map((name, i) => <div key={i} className="row hub-player">
-        <Avatar index={avatars[i]}/><b>{name}</b>
+        <Avatar index={avatars[i]} photo={players.photos[i]}/><b>{name}</b>
         <button disabled={active === i} onClick={() => { if (profile('switch', i)) edit(dashboard ? i : -1) }}>{active === i ? 'Active' : 'Switch'}</button>
         <button onClick={() => { edit(i); input.current.focus() }}>Rename</button>
       </div>)}
@@ -189,7 +194,7 @@ export function Library({ view, route, send, watch, players, profile, search, ga
       {home && <>
         <button aria-label="Search" onClick={() => open('search')}><Icon name="search"/></button>
         <button aria-label="Settings" onClick={() => open('settings')}><Icon name="settings"/></button>
-        <button aria-label="User profile" onClick={() => open('profile')}>{players.names.length ? <Avatar index={players.avatars[players.active]}/> : <Guest/>}</button>
+        <button aria-label="User profile" onClick={() => open('profile')}>{players.names.length ? <Avatar index={players.avatars[players.active]} photo={players.photos[players.active]}/> : <Guest/>}</button>
       </>}
       <Clock clock12={view.prefs.clock12}/>
     </header>}

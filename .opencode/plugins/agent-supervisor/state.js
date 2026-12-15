@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { lstatSync, realpathSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 
 function cloneJSON(value) {
   return JSON.parse(JSON.stringify(value));
@@ -74,29 +76,75 @@ function validateConsole({ planID, plan, migration, seats, tasks }) {
   check(migration.board === 'reviews/console-2.2-seven-astra-board.md' &&
     migration.ledger === '.superpowers/sdd/console-2.2-plan/progress.md' &&
     JSON.stringify(migration.acceptedCommits) === '["485d046","6d0490f"]' && migration.implementationCommit === 'fbd4385');
+  const edges = [[], ['task-1'], ['task-1', 'task-2'], ['task-3']];
   for (const [i, task] of tasks.entries()) {
     const prefix = `.superpowers/sdd/${planID}/task-${i + 1}`;
     check(task.id === `task-${i + 1}` && task.brief === `${prefix}-brief.md`);
     check(i === 0 ? !Object.hasOwn(task, 'report') : task.report === `${prefix}-report.md`);
+    check(task.dependsOn.length === edges[i].length && edges[i].every(id => task.dependsOn.includes(id)),
+      'invalid Console dependencies');
   }
 }
 
-export function validateBoard(board) {
+function validateDependencies(tasks) {
+  const byID = new Map(tasks.map(task => [task.id, task]));
+  check(byID.size === tasks.length, 'duplicate task ID');
+  const visiting = new Set();
+  const visited = new Set();
+  function visit(id) {
+    if (visited.has(id)) return;
+    check(byID.has(id) && !visiting.has(id), 'missing dependency or dependency cycle');
+    visiting.add(id);
+    for (const dependency of byID.get(id).dependsOn) visit(dependency);
+    visiting.delete(id);
+    visited.add(id);
+  }
+  for (const id of byID.keys()) visit(id);
+}
+
+// Reject aliases, including dangling symlinks, even in a future output's parents.
+function validateFile(root, path) {
+  check(typeof path === 'string' && path.length <= 4096, 'invalid board path');
+  const parts = path.split('/');
+  check(parts.every(part => /^[.a-zA-Z0-9_][.a-zA-Z0-9_-]{0,254}$/.test(part) &&
+    !['.', '..', '.git'].includes(part)), 'invalid board path');
+  let current = root;
+  for (const [i, part] of parts.entries()) {
+    current = join(current, part);
+    const stat = lstatSync(current, { throwIfNoEntry: false });
+    if (!stat) return;
+    check(!stat.isSymbolicLink() && realpathSync.native(current) === current, 'unsafe symlink path');
+    check(i === parts.length - 1 ? stat.isFile() : stat.isDirectory(), 'invalid file path');
+  }
+}
+
+export function validateBoard(board, root) {
+  check(typeof root === 'string' && isAbsolute(root) && realpathSync.native(root) === root &&
+    lstatSync(root).isDirectory(), 'expected canonical board root');
   onlyKeys(board, ['planID', 'runID', 'plan', 'migration', ...Object.keys(limits), 'escalationModel',
     'tasks', 'seats', 'requiredResultJoins', 'verificationActions']);
   check(isID(board.planID) && isID(board.runID) && board.escalationModel === null);
   check(Object.entries(limits).every(([key, value]) => board[key] === value));
   validateSeats(board);
   const actions = validateActions(board.verificationActions);
-  check(Array.isArray(board.tasks) && board.tasks.length > 0);
+  check(Array.isArray(board.tasks) && board.tasks.length > 0 && board.tasks.length <= 256);
   const consolePlan = board.planID === 'console-2.2-plan' || board.plan === 'reviews/console-2.2-plan.md';
   if (consolePlan || Object.hasOwn(board, 'migration')) validateConsole(board);
   for (const task of board.tasks) {
     onlyKeys(task, ['id', 'dependsOn', 'brief', 'report', 'writeScope', 'verification']);
-    check(isID(task.id) && list(task.dependsOn) && list(task.writeScope) && task.writeScope.length > 0);
-    check(consolePlan && task.id === 'task-1' || task.report && task.writeScope.includes(task.report));
+    check(isID(task.id) && list(task.writeScope) && task.writeScope.length > 0);
+    check(list(task.dependsOn), 'invalid dependencies');
+    check((consolePlan && task.id === 'task-1') || (task.report && task.writeScope.includes(task.report)));
     check(list(task.verification) && task.verification.length && task.verification.every(id => actions.has(id)));
   }
+  validateDependencies(board.tasks);
+  const paths = new Set([board.plan, ...board.verificationActions.map(action => action.argv.at(-1))]);
+  if (board.migration) paths.add(board.migration.board).add(board.migration.ledger);
+  for (const task of board.tasks) {
+    paths.add(task.brief);
+    for (const file of task.writeScope) paths.add(file); // includes each declared report
+  }
+  for (const path of paths) validateFile(root, path);
   return freezeDeep(cloneJSON(board));
 }
 
@@ -214,13 +262,19 @@ export function reduceSupervisor(state, event) {
 }
 
 export function nextAssignments(state, board) {
-  if (state.paused || state.blocked) return freezeDeep([]);
+  if (state.paused || state.blocked || state.activeWriter || state.planID !== board.planID || state.runID !== board.runID) {
+    return freezeDeep([]);
+  }
+  const complete = task => task?.phase === 'complete' && task.status === 'complete';
+  const queued = task => task?.phase === 'queued' && task.status === 'pending';
+  if (Object.values(state.tasks).some(task => !queued(task) && !complete(task))) return freezeDeep([]);
   if (state.analysis.status !== 'complete') {
     return freezeDeep(board.requiredResultJoins.filter(id => !state.analysis.results[id]).map(seatID => {
       const { model, role, scope } = board.seats.find(seat => seat.id === seatID);
       return { seatID, model, role, scope };
     }));
   }
-  const task = board.tasks.find(candidate => state.tasks[candidate.id].status !== 'complete');
-  return task && state.tasks[task.id].phase === 'queued' ? freezeDeep([{ taskID: task.id, role: 'writer' }]) : freezeDeep([]);
+  const task = board.tasks.find(candidate => queued(state.tasks[candidate.id]) &&
+    candidate.dependsOn.every(id => complete(state.tasks[id])));
+  return freezeDeep(task ? [{ taskID: task.id, role: 'writer' }] : []);
 }

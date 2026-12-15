@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -287,10 +287,78 @@ function task2SeedsReviewPending() {
   assert.deepEqual(nextAssignments(reload.state, board), []);
 }
 
+function twoTasks() {
+  const input = minimal();
+  const report = '.superpowers/sdd/sample/task-2-report.md';
+  input.tasks.unshift({
+    id: 'task-2', dependsOn: ['task-1'], brief: '.superpowers/sdd/sample/task-2-brief.md',
+    report, writeScope: ['scripts/second.mjs', report], verification: ['syntax'],
+  });
+  return input;
+}
+
+function dependencyCycleRejected() {
+  const input = twoTasks();
+  for (const edges of [['task-2'], ['task-1'], ['not-a-task'], ['task-2', 'task-2']]) {
+    input.tasks[1].dependsOn = edges;
+    assert.throws(() => validateBoard(input, root), /dependenc|cycle/);
+  }
+  input.tasks[1].dependsOn = [];
+  input.tasks[0].id = 'task-1';
+  assert.throws(() => validateBoard(input, root), /task/);
+  const consoleInput = consoleBoard();
+  consoleInput.tasks[2].dependsOn = ['task-1'];
+  assert.throws(() => validateBoard(consoleInput, root), /dependenc/);
+}
+
+function dependencyAndOwnershipGateProposals() {
+  const board = validateBoard(twoTasks(), root);
+  const state = initialState(board);
+  assert.deepEqual(nextAssignments(state, board), [{ role: 'writer', taskID: 'task-1' }]);
+  for (const phase of ['writing', 'review', 'fixing']) {
+    const active = structuredClone(state);
+    active.tasks['task-1'].phase = phase;
+    assert.deepEqual(nextAssignments(active, board), []);
+  }
+  for (const gate of [{ paused: true }, { blocked: 'unknown' }, { activeWriter: 'ses_live' },
+    { runID: 'different' }, { planID: 'different' }]) {
+    assert.deepEqual(nextAssignments({ ...state, ...gate }, board), []);
+  }
+  const accepted = structuredClone(state);
+  Object.assign(accepted.tasks['task-1'], { phase: 'complete', status: 'complete' });
+  assert.deepEqual(nextAssignments(accepted, board), [{ role: 'writer', taskID: 'task-2' }]);
+}
+
+function boardPathSymlinkEscapeRejected() {
+  // Existing Linux links provide an escaping directory and dangling suffix, without writes.
+  const proc = realpathSync('/proc/self');
+  assert.equal(realpathSync(`${proc}/cwd`), process.cwd());
+  assert.doesNotThrow(() => validateBoard(minimal(), proc));
+  for (const field of ['plan', 'brief', 'report', 'writeScope']) {
+    const input = minimal();
+    const unsafe = 'cwd/not-created-yet/note.md';
+    if (field === 'plan') input.plan = unsafe;
+    if (field === 'brief') input.tasks[0].brief = unsafe;
+    if (field === 'report') input.tasks[0].report = unsafe;
+    if (field === 'report' || field === 'writeScope') input.tasks[0].writeScope.push(unsafe);
+    assert.throws(() => validateBoard(input, proc), /path|symlink/);
+  }
+  assert.throws(() => validateBoard(minimal(), `${proc}/cwd`), /root/);
+  assert.throws(() => validateBoard(minimal(), '.'), /root/);
+  for (const plan of ['../escape', 'a/../../escape', 'a/./b', '/absolute', 'C:\\x', 'foo//file',
+    'src/*', 'scripts', 'package.json/nested', 'not-yet-created/../escape', '.git/config', '\0', '']) {
+    assert.throws(() => validateBoard({ ...minimal(), plan }, root), /path/);
+  }
+  const input = minimal();
+  input.verificationActions[0].argv[2] = 'scripts/../../other.mjs';
+  assert.throws(() => validateBoard(input, root));
+}
+
 const fixtures = {
   minimalBoardInitializesImmutableState, validBoardInitializesSevenSeatsOnce, manifestIsDeclarative,
   duplicateSeatBlocksMigration, missingDispositionBlocksMigration, absentOrInconsistentEvidencePauses,
   conflictingSeatFindingsStayOpen, invalidAnalysisDoesNotCount, task2SeedsReviewPending,
+  dependencyCycleRejected, dependencyAndOwnershipGateProposals, boardPathSymlinkEscapeRejected,
 };
 const selected = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(fixtures);
 let failures = 0;

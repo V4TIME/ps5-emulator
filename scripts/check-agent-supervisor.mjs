@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -95,7 +96,47 @@ function validBoardInitializesSevenSeatsOnce() {
   }
 }
 
-const fixtures = { minimalBoardInitializesImmutableState, validBoardInitializesSevenSeatsOnce };
+function consoleBoard() {
+  return JSON.parse(readFileSync(resolve(root, '.opencode/agent-supervisor.json'), 'utf8'));
+}
+
+function manifestIsDeclarative() {
+  assert.throws(() => validateBoard({ ...minimal(), enabled: true }, root), /board/);
+  const board = validateBoard(consoleBoard(), root);
+  assert.equal(board.plan, 'reviews/console-2.2-plan.md');
+  assert.equal(board.escalationModel, null);
+  assert.deepEqual(board.tasks.map(task => task.dependsOn), [[], ['task-1'], ['task-1', 'task-2'], ['task-3']]);
+  assert.equal(Object.hasOwn(board.tasks[0], 'report'), false);
+  for (const task of board.tasks) {
+    assert.equal(task.brief, `.superpowers/sdd/console-2.2-plan/${task.id}-brief.md`);
+    if (task.id !== 'task-1') {
+      assert.equal(task.report, `.superpowers/sdd/console-2.2-plan/${task.id}-report.md`);
+      assert.ok(task.writeScope.includes(task.report));
+    }
+  }
+  for (const change of [
+    { enabled: true }, { mode: 'dispatch' }, { state: {} }, { maxWritersPerWorktree: 2 },
+    { maxParallelReadOnlySeats: 8 }, { maxFixRounds: 6 }, { maxWriterContinuations: 3 },
+    { maxSeatContinuations: 3 }, { escalationModel: 'unverified' },
+  ]) assert.throws(() => validateBoard({ ...board, ...change }, root), /board/);
+  for (const mutate of [
+    b => { b.tasks[0].phase = 'complete'; }, b => { b.seats[1].enabled = true; },
+    b => { b.tasks[1].verification = ['undeclared']; }, b => b.verificationActions.push(b.verificationActions[0]),
+    b => { b.verificationActions[0].argv = ['sh', '-c', 'anything']; },
+    b => { b.verificationActions[0].argv = ['cargo', 'test']; },
+    b => { b.verificationActions[0].argv = ['node', '--check', '${input}']; },
+    b => { b.tasks[0].report = 'invented.md'; }, b => { delete b.tasks[1].report; },
+    b => { delete b.migration; }, b => { b.migration.acceptedCommits[1] = 'bad'; },
+    b => { b.migration.implementationCommit = 'bad'; }, b => { b.migration.ledger = 'other.md'; },
+    b => { b.seats = b.requiredResultJoins = []; },
+  ]) {
+    const invalid = consoleBoard();
+    mutate(invalid);
+    assert.throws(() => validateBoard(invalid, root));
+  }
+}
+
+const fixtures = { minimalBoardInitializesImmutableState, validBoardInitializesSevenSeatsOnce, manifestIsDeclarative };
 const selected = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(fixtures);
 let failures = 0;
 for (const name of selected) {

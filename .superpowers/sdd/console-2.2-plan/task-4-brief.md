@@ -4,7 +4,7 @@
 
 # Console 2.2 Implementation Plan
 
-**Goal:** Build an offline Android 2.2 APK from the supplied recording, with photo and bio profiles, phone controls and both Home modes.
+**Plan goal (owner build):** An offline Android 2.2 APK from the supplied recording, with photo and bio profiles, phone controls and both Home modes.
 
 **Architecture:** Extend the existing Rust/Wasm state machine with recorded setup, panel, resume and control actions. React presents media and accepts input. Android provides the existing offline host plus an image picker. Use the approved work branch; preserve `public/ps5-emulator.apk` and the 2.1 release file.
 
@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-Android only. No network, installs, listeners, publishing, edits under public/ or docs/, new dependencies, permissions, external uploads, credentials or nested agents. Use only supplied local media. Preserve app identity, signed 2.1 baseline, 7.549s startup, original audio, 11 setup motions and exact Follow URL https://www.instagram.com/anandhan.apk?cnvx=Nm1vM3Zwc3JwMm0z . Use Gradle offline and Cargo offline locked. Work by named paths, no broad stage. Physical acceptance separate. Stage `/tmp/opencode/console-2.2-QA8mH2aZ/`. No prank ending or claim of real gameplay.
+Android only. No network, installs, listeners, publishing, edits under public/ or docs/, new dependencies, permissions, external uploads, credentials or nested agents. Use only supplied local media. Preserve app identity, signed 2.1 baseline, 7.549s startup, original audio, 11 setup motions and exact Follow URL https://www.instagram.com/anandhan.apk?cnvx=Nm1vM3Zwc3JwMm0z . Cargo offline locked. Work by named paths, no broad stage. Physical acceptance separate. Only the owner uses offline Gradle and the staging directory `/tmp/opencode/console-2.2-QA8mH2aZ/`. No prank ending or claim of real gameplay.
 
 ## Review Focus
 
@@ -28,20 +28,22 @@ Android only. No network, installs, listeners, publishing, edits under public/ o
 
 ### Task 4: Integrated APK verification
 
-**Files:** `scripts/check-live-apk.mjs`, `scripts/check-live-artifact.py`, `scripts/live-profile.mjs`, tests added by Tasks 2–3, `android/app/build.gradle`, `android/app/src/main/java/com/v4time/ps5emulator/MainActivity.java`, `package.json`, APK stage evidence and local phone checklist.
+**Child write scope:** `scripts/check-live-apk.mjs`, `scripts/check-live-artifact.py`, `scripts/live-profile.mjs`, `scripts/live-pad.mjs`, `scripts/live-center.mjs`, `scripts/check-live-core.mjs`, `android/app/build.gradle`, `android/app/src/main/java/com/v4time/ps5emulator/MainActivity.java`, `package.json` and `.superpowers/sdd/console-2.2-plan/task-4-report.md`.
 
-- [ ] Confirm old artifact and behavioral regressions before final APK. Compare updated control contract to spec including owner additions. Resolve any failures test-first.
-- [ ] Run offline Rust tests and Clippy, Wasm, native JVM, offline Gradle build/lint, artifact gate updated for exactly 15 pinned packaged videos (original 14 plus `gta6-opening.mp4` at the specified hash), Chromium packaged controls, upgrade, visual QA and coverage. Set Android version 2.2/code 14, retain the pinned signing cert, zero permissions. Record every run with digest. Check task reports and full change review; rerun after corrections.
-- [ ] Owner-only handoff: retain the checksum, test notes and separate device checklist for the owner. The supervisor and its children never build, copy, deliver or publish an APK.
+**Owner only:** Build the APK offline with Gradle and supply the artifact identity,
+SHA-256 and verification evidence pinned to that candidate. Supply fresh evidence
+after corrections. The inherited staging directory is for the owner only.
+
+**Child checklist (after Task 3 scoped acceptance):**
+
+- [ ] Confirm old artifact and behavioral regressions. Compare the control contract to the spec including owner additions. Resolve failures test-first within the named paths, using only approved local verification actions.
+- [ ] Check the owner's evidence for offline Rust tests and Clippy, Wasm, native JVM, Gradle build/lint, exactly 15 pinned packaged videos (original 14 plus `gta6-opening.mp4` at the specified hash), Chromium packaged controls, upgrade, visual QA and coverage. Verify Android 2.2/code 14, the pinned signing cert and zero permissions against that digest.
+- [ ] Check task reports and full change review. Recheck fresh evidence after corrections and retain the checksum, test notes and separate device checklist for owner handoff. The supervisor and its children never build, copy, deliver or publish an APK.
 
 ## Local supervisor evidence contract
 
-Only after Task 3 scoped acceptance. The inherited build and delivery steps
-are owner responsibilities. Use approved local verification actions only;
-no external staging, service actions or nested agents. Write only the named
-source paths above, `scripts/live-pad.mjs`, `scripts/live-center.mjs`,
-`scripts/check-live-core.mjs` and `.superpowers/sdd/console-2.2-plan/task-4-report.md`.
-Keep evidence and the device checklist in that report. Commit by path.
+No external staging, service actions or nested agents. Keep evidence and the
+device checklist in the Task 4 report. Commit by path.
 
 Record status `DONE` only for complete evidence: files, base and implementation
 commits, named tests, exact offline commands, RED/GREEN results, exit statuses,

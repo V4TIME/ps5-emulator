@@ -121,6 +121,10 @@ function unboundRestoredAnalysisCannotJoin() {
   const stale = structuredClone(current);
   stale.analysis.results['seat-4'].assignmentID = 'stale';
   assert.deepEqual(nextAssignments(stale, board), []);
+  const incomplete = structuredClone(current);
+  delete incomplete.analysis.assignments['seat-4'].assignmentID;
+  delete incomplete.analysis.results['seat-4'].assignmentID;
+  assert.deepEqual(nextAssignments(incomplete, board), []);
 }
 
 function validBoardInitializesSevenSeatsOnce() {

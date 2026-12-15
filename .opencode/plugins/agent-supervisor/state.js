@@ -209,7 +209,7 @@ export function initialState(board, migration) {
     revision: 0,
     paused: false,
     blocked: null,
-    analysis: { status: board.seats.length ? 'pending' : 'complete', seats, results: {}, openFindings: [] },
+    analysis: { status: board.seats.length ? 'pending' : 'complete', seats, assignments: {}, results: {}, openFindings: [] },
     tasks: Object.fromEntries(board.tasks.map(task => [task.id, {
       phase: 'queued', status: 'pending', reviewResults: {},
     }])),
@@ -218,14 +218,34 @@ export function initialState(board, migration) {
   return freezeDeep(state);
 }
 
+function validIdentity({ assignmentID, sessionID, reportID }) {
+  return isID(assignmentID) && isID(sessionID) && sessionID.startsWith('ses_') && isID(reportID);
+}
+
+function reserveSeat(analysis, identity) {
+  const { assignments } = analysis;
+  const { runID, seatID, assignmentID, sessionID, reportID } = identity;
+  if (assignments[seatID] || !validIdentity(identity) || Object.values(assignments).some(a => a.assignmentID === assignmentID ||
+        a.sessionID === sessionID || a.reportID === reportID)) return false;
+  // Retain completed bindings too: a replay cannot free or reuse their identities.
+  assignments[seatID] = { runID, seatID, assignmentID, sessionID, reportID };
+  return true;
+}
+
+function matchesReservation(state, seatID, result) {
+  const assigned = state.analysis.assignments?.[seatID];
+  return assigned?.runID === state.runID && result?.runID === state.runID && validIdentity(assigned) &&
+    assigned.seatID === seatID && result.seatID === seatID &&
+    assigned.assignmentID === result.assignmentID && assigned.sessionID === result.sessionID &&
+    assigned.reportID === result.reportID;
+}
+
 function collectResult(analysis, result) {
-  const { seatID, sessionID, reportID, outcome, disposition, findingID, recommendation } = result;
+  const { runID, seatID, assignmentID, sessionID, reportID, outcome, disposition, findingID, recommendation } = result;
   const prior = Object.values(analysis.results);
-  if (!isID(sessionID) || !sessionID.startsWith('ses_') || !isID(reportID) ||
-      prior.some(r => r.sessionID === sessionID || r.reportID === reportID) ||
-      !['PASS', 'FAIL', 'BLOCKED', 'FINDINGS'].includes(outcome) ||
+  if (!['PASS', 'FAIL', 'BLOCKED', 'FINDINGS'].includes(outcome) ||
       !['resolved', 'deferred', 'open'].includes(disposition)) return false;
-  const receipt = { sessionID, reportID, outcome, disposition };
+  const receipt = { runID, seatID, assignmentID, sessionID, reportID, outcome, disposition };
   if (findingID !== undefined || recommendation !== undefined || disposition === 'open') {
     if (!isID(findingID) || !isID(recommendation)) return false;
     Object.assign(receipt, { findingID, recommendation });
@@ -249,16 +269,24 @@ export function reduceSupervisor(state, event) {
     if (state) return transition(cloneJSON(state));
     return transition(initialState(event.board, event.migration), 'seed');
   }
-  if (event?.type === 'analysis-result') {
+  if (event?.type === 'reserve-analysis' || event?.type === 'analysis-result') {
     const next = cloneJSON(state);
-    const seatID = event.result?.seatID;
-    if (!isID(seatID) || next.paused || next.blocked || next.analysis.status !== 'pending' ||
+    const reserve = event.type === 'reserve-analysis';
+    const identity = reserve ? event.assignment : event.result;
+    const seatID = identity?.seatID;
+    if (!isID(seatID) || identity.runID !== next.runID || next.paused || next.blocked ||
+        next.analysis.status !== 'pending' || !next.analysis.assignments ||
         !Object.hasOwn(next.analysis.seats, seatID) || next.analysis.results[seatID]) {
       return transition(next);
     }
-    if (!collectResult(next.analysis, event.result)) pause(next);
+    if (reserve) {
+      if (!reserveSeat(next.analysis, identity)) return transition(next);
+    } else {
+      if (!matchesReservation(next, seatID, identity)) return transition(next);
+      if (!collectResult(next.analysis, identity)) pause(next);
+    }
     next.revision++;
-    return transition(next, seatID);
+    return transition(next, `${event.type}:${identity.assignmentID}`);
   }
   throw new Error('unsupported supervisor event');
 }
@@ -271,13 +299,18 @@ export function nextAssignments(state, board) {
   const complete = task => task?.phase === 'complete' && task.status === 'complete';
   const queued = task => task?.phase === 'queued' && task.status === 'pending';
   if (Object.values(state.tasks).some(task => !queued(task) && !complete(task))) return freezeDeep([]);
-  const { seats, results, status, openFindings } = state.analysis;
+  const { seats, assignments, results, status, openFindings } = state.analysis;
   if (Object.keys(seats).length !== board.seats.length || board.seats.some(({ id, scope, model, role }) =>
     seats[id]?.scope !== scope || seats[id].model !== model || seats[id].role !== role)) return freezeDeep([]);
   if (status === 'pending') {
-    return freezeDeep(board.requiredResultJoins.filter(id => !results[id]).map(seatID => ({ seatID, ...seats[seatID] })));
+    if (!assignments) return freezeDeep([]);
+    return freezeDeep(board.requiredResultJoins.filter(id => !results[id] && !assignments[id])
+      .map(seatID => ({ seatID, ...seats[seatID] })));
   }
+  const historical = board.migration && state.migration?.board === historyHashes.board &&
+    state.migration.ledger === historyHashes.ledger;
   if (status !== 'complete' || openFindings.length || board.requiredResultJoins.some(id =>
+    (!historical && !matchesReservation(state, id, results[id])) ||
     !results[id]?.sessionID || !results[id].reportID || !['resolved', 'deferred'].includes(results[id].disposition))) {
     return freezeDeep([]);
   }

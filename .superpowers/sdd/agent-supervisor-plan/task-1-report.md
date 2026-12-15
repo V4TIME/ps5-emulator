@@ -131,3 +131,65 @@ revalidate at access. Persistence is a deterministic intent, not physical
 storage. Host trust, execution, durable locking, live admissions and review
 reconciliation remain outside Task 1. No live prompts, service changes, app
 checks, APK actions, trust-file access or external review were performed.
+
+## Fix round 1/5 — DONE, scoped re-review pending
+
+Fix base `ab361189ad0d12730c82e38095956d491a515ffa`. RED checkpoint `20377e1`.
+Only the reducer, harness, Console Task 4 brief and this report changed.
+
+1. `.opencode/plugins/agent-supervisor/state.js` requires an immutable
+   `reserve-analysis` binding before accepting a live `analysis-result`.
+   Run, seat, assignment, session and report IDs must all match. A reserved
+   seat is no longer proposed. Retaining completed bindings prevents reuse;
+   reservation and result have separate deterministic persistence intents.
+   The verified historical snapshot remains a separate migration path.
+2. `.superpowers/sdd/console-2.2-plan/task-4-brief.md` now assigns offline
+   Gradle, staging, APK construction and supplying digest-pinned evidence
+   solely to the owner (ruling I). Reviewed the header, child checklist,
+   board paths and evidence contract together. The child checks evidence,
+   uses approved actions, and requests fresh evidence after corrections.
+
+### Covering fixtures and results
+
+`node scripts/check-agent-supervisor.mjs analysisRequiresCurrentReservation unboundRestoredAnalysisCannotJoin`
+
+RED, exit 1 (assertion differences summarized):
+
+```text
+FAIL analysisRequiresCurrentReservation AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+FAIL unboundRestoredAnalysisCannotJoin AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+0/2 supervisor fixtures passed
+```
+
+The first incorrectly persisted `sample:sample-1:seat-1` at revision 1
+without an assignment. The second proposed a `task-1` writer instead of `[]`.
+Self-review added a case for an assignment ID missing on both restored
+records. `node scripts/check-agent-supervisor.mjs unboundRestoredAnalysisCannotJoin`
+first returned the same erroneous writer, `0/1 supervisor fixtures passed`
+(exit 1), then `PASS unboundRestoredAnalysisCannotJoin`, `1/1 supervisor fixtures passed`
+(exit 0) after checking identity completeness. Final focused GREEN, exit 0:
+
+```text
+PASS analysisRequiresCurrentReservation
+PASS unboundRestoredAnalysisCannotJoin
+2/2 supervisor fixtures passed
+```
+
+The fixtures cover missing/wrong run, unassigned and wrong seat, wrong or
+missing session/report, stale or missing assignment, reservation reuse,
+replay, immutable reload and an exact current result. Updated
+`validBoardInitializesSevenSeatsOnce`, `conflictingSeatFindingsStayOpen`,
+`invalidAnalysisDoesNotCount` and `incompleteJoinNeverProposesWriter` to
+reserve first; identity failures are ignored before disposition validation.
+
+- `node scripts/check-agent-supervisor.mjs`: `16/16 supervisor fixtures passed`, exit 0.
+- `node --test --experimental-test-coverage scripts/check-agent-supervisor.mjs`:
+  `16/16 supervisor fixtures passed`, exit 0; `state.js` 99.69% lines,
+  97.01% branches, 100% functions; overall 98.38%, 96.53%, 99.18% respectively.
+- `node --check .opencode/plugins/agent-supervisor/state.js`,
+  `node --check scripts/check-agent-supervisor.mjs` and `git diff --check`:
+  exit 0, no diagnostics.
+
+Self-review verified no dispatch effect, migration reset, duplicate admission
+or change to controller progress. This is pure reservation metadata; host
+authentication, liveness and durable execution remain separate work.

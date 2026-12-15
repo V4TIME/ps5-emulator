@@ -354,11 +354,49 @@ function boardPathSymlinkEscapeRejected() {
   assert.throws(() => validateBoard(input, root));
 }
 
+function seatIdentitySurvivesReload() {
+  const simple = validateBoard(minimal(), root);
+  const board = validateBoard(sevenSeats(), root);
+  const original = initialState(simple);
+  const loaded = reduceSupervisor(original, { type: 'load', board });
+  assert.deepEqual(loaded, { state: original, effects: [] });
+  assert.deepEqual(nextAssignments(loaded.state, board), []);
+
+  const active = initialState(board);
+  const changed = sevenSeats();
+  changed.seats[1].scope = 'different';
+  assert.deepEqual(nextAssignments(active, validateBoard(changed, root)), []);
+  const malformed = resultEvent(1, { seatID: ['seat-1'] });
+  assert.deepEqual(reduceSupervisor(active, malformed), { state: active, effects: [] });
+
+  const input = consoleBoard();
+  [input.seats[1].scope, input.seats[2].scope] = [input.seats[2].scope, input.seats[1].scope];
+  assert.throws(() => validateBoard(input, root), /scope/);
+  changed.seats[1].scope = changed.seats[0].scope;
+  assert.throws(() => validateBoard(changed, root), /scope/);
+}
+
+function incompleteJoinNeverProposesWriter() {
+  const board = validateBoard(sevenSeats(), root);
+  const restored = structuredClone(initialState(board));
+  restored.analysis.status = 'complete';
+  assert.deepEqual(nextAssignments(restored, board), []);
+  let state = initialState(board);
+  for (let i = 1; i <= 7; i++) state = reduceSupervisor(state, resultEvent(i)).state;
+  const inconsistent = structuredClone(state);
+  inconsistent.analysis.openFindings.push('pending-ruling');
+  assert.deepEqual(nextAssignments(inconsistent, board), []);
+  const missing = structuredClone(state);
+  delete missing.analysis.results['seat-1'].disposition;
+  assert.deepEqual(nextAssignments(missing, board), []);
+}
+
 const fixtures = {
   minimalBoardInitializesImmutableState, validBoardInitializesSevenSeatsOnce, manifestIsDeclarative,
   duplicateSeatBlocksMigration, missingDispositionBlocksMigration, absentOrInconsistentEvidencePauses,
   conflictingSeatFindingsStayOpen, invalidAnalysisDoesNotCount, task2SeedsReviewPending,
   dependencyCycleRejected, dependencyAndOwnershipGateProposals, boardPathSymlinkEscapeRejected,
+  seatIdentitySurvivesReload, incompleteJoinNeverProposesWriter,
 };
 const selected = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(fixtures);
 let failures = 0;

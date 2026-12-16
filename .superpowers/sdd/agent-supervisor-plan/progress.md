@@ -41,4 +41,23 @@ Ruling: C. Keep escalation null without a proven higher tier — other routes do
 Ruling: D. Define fixed actions in 1, implement once in 2, consume in 3 — duplicate verifier logic would drift — may need adapter adjustments.
 Ruling: E. Use the tracked seven-seat board and this checkout's locally present SDD progress ledger as migration evidence; that ledger is git-ignored/absent from Git history, and Task 1's report path is unspecified — do not invent evidence or assume a fresh clone contains it — migration elsewhere may require owner reconciliation.
 
-Task 1: base fbd4385c2a49d0de4f48923bdf6f977c078700f2, brief task-1-brief.md, implementer ses_d869febd4ffeoVlWv6iC7qGkzf. Scoped review pending.
+Task 1: base fbd4385c2a49d0de4f48923bdf6f977c078700f2, brief task-1-brief.md. Initial writer ses_d869febd4ffeoVlWv6iC7qGkzf stopped on quota. Replacement ses_d86000582ffev8yhATf0Ea57hs inherited one passing fixture, committed through ab361189ad0d12730c82e38095956d491a515ffa. Confirmed 14/14 fixtures, state.js 99.65% line / 98.05% branch / 100% function coverage. Scoped reviewer ses_d85c9b65effeSv7JY93U9UrVFW assigned review-fbd4385..ab36118.diff (SHA-256 3290c49b6fc5e58efe1882fd4a9970bd51719d1667ed533a154cb68a53ef8e94).
+
+Ruling: F. Preserve the historical Console seed but withhold live progression — the later scoped Console review of fbd4385 returned FAIL/FAIL with eight Important items; importing prose would grant unverified authority — a separately correlated review record is required.
+Ruling: G. Require issue time to bound a trust grant, and withhold host commands without verified caller identity — design lines 35–45 govern Task 2 — status may be available only through local inspection.
+Ruling: H. After Task 2, integrate the owner's Astra inventory as an observation-only addition (Task 2a). Use the installed project catalog's metadata only, without remapping seats — ten 6.3 routes and one older route are configured but health and offline eligibility differ — a catalog refresh is needed when routes change.
+
+- [x] Ten implementation and QA roles returned; unavailable routes were reassigned, not counted as passes.
+- [x] Task 2a: local Astra catalog integrated (`sanitizeCatalog` + fixture test); `.opencode/agent-supervisor-catalog.json` created (11 routes); catalog status surfaced in `supervisor status`; independent audit pending.
+- [x] Adapter smoke: `node --test .superpowers/sdd/agent-supervisor-plan/check-observer-smoke.mjs` PASS (entrypoint present, setup/teardown need no model or network).
+
+Task 1: initial review FAIL/FAIL. Important: bind analysis results to the exact current run and recorded assignment; clarify the APK verification brief so the owner runs the build. Controller confirmed the foreign result was accepted at ab36118 and identified the contradictory instructions in the brief. Checked both pinned history digests against current files. Fix round 1 starts from ab361189ad0d12730c82e38095956d491a515ffa.
+Task 1: minor (deferred): altered-history tests verify digest rejection but their names imply independent semantic coverage of duplicate seats and missing dispositions.
+Ruling: I. Console Task 4's standalone plan requires a build, but the supervisor-specific child brief must assign that step explicitly to the owner and accept only pinned artifact evidence — the supervisor spec forbids any build or delivery by the plugin or child — a missing owner artifact blocks that evidence gate.
+
+Job list (owner, 2026-12-16):
+- [x] Compaction cadence moved from 80 to 90 completed model steps; `node scripts/check-compaction-cadence.mjs` PASS (local plugin, untracked).
+- [x] Task 1 fix round 1 scoped re-review (reviewer ses_d83a91a02ffejI1jh1MFddPgaJ; review-ab36118..fec859a.diff): PASS / Approved, no Critical or Important. Integration boundary unverified by scope: only the trusted scheduler may emit reserve-analysis (Task 4 host gate).
+- [ ] Task 2 observation-only adapter: policy.js + index.js built by controller; 12 new fixtures; 28/28 pass. Entrypoint smoke and independent review pending.
+- [ ] Task 2a Astra catalog integration from astra-catalog-fixture.json (observation-only metadata).
+- [ ] Task 2 scoped review, then Tasks 3-6, whole-branch review.

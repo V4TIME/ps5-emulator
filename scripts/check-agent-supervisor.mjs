@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const { validateBoard, initialState, reduceSupervisor, nextAssignments } = await import(
@@ -9,6 +9,7 @@ const { validateBoard, initialState, reduceSupervisor, nextAssignments } = await
   if (error.code === 'ERR_MODULE_NOT_FOUND') assert.fail('missing load transition: no initial supervisor state or persist intent');
   throw error;
 });
+const policy = await import('../.opencode/plugins/agent-supervisor/policy.js');
 
 function minimal() {
   return {
@@ -459,6 +460,312 @@ function incompleteJoinNeverProposesWriter() {
   assert.deepEqual(nextAssignments(missing, board), []);
 }
 
+// --- Task 2 policy and adapter fixtures (host-free) ---
+
+function fakeTrust(overrides = {}) {
+  const base = {
+    schemaVersion: 1, canonicalRoot: root, projectID: 'gta6-prank',
+    pluginDigest: 'a', manifestDigest: 'b', planDigest: 'c',
+    briefDigests: { '.superpowers/sdd/sample/task-1-brief.md': 'd' },
+    mode: 'dispatch', issuedAt: Date.now() - 1000, expiresAt: Date.now() + 1000 * 60 * 60 * 24,
+  };
+  return { ...base, ...overrides };
+}
+const fakeBinding = () => ({ canonicalRoot: root, projectID: 'gta6-prank',
+  pluginDigest: 'a', manifestDigest: 'b', planDigest: 'c',
+  briefDigests: { '.superpowers/sdd/sample/task-1-brief.md': 'd' } });
+
+function repoBoardCannotActivateWithoutOwnerTrust() {
+  assert.equal(policy.evaluateTrust({ trust: null, binding: null, now: Date.now() }).mode, 'observe');
+  assert.equal(policy.evaluateTrust({ trust: {}, binding: null, now: Date.now() }).mode, 'observe');
+  // A checked-in board alone can never dispatch: no trust, no host evidence.
+  const board = validateBoard(sevenSeats(), root);
+  assert.deepEqual(policy.evaluateTrust({ trust: null, binding: fakeBinding(), now: Date.now() }), {
+    mode: 'observe', reasons: ['trust-absent'] });
+  // Even a matching dispatch trust without the Task 6 host gate stays observed.
+  assert.equal(policy.evaluateTrust({ trust: fakeTrust(), binding: fakeBinding(), now: Date.now(), hostEvidence: false }).mode, 'observe');
+  assert.equal(Object.hasOwn(board, 'mode'), false);
+  assert.equal(Object.hasOwn(board, 'enabled'), false);
+}
+
+function trustRootMismatchBlocks() {
+  const trust = fakeTrust({ canonicalRoot: '/elsewhere' });
+  const result = policy.evaluateTrust({ trust, binding: fakeBinding(), now: Date.now(), hostEvidence: true });
+  assert.equal(result.mode, 'observe');
+  assert.ok(result.reasons.includes('trust-root-mismatch'));
+}
+
+function trustDigestMismatchBlocks() {
+  for (const [key, value] of [['pluginDigest', 'z'], ['manifestDigest', 'z'], ['planDigest', 'z']]) {
+    const trust = fakeTrust({ [key]: value });
+    const result = policy.evaluateTrust({ trust, binding: fakeBinding(), now: Date.now(), hostEvidence: true });
+    assert.equal(result.mode, 'observe', key);
+  }
+  const trust = fakeTrust({ briefDigests: { '.superpowers/sdd/sample/task-1-brief.md': 'w' } });
+  assert.equal(policy.evaluateTrust({ trust, binding: fakeBinding(), now: Date.now(), hostEvidence: true }).mode, 'observe');
+}
+
+function untrustedCheckoutStaysObserved() {
+  const trust = fakeTrust({ projectID: 'other-project' });
+  let result = policy.evaluateTrust({ trust, binding: fakeBinding(), now: Date.now(), hostEvidence: true });
+  assert.equal(result.mode, 'observe');
+  assert.ok(result.reasons.includes('trust-project-mismatch'));
+  const mismatch = fakeTrust({ canonicalRoot: root + '-clone' });
+  result = policy.evaluateTrust({ trust: mismatch, binding: fakeBinding(), now: Date.now(), hostEvidence: true });
+  assert.equal(result.mode, 'observe');
+}
+
+function missingOrExpiredTrustStaysObserved() {
+  const now = Date.now();
+  const expired = fakeTrust({ issuedAt: now - 1000 * 60 * 60 * 24 * 31, expiresAt: now - 1000 });
+  assert.equal(policy.evaluateTrust({ trust: expired, binding: fakeBinding(), now, hostEvidence: true }).mode, 'observe');
+  const overlong = fakeTrust({ issuedAt: now - 1000, expiresAt: now + 1000 * 60 * 60 * 24 * 31 });
+  assert.equal(policy.evaluateTrust({ trust: overlong, binding: fakeBinding(), now, hostEvidence: true }).mode, 'observe');
+  const future = fakeTrust({ issuedAt: now + 1000 * 60 * 60 });
+  assert.equal(policy.evaluateTrust({ trust: future, binding: fakeBinding(), now, hostEvidence: true }).mode, 'observe');
+  // A valid 30-day dispatch trust WITH the host gate is the only dispatch case.
+  assert.equal(policy.evaluateTrust({ trust: fakeTrust(), binding: fakeBinding(), now, hostEvidence: true }).mode, 'dispatch');
+  assert.equal(policy.evaluateTrust({ trust: fakeTrust({ mode: 'observe' }), binding: fakeBinding(), now, hostEvidence: true }).mode, 'observe');
+}
+
+function pluginCannotWriteTrust() {
+  // The plugin exposes no trust-writing operation; policy only evaluates.
+  const exported = Object.keys(policy).sort();
+  assert.ok(!exported.some(name => /write.*trust|trust.*write/i.test(name)), 'no trust writer exported');
+  const home = mkdtempSync(join('/tmp/opencode', 'supervisor-trust-test-'));
+  try {
+    // Nothing exists at the owner trust path and the plugin must not create it.
+    assert.equal(existsSync(policy.trustFile(home)), false);
+    assert.equal(policy.trustFile(home).endsWith('.config/opencode/agent-supervisor-trust.json'), true);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+}
+
+function childCannotInvokeOwnerControls() {
+  for (const verb of ['pause', 'resume', 'resolve', 'status', 'unknown']) {
+    const decision = policy.ownerControl({ verb, caller: 'child', identityVerified: false });
+    if (verb === 'status') assert.equal(decision.allowed, true);
+    else assert.equal(decision.allowed, false, verb);
+  }
+  assert.equal(policy.ownerControl({ verb: 'pause', caller: 'user', identityVerified: true }).allowed, true);
+}
+
+function pauseSurvivesReloadWithoutChangingPhase() {
+  const board = validateBoard(twoTasks(), root);
+  let state = initialState(board);
+  state = reduceSupervisor(state, reservation(1)).state;
+  let paused = structuredClone(state);
+  paused.paused = true;
+  const reloaded = reduceSupervisor(paused, { type: 'load', board });
+  assert.equal(reloaded.state.paused, true);
+  assert.equal(reloaded.state.tasks['task-1'].phase, 'queued');
+  assert.deepEqual(nextAssignments(reloaded.state, board), []);
+  // Pause never changes phase: a running writer keeps its phase across reload.
+  paused = structuredClone(state);
+  paused.paused = true;
+  paused.tasks['task-1'].phase = 'writing';
+  const reloadedWriting = reduceSupervisor(paused, { type: 'load', board });
+  assert.equal(reloadedWriting.state.tasks['task-1'].phase, 'writing');
+}
+
+function retentionPurgesOnlyTerminal() {
+  const now = Date.now();
+  assert.equal(policy.retainRuntimeRecord({ active: true }, now), true);
+  const old = policy.retainRuntimeRecord({ active: false, terminalAt: now - policy.RETENTION_MS - 1 }, now);
+  assert.equal(old, false);
+  assert.equal(policy.retainRuntimeRecord({ active: false, terminalAt: now - 1000 }, now), true);
+  assert.equal(policy.retainRuntimeRecord({ terminalAt: now - 1000 }, now), true);
+  assert.equal(policy.retainRuntimeRecord(null, now), true);
+}
+
+function boundedReceiptsAndCapabilities() {
+  assert.deepEqual(policy.capabilities('reviewer'), { edit: [], shell: false, network: false, credentials: false, agent: false });
+  assert.equal(policy.capabilities('writer').edit, 'task-scope');
+  assert.equal(policy.capabilities('writer').shell, false);
+  const list = policy.boundedReceipts(policy.boundedReceipts([], 'a'), 'b');
+  assert.deepEqual(list, ['a', 'b']);
+  assert.deepEqual(policy.boundedReceipts(['a', 'b'], 'a'), ['b', 'a']);
+  // Cap stays bounded.
+  let receipts = [];
+  for (let i = 0; i < 200; i++) receipts = policy.boundedReceipts(receipts, `e${i}`);
+  assert.ok(receipts.length <= 100);
+}
+
+function catalogMatchIsMetadataOnly() {
+  const rows = [
+    { providerID: 'xingchi', modelID: 'gpt-6.3-astra', variants: ['max'], status: 'active', enabled: true },
+    { providerID: 'keyruo', modelID: 'gpt-6.3-astra', variants: ['max'], status: 'active', enabled: false },
+  ];
+  const seats = [{ id: 'a', model: 'xingchi/gpt-6.3-astra#max' }, { id: 'b', model: 'keyruo/gpt-6.3-astra#max' }];
+  const result = policy.matchCatalog(rows, seats);
+  assert.deepEqual(result.available, ['a']);
+  assert.deepEqual(result.missing, ['b']);
+  // Disabled or non-active rows never mark a route available.
+  assert.deepEqual(policy.matchCatalog(rows.slice(1), seats).available, []);
+}
+
+function catalogObserverReadOnlyMetadata() {
+  const now = 1797423743982; // fixed clock after the snapshot's capturedAt
+  const fixture = JSON.parse(readFileSync(join(root, '.superpowers/sdd/agent-supervisor-plan/astra-catalog-fixture.json'), 'utf8'));
+  const sanitized = policy.sanitizeCatalog(fixture, { root, now });
+  assert.equal(sanitized.reason, null);
+  assert.equal(sanitized.rows.length, 11);
+  // Ten current 6.3 routes plus one older 6 route; only exact max routes match.
+  const seats = fixture.rows.map(row => ({ id: `${row.providerID}-seat`, model: `${row.providerID}/${row.modelID}#max` }));
+  const matched = policy.matchCatalog(sanitized.rows, seats);
+  assert.equal(matched.available.length, 11);
+  assert.deepEqual(matched.missing, []);
+  const sixThree = sanitized.rows.filter(row => row.modelID === 'gpt-6.3-astra').map(row => row.providerID);
+  assert.equal(sixThree.length, 10);
+  // A missing or disabled exact seat route never falls back to another provider or variant.
+  const noKeyruo = sanitized.rows.map(row => row.providerID === 'keyruo' ? { ...row, enabled: false } : row);
+  const noKeyruoMatch = policy.matchCatalog(noKeyruo, [{ id: 'k', model: 'keyruo/gpt-6.3-astra#max' }]);
+  assert.deepEqual(noKeyruoMatch.available, []);
+  assert.deepEqual(noKeyruoMatch.missing, ['k']);
+  // max variant removed but other variants present: exact max stays unavailable.
+  const noKeyruoMax = sanitized.rows.map(row =>
+    row.providerID === 'keyruo' ? { ...row, variants: row.variants.filter(v => v !== 'max') } : row);
+  assert.deepEqual(policy.matchCatalog(noKeyruoMax, [{ id: 'h', model: 'keyruo/gpt-6.3-astra#high' }]).available, ['h']);
+  assert.deepEqual(policy.matchCatalog(noKeyruoMax, [{ id: 'm', model: 'keyruo/gpt-6.3-astra#max' }]).available, []);
+  // Duplicate, invalid or stale input stays unknown, never promoting a route.
+  const duplicate = { ...fixture, rows: [...fixture.rows, fixture.rows[0]] };
+  assert.equal(policy.sanitizeCatalog(duplicate, { root, now }).reason, 'catalog-duplicate');
+  assert.deepEqual(policy.sanitizeCatalog(duplicate, { root, now }).rows, []);
+  const extraField = { ...fixture, rows: [{ ...fixture.rows[0], token: 'secret' }] };
+  assert.equal(policy.sanitizeCatalog(extraField, { root, now }).reason, 'catalog-row');
+  assert.equal(policy.sanitizeCatalog({ ...fixture, rows: [{ ...fixture.rows[0], enabled: 'yes' }] }, { root, now }).reason, 'catalog-row');
+  assert.equal(policy.sanitizeCatalog({ ...fixture, root: '/elsewhere' }, { root, now }).reason, 'catalog-root-mismatch');
+  assert.equal(policy.sanitizeCatalog(fixture, { root, now: fixture.capturedAt + policy.CATALOG_MAX_AGE_MS + 1 }).reason, 'catalog-stale');
+  assert.equal(policy.sanitizeCatalog({ ...fixture, capturedAt: now + 1 }, { root, now }).reason, 'catalog-clock');
+  assert.equal(policy.sanitizeCatalog(null, { root, now }).reason, 'catalog-absent');
+  // A valid snapshot cannot authorize prompts: it only yields metadata.
+  const board = validateBoard(minimal(), root);
+  assert.equal(Object.hasOwn(board, 'mode'), false);
+  assert.equal(policy.evaluateTrust({ trust: null, binding: fakeBinding(), now, hostEvidence: true }).mode, 'observe');
+}
+
+function verifyActionRefusesWithoutHostIsolation() {
+  const board = validateBoard(minimal(), root);
+  assert.equal(policy.verifyAction({ actionID: 'syntax', board, hostIsolation: 'unknown', run: () => {} }).ran, false);
+  assert.equal(policy.verifyAction({ actionID: 'missing', board, hostIsolation: 'enforced', run: () => {} }).ran, false);
+  const calls = [];
+  const result = policy.verifyAction({
+    actionID: 'syntax', board, hostIsolation: 'enforced',
+    run: (program, args) => { calls.push([program, args]); return { status: 0, stdout: 'ok', stderr: '' }; },
+  });
+  assert.equal(result.ran, true);
+  assert.equal(result.status, 0);
+  assert.deepEqual(calls, [['node', ['--check', 'scripts/sample.mjs']]]);
+}
+
+async function observerLifecycleNeedsNoModelOrNetwork() {
+  const { mkdtempSync, rmdirSync } = await import('node:fs');
+  const http = await import('node:http');
+  const https = await import('node:https');
+  const net = await import('node:net');
+  const tls = await import('node:tls');
+  const { syncBuiltinESMExports } = await import('node:module');
+  const home = mkdtempSync('/tmp/opencode/supervisor-fixture-');
+  const savedHome = process.env.HOME;
+  const savedConfig = process.env.XDG_CONFIG_HOME;
+  const forbidden = [];
+  const deny = (name) => () => { forbidden.push(name); throw new Error(`unexpected ${name}`); };
+  const guards = [
+    [globalThis, 'fetch'], [http.default, 'request'], [http.default, 'get'], [https.default, 'request'],
+    [https.default, 'get'], [net.default, 'connect'], [net.default, 'createConnection'], [tls.default, 'connect'],
+  ].map(([target, key]) => {
+    const original = target[key];
+    target[key] = deny(key);
+    return () => { target[key] = original; };
+  });
+  syncBuiltinESMExports();
+  process.env.HOME = home;
+  process.env.XDG_CONFIG_HOME = home;
+  const store = new Map();
+  const stopFixture = new AbortController();
+  let signal, ended = 0, transformCalls = 0, dispose, registered = null, disposedCommand = false;
+  let waiting = null;
+  const queue = [];
+  const deliver = (event) => {
+    if (waiting) { const resolve = waiting; waiting = null; resolve({ value: event, done: false }); }
+    else queue.push(event);
+  };
+  try {
+    const plugin = (await import('../.opencode/plugins/agent-supervisor/index.js')).default;
+    assert.equal(plugin.id, 'agent-supervisor');
+    dispose = await plugin.setup({
+      location: { project: { id: 'fixture-project' }, directory: root },
+      storage: {
+        get: async (key) => structuredClone(store.get(key)),
+        set: async (key, value) => { store.set(key, structuredClone(value)); },
+      },
+      event: {
+        subscribe({ signal: subscriptionSignal }) {
+          assert.equal(signal, undefined, 'only one subscription');
+          assert.ok(subscriptionSignal instanceof AbortSignal);
+          signal = subscriptionSignal;
+          signal.addEventListener('abort', () => {
+            ended++;
+            if (waiting) { const resolve = waiting; waiting = null; resolve({ done: true }); }
+          }, { once: true });
+          return { [Symbol.asyncIterator]() { return this; }, next() {
+            if (stopFixture.signal.aborted || signal.aborted) return Promise.resolve({ done: true });
+            if (queue.length) return Promise.resolve({ value: queue.shift(), done: false });
+            return new Promise((resolve) => { waiting = resolve; });
+          } };
+        },
+      },
+      command: {
+        // The plugin hands transform a callback that mutates an editor; the
+        // host's real editor shape is not in evidence, so the fixture supplies
+        // a minimal one and returns a dispose function.
+        transform(callback) {
+          transformCalls++;
+          const editor = { add: (command) => { registered = command; return command; } };
+          const result = callback(editor);
+          assert.equal(typeof registered?.execute, 'function');
+          return async () => { disposedCommand = true; return result; };
+        },
+      },
+      session: new Proxy({}, { get: (_, key) => deny(`session.${String(key)}`) }),
+    });
+    assert.equal(typeof dispose, 'function');
+    assert.equal(transformCalls, 1, 'command surface attempted once');
+    assert.equal(registered?.name, 'supervisor');
+    for (const verb of ['pause', 'resume', 'resolve']) {
+      assert.match(await registered.execute({ prompt: `supervisor ${verb}` }), /denied \(caller-identity-unverified\)/);
+    }
+    const status = await registered.execute({ prompt: 'supervisor status' });
+    assert.match(status, /supervisor console-2\.2-plan\/console-2\.2-fbd4385 /);
+    assert.match(status, /trust=observe hostEvidence=false/);
+    // Delivered events persist bounded receipts and duplicates are ignored.
+    deliver({ id: 'event:1', type: 'session.idle', data: { sessionID: 'ses_x' } });
+    deliver({ id: 'event:1', type: 'session.idle', data: { sessionID: 'ses_x' } });
+    deliver({ type: 'session.idle', data: {} });
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    const receiptStore = [...store.entries()].find(([key]) => key.endsWith(':receipts'));
+    assert.deepEqual(receiptStore?.[1], ['event:1']);
+    // Stored metadata is allowlisted and bounded, never raw content.
+    const stored = [...store.values()].flatMap(value => Array.isArray(value) ? value : [value]);
+    assert.ok(JSON.stringify(stored).length < 8192);
+    assert.equal(disposedCommand, false);
+    await dispose();
+    dispose = undefined;
+    assert.equal(disposedCommand, true, 'cleanup disposes the command registration');
+    assert.equal(signal?.aborted, true, 'cleanup aborts observation');
+    assert.equal(ended, 1, 'cleanup awaits the observation iterator');
+    assert.deepEqual(forbidden, []);
+  } finally {
+    stopFixture.abort();
+    if (typeof dispose === 'function') await dispose();
+    for (const restore of guards.reverse()) restore();
+    syncBuiltinESMExports();
+    if (savedHome === undefined) delete process.env.HOME; else process.env.HOME = savedHome;
+    if (savedConfig === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = savedConfig;
+    rmdirSync(home); // Only remove the empty isolated fixture home.
+  }
+}
+
 const fixtures = {
   analysisRequiresCurrentReservation, unboundRestoredAnalysisCannotJoin,
   minimalBoardInitializesImmutableState, validBoardInitializesSevenSeatsOnce, manifestIsDeclarative,
@@ -466,6 +773,12 @@ const fixtures = {
   conflictingSeatFindingsStayOpen, invalidAnalysisDoesNotCount, task2SeedsReviewPending,
   dependencyCycleRejected, dependencyAndOwnershipGateProposals, boardPathSymlinkEscapeRejected,
   seatIdentitySurvivesReload, incompleteJoinNeverProposesWriter,
+  repoBoardCannotActivateWithoutOwnerTrust, trustRootMismatchBlocks, trustDigestMismatchBlocks,
+  untrustedCheckoutStaysObserved, missingOrExpiredTrustStaysObserved, pluginCannotWriteTrust,
+  childCannotInvokeOwnerControls, pauseSurvivesReloadWithoutChangingPhase, retentionPurgesOnlyTerminal,
+  boundedReceiptsAndCapabilities, catalogMatchIsMetadataOnly, verifyActionRefusesWithoutHostIsolation,
+  observerLifecycleNeedsNoModelOrNetwork,
+  catalogObserverReadOnlyMetadata,
 };
 const selected = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(fixtures);
 let failures = 0;

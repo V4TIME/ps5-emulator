@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "root": "/home/kali/gta6-prank",
+  "capturedAt": 1797344555407,
+  "rows": [
+    {"providerID":"duduplus","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"jarvisai","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"keyruo","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"omniai","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"openminds","modelID":"gpt-6-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"openminds2","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"openminds3","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"xingchi","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"xingchi2","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"xingchi3","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true},
+    {"providerID":"xingchi4","modelID":"gpt-6.3-astra","variants":["high","low","max","medium","xhigh"],"status":"active","enabled":true}
+  ]
+}

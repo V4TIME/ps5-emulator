@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, existsSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -463,17 +463,17 @@ function incompleteJoinNeverProposesWriter() {
 // --- Task 2 policy and adapter fixtures (host-free) ---
 
 function fakeTrust(overrides = {}) {
+  const binding = fakeBinding();
   const base = {
     schemaVersion: 1, canonicalRoot: root, projectID: 'gta6-prank',
-    pluginDigest: 'a', manifestDigest: 'b', planDigest: 'c',
-    briefDigests: { '.superpowers/sdd/sample/task-1-brief.md': 'd' },
+    ...binding,
     mode: 'dispatch', issuedAt: Date.now() - 1000, expiresAt: Date.now() + 1000 * 60 * 60 * 24,
   };
   return { ...base, ...overrides };
 }
 const fakeBinding = () => ({ canonicalRoot: root, projectID: 'gta6-prank',
-  pluginDigest: 'a', manifestDigest: 'b', planDigest: 'c',
-  briefDigests: { '.superpowers/sdd/sample/task-1-brief.md': 'd' } });
+  pluginDigest: policy.digest('plugin'), manifestDigest: policy.digest('manifest'), planDigest: policy.digest('plan'),
+  briefDigests: { '.superpowers/sdd/sample/task-1-brief.md': policy.digest('brief') } });
 
 function repoBoardCannotActivateWithoutOwnerTrust() {
   assert.equal(policy.evaluateTrust({ trust: null, binding: null, now: Date.now() }).mode, 'observe');
@@ -505,6 +505,35 @@ function trustDigestMismatchBlocks() {
   assert.equal(policy.evaluateTrust({ trust, binding: fakeBinding(), now: Date.now(), hostEvidence: true }).mode, 'observe');
 }
 
+function incompleteTrustBindingStaysObserved() {
+  const binding = policy.trustBinding({
+    root, projectID: 'gta6-prank',
+    files: { plugin: ['plugin', 'policy', 'state'], manifest: '{}', plan: null,
+      briefs: { '.superpowers/sdd/sample/task-1-brief.md': 'brief' } },
+  });
+  const result = policy.evaluateTrust({ trust: fakeTrust(binding), binding, now: Date.now(), hostEvidence: true });
+  assert.equal(result.mode, 'observe');
+  assert.ok(result.reasons.includes('binding-incomplete'));
+  // Missing/unreadable briefs are represented as null digests and never match,
+  // and a completely empty brief map is rejected rather than treated as complete.
+  const missingBrief = policy.trustBinding({
+    root, projectID: 'gta6-prank',
+    files: { plugin: ['plugin', 'policy', 'state'], manifest: '{}', plan: 'plan',
+      briefs: { '.superpowers/sdd/sample/task-1-brief.md': null } },
+  });
+  assert.equal(missingBrief.briefDigests['.superpowers/sdd/sample/task-1-brief.md'], null);
+  assert.ok(policy.evaluateTrust({ trust: fakeTrust(missingBrief), binding: missingBrief, now: Date.now(), hostEvidence: true })
+    .reasons.includes('binding-incomplete'));
+  const emptyBriefs = policy.trustBinding({
+    root, projectID: 'gta6-prank',
+    files: { plugin: ['plugin', 'policy', 'state'], manifest: '{}', plan: 'plan', briefs: {} },
+  });
+  const emptyTrust = fakeTrust({ ...emptyBriefs, briefDigests: {} });
+  assert.equal(policy.evaluateTrust({ trust: emptyTrust, binding: emptyBriefs, now: Date.now(), hostEvidence: true }).mode, 'observe');
+  assert.ok(policy.evaluateTrust({ trust: emptyTrust, binding: emptyBriefs, now: Date.now(), hostEvidence: true })
+    .reasons.includes('binding-incomplete'));
+}
+
 function untrustedCheckoutStaysObserved() {
   const trust = fakeTrust({ projectID: 'other-project' });
   let result = policy.evaluateTrust({ trust, binding: fakeBinding(), now: Date.now(), hostEvidence: true });
@@ -526,18 +555,68 @@ function missingOrExpiredTrustStaysObserved() {
   // A valid 30-day dispatch trust WITH the host gate is the only dispatch case.
   assert.equal(policy.evaluateTrust({ trust: fakeTrust(), binding: fakeBinding(), now, hostEvidence: true }).mode, 'dispatch');
   assert.equal(policy.evaluateTrust({ trust: fakeTrust({ mode: 'observe' }), binding: fakeBinding(), now, hostEvidence: true }).mode, 'observe');
+  for (const invalidNow of [undefined, NaN, Infinity, 'now']) {
+    assert.equal(policy.evaluateTrust({ trust: fakeTrust(), binding: fakeBinding(), now: invalidNow, hostEvidence: true }).mode, 'observe');
+  }
 }
 
-function pluginCannotWriteTrust() {
+async function pluginCannotWriteTrust() {
   // The plugin exposes no trust-writing operation; policy only evaluates.
   const exported = Object.keys(policy).sort();
   assert.ok(!exported.some(name => /write.*trust|trust.*write/i.test(name)), 'no trust writer exported');
+  const plugin = (await import('../.opencode/plugins/agent-supervisor/index.js')).default;
+  const savedHome = process.env.HOME;
   const home = mkdtempSync(join('/tmp/opencode', 'supervisor-trust-test-'));
+  const emptyHome = mkdtempSync(join('/tmp/opencode', 'supervisor-trust-empty-'));
   try {
-    // Nothing exists at the owner trust path and the plugin must not create it.
-    assert.equal(existsSync(policy.trustFile(home)), false);
     assert.equal(policy.trustFile(home).endsWith('.config/opencode/agent-supervisor-trust.json'), true);
-  } finally { rmSync(home, { recursive: true, force: true }); }
+    mkdirSync(join(home, '.config', 'opencode'), { recursive: true });
+    writeFileSync(policy.trustFile(home), '{"sentinel":"owner-owned"}');
+    const beforeText = readFileSync(policy.trustFile(home), 'utf8');
+    const beforeStat = statSync(policy.trustFile(home));
+    // Run real plugin setup under an isolated HOME holding a sentinel trust
+    // file, then prove the file and directory are byte-for-byte untouched.
+    const setup = async (dir) => {
+      process.env.HOME = dir;
+      const store = new Map();
+      const dispose = await plugin.setup({
+        location: { project: { id: 'fixture-project' }, directory: root },
+        storage: {
+          get: async (key) => structuredClone(store.get(key)),
+          set: async (key, value) => { store.set(key, structuredClone(value)); },
+        },
+        event: {
+          subscribe({ signal }) {
+            return (async function* () {
+              await new Promise((resolve) => {
+                if (signal.aborted) resolve();
+                else signal.addEventListener('abort', resolve, { once: true });
+              });
+            })();
+          },
+        },
+      });
+      assert.equal(typeof dispose, 'function');
+      return dispose;
+    };
+    const dispose = await setup(home);
+    await dispose();
+    assert.equal(readFileSync(policy.trustFile(home), 'utf8'), beforeText);
+    const afterStat = statSync(policy.trustFile(home));
+    assert.equal(afterStat.size, beforeStat.size);
+    assert.equal(afterStat.mtimeMs, beforeStat.mtimeMs);
+    assert.equal(afterStat.ino, beforeStat.ino);
+    assert.deepEqual(readdirSync(join(home, '.config', 'opencode')), ['agent-supervisor-trust.json']);
+    // An absent trust path also stays absent after setup in an empty home.
+    const disposeEmpty = await setup(emptyHome);
+    await disposeEmpty();
+    assert.equal(existsSync(policy.trustFile(emptyHome)), false);
+    assert.equal(existsSync(join(emptyHome, '.config')), false);
+  } finally {
+    if (savedHome === undefined) delete process.env.HOME; else process.env.HOME = savedHome;
+    rmSync(home, { recursive: true, force: true });
+    rmSync(emptyHome, { recursive: true, force: true });
+  }
 }
 
 function childCannotInvokeOwnerControls() {
@@ -578,9 +657,19 @@ function retentionPurgesOnlyTerminal() {
 }
 
 function boundedReceiptsAndCapabilities() {
-  assert.deepEqual(policy.capabilities('reviewer'), { edit: [], shell: false, network: false, credentials: false, agent: false });
-  assert.equal(policy.capabilities('writer').edit, 'task-scope');
-  assert.equal(policy.capabilities('writer').shell, false);
+  const none = { edit: [], shell: false, network: false, credentials: false, agent: false };
+  assert.deepEqual(policy.capabilities('reviewer'), none);
+  assert.deepEqual(policy.capabilities('writer'), none);
+  assert.deepEqual(policy.capabilities('writer', { writeScope: [] }), none);
+  const scope = ['scripts/sample.mjs', '.superpowers/sdd/sample/task-1-report.md'];
+  const writer = policy.capabilities('writer', { writeScope: scope });
+  assert.deepEqual(writer, { ...none, edit: scope });
+  assert.equal(Object.isFrozen(writer.edit), true);
+  assert.equal(writer.shell, false);
+  for (const badScope of [['/etc/passwd'], ['../escape'], ['scripts/ok.mjs', '../escape'],
+    ['scripts//x.mjs'], ['.git/config'], ['scripts/x.mjs', 'scripts/x.mjs'], ['a\\b.js']]) {
+    assert.deepEqual(policy.capabilities('writer', { writeScope: badScope }), none, JSON.stringify(badScope));
+  }
   const list = policy.boundedReceipts(policy.boundedReceipts([], 'a'), 'b');
   assert.deepEqual(list, ['a', 'b']);
   assert.deepEqual(policy.boundedReceipts(['a', 'b'], 'a'), ['b', 'a']);
@@ -588,6 +677,8 @@ function boundedReceiptsAndCapabilities() {
   let receipts = [];
   for (let i = 0; i < 200; i++) receipts = policy.boundedReceipts(receipts, `e${i}`);
   assert.ok(receipts.length <= 100);
+  assert.deepEqual(policy.boundedReceipts([], 'x'.repeat(100_000)), []);
+  assert.deepEqual(policy.boundedReceipts([], 'raw report content'), []);
 }
 
 function catalogMatchIsMetadataOnly() {
@@ -637,6 +728,16 @@ function catalogObserverReadOnlyMetadata() {
   assert.equal(policy.sanitizeCatalog(fixture, { root, now: fixture.capturedAt + policy.CATALOG_MAX_AGE_MS + 1 }).reason, 'catalog-stale');
   assert.equal(policy.sanitizeCatalog({ ...fixture, capturedAt: now + 1 }, { root, now }).reason, 'catalog-clock');
   assert.equal(policy.sanitizeCatalog(null, { root, now }).reason, 'catalog-absent');
+  for (const invalidNow of [undefined, NaN, Infinity, 'now']) {
+    assert.equal(policy.sanitizeCatalog(fixture, { root, now: invalidNow }).reason, 'catalog-clock');
+  }
+  assert.equal(policy.sanitizeCatalog({ ...fixture, rows: [{ ...fixture.rows[0], modelID: 'x'.repeat(100_000) }] }, { root, now }).reason, 'catalog-row');
+  assert.equal(policy.sanitizeCatalog({ ...fixture, rows: [{ ...fixture.rows[0], variants: Array(100).fill('max') }] }, { root, now }).reason, 'catalog-row');
+  const invalidTimestamp = { ...fixture, capturedAt: 'raw catalog metadata'.repeat(1000) };
+  const invalidTimestampResult = policy.sanitizeCatalog(invalidTimestamp, { root, now });
+  assert.deepEqual(policy.catalogStorageMetadata(invalidTimestamp, invalidTimestampResult, root), {
+    root, capturedAt: null, status: 'catalog-clock', rows: [],
+  });
   // A valid snapshot cannot authorize prompts: it only yields metadata.
   const board = validateBoard(minimal(), root);
   assert.equal(Object.hasOwn(board, 'mode'), false);
@@ -645,20 +746,84 @@ function catalogObserverReadOnlyMetadata() {
 
 function verifyActionRefusesWithoutHostIsolation() {
   const board = validateBoard(minimal(), root);
-  assert.equal(policy.verifyAction({ actionID: 'syntax', board, hostIsolation: 'unknown', run: () => {} }).ran, false);
-  assert.equal(policy.verifyAction({ actionID: 'missing', board, hostIsolation: 'enforced', run: () => {} }).ran, false);
-  const calls = [];
-  const result = policy.verifyAction({
-    actionID: 'syntax', board, hostIsolation: 'enforced',
-    run: (program, args) => { calls.push([program, args]); return { status: 0, stdout: 'ok', stderr: '' }; },
-  });
+  assert.equal(policy.verifyAction({ actionID: 'syntax', board, hostIsolation: 'unknown' }).ran, false);
+  assert.equal(policy.verifyAction({ actionID: 'missing', board, hostIsolation: 'enforced' }).ran, false);
+  // Malformed boards and argv are refused before any process is spawned.
+  assert.equal(policy.verifyAction({ actionID: 'syntax', board: null, hostIsolation: 'enforced' }).reason, 'board-invalid');
+  assert.equal(policy.verifyAction({ actionID: '../escape', board, hostIsolation: 'enforced' }).reason, 'invalid-action-id');
+  for (const argv of [['sh', '-c', 'id'], ['node', '--check', 'scripts/../x.mjs'],
+    ['cargo', 'test'], ['node', '--check', 'scripts/sample.mjs', 'extra']]) {
+    const result = policy.verifyAction({ actionID: 'syntax', board: { verificationActions: [{ id: 'syntax', argv }] }, hostIsolation: 'enforced' });
+    assert.equal(result.ran, false, JSON.stringify(argv));
+    assert.equal(result.reason, 'invalid-action-argv');
+  }
+  assert.equal(policy.verifyAction({ actionID: 'syntax', board: { verificationActions: [{ id: 'syntax', argv: ['node', '--check', 'scripts/sample.mjs'], env: {} }] }, hostIsolation: 'enforced' }).reason, 'invalid-action');
+  // The verifier itself runs the real spawn boundary (no injectable runner).
+  assert.equal('run' in policy.verifyAction, false);
+  const real = { verificationActions: [{ id: 'syntax', argv: ['node', '--check', 'scripts/check-agent-supervisor.mjs'] }] };
+  const result = policy.verifyAction({ actionID: 'syntax', board: real, hostIsolation: 'enforced' });
   assert.equal(result.ran, true);
   assert.equal(result.status, 0);
-  assert.deepEqual(calls, [['node', ['--check', 'scripts/sample.mjs']]]);
+  const failing = policy.verifyAction({ actionID: 'syntax',
+    board: { verificationActions: [{ id: 'syntax', argv: ['node', '--check', 'scripts/does-not-exist.mjs'] }] },
+    hostIsolation: 'enforced' });
+  assert.equal(failing.ran, true);
+  assert.notEqual(failing.status, 0);
+}
+
+function sessionEventsRequireExactTupleAndFreshGeneration() {
+  const board = consoleBoard();
+  const model = board.seats[0].model;
+  const data = (overrides = {}) => ({
+    projectID: 'fixture-project', canonicalRoot: root, runID: board.runID,
+    parentSessionID: 'ses_parent1', sessionID: 'ses_child1',
+    taskID: 'task-1', role: 'analysis', model, generation: 4, ...overrides,
+  });
+  const context = { projectID: 'fixture-project', root, board };
+  const event = { id: 'event:4', type: 'session.idle', data: data() };
+  const accepted = policy.bindEvent(event, context);
+  assert.equal(accepted.accepted, true);
+  const { generation, ...expectedTuple } = data();
+  assert.deepEqual(accepted.tuple, expectedTuple);
+  assert.equal(accepted.id, 'event:4');
+  const watermarks = policy.advanceWatermarks({}, accepted.tupleKey, accepted.generation);
+  assert.equal(policy.bindEvent({ ...event, id: 'event:5', data: data({ generation: 3 }) }, { ...context, watermarks }).reason, 'event-stale');
+  assert.equal(policy.bindEvent({ ...event, id: 'event:6', data: data({ generation: 4 }) }, { ...context, watermarks }).reason, 'event-stale');
+  assert.equal(policy.bindEvent({ ...event, id: 'event:7', data: data({ generation: 5 }) }, { ...context, watermarks }).accepted, true);
+  const { generation: omittedGeneration, ...incompleteData } = data();
+  const rejects = [
+    [{ ...event, id: 'bad id' }, 'event-id-invalid'],
+    [{ ...event, id: undefined }, 'event-id-invalid'],
+    [{ ...event, type: 'raw.prompt' }, 'event-type-invalid'],
+    [{ ...event, data: null }, 'event-binding-missing'],
+    [{ ...event, data: { ...data(), text: 'raw' } }, 'event-binding-invalid'],
+    [{ ...event, data: incompleteData }, 'event-binding-incomplete'],
+    [{ ...event, data: data({ projectID: 'other' }) }, 'event-foreign-project'],
+    [{ ...event, data: data({ canonicalRoot: root + '-clone' }) }, 'event-foreign-root'],
+    [{ ...event, data: data({ runID: 'old-run' }) }, 'event-stale-run'],
+    [{ ...event, data: data({ sessionID: 'x' }) }, 'event-session-invalid'],
+    [{ ...event, data: data({ parentSessionID: 'ses_bad id' }) }, 'event-session-invalid'],
+    [{ ...event, data: data({ taskID: 'task-99' }) }, 'event-foreign-task'],
+    [{ ...event, data: data({ role: 'owner' }) }, 'event-foreign-role'],
+    [{ ...event, data: data({ model: 'other/gpt-6.3-astra#max' }) }, 'event-foreign-model'],
+    [{ ...event, data: data({ generation: 0 }) }, 'event-generation-invalid'],
+    [{ ...event, data: data({ generation: 1.5 }) }, 'event-generation-invalid'],
+  ];
+  for (const [candidate, reason] of rejects) {
+    assert.equal(policy.bindEvent(candidate, context).reason, reason, JSON.stringify(candidate.data ?? candidate.type));
+  }
+  assert.equal(policy.bindEvent(event, { ...context, board: null }).reason, 'event-board-unavailable');
+  // Writer events also need an allowlisted route model.
+  assert.equal(policy.bindEvent({ ...event, data: data({ role: 'writer', model: 'other/gpt-6.3-astra#max' }) }, context).reason, 'event-foreign-model');
+  assert.equal(policy.bindEvent({ ...event, data: data({ role: 'writer' }) }, context).accepted, true);
+  let marks = {};
+  for (let i = 0; i < 200; i++) marks = policy.advanceWatermarks(marks, `task-${i}:analysis:ses_child${i}`, i + 1);
+  assert.ok(Object.keys(marks).length <= policy.MAX_WATERMARKS);
+  assert.deepEqual(policy.sanitizeWatermarks({ 'bad key': 1, ok: 2, neg: -1, str: '3' }), { ok: 2 });
 }
 
 async function observerLifecycleNeedsNoModelOrNetwork() {
-  const { mkdtempSync, rmdirSync } = await import('node:fs');
+  const { mkdtempSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } = await import('node:fs');
   const http = await import('node:http');
   const https = await import('node:https');
   const net = await import('node:net');
@@ -681,10 +846,24 @@ async function observerLifecycleNeedsNoModelOrNetwork() {
   process.env.HOME = home;
   process.env.XDG_CONFIG_HOME = home;
   const store = new Map();
+  const lineKey = `fixture-project:${root}:line`;
+  const receiptKey = `fixture-project:${root}:receipts`;
+  store.set(lineKey, {
+    planID: 'console-2.2-plan', runID: 'console-2.2-fbd4385', revision: 0,
+    observedAt: Date.now(), trustMode: 'observe', trustReasons: [], hostEvidence: false,
+    paused: true, blocked: 'owner-reconciliation',
+    analysisStatus: 'unknown', openFindings: ['valid-finding'],
+    tasks: { 'task-1': 'writing' }, seats: {},
+  });
+  store.set(receiptKey, ['valid:old', 'x'.repeat(100_000)]);
   const stopFixture = new AbortController();
   let signal, ended = 0, transformCalls = 0, dispose, registered = null, disposedCommand = false;
   let waiting = null;
   const queue = [];
+  const outside = mkdtempSync('/tmp/opencode/supervisor-outside-');
+  const outsideFile = join(outside, 'secret.txt');
+  const symlink = `.opencode/plugins/agent-supervisor/.escape-test-${process.pid}`;
+  const boundedFile = '.opencode/plugins/agent-supervisor/.bounded-test.tmp';
   const deliver = (event) => {
     if (waiting) { const resolve = waiting; waiting = null; resolve({ value: event, done: false }); }
     else queue.push(event);
@@ -692,6 +871,14 @@ async function observerLifecycleNeedsNoModelOrNetwork() {
   try {
     const plugin = (await import('../.opencode/plugins/agent-supervisor/index.js')).default;
     assert.equal(plugin.id, 'agent-supervisor');
+    const { safeRead } = await import('../.opencode/plugins/agent-supervisor/index.js');
+    writeFileSync(outsideFile, 'outside secret');
+    symlinkSync(outsideFile, symlink);
+    assert.equal(safeRead(symlink), null, 'in-root symlink to outside must not be read');
+    writeFileSync(boundedFile, 'x'.repeat(70_000));
+    assert.equal(safeRead(boundedFile, 65_536), null, 'oversized input must be rejected before parsing');
+    unlinkSync(symlink);
+    unlinkSync(boundedFile);
     dispose = await plugin.setup({
       location: { project: { id: 'fixture-project' }, directory: root },
       storage: {
@@ -734,20 +921,42 @@ async function observerLifecycleNeedsNoModelOrNetwork() {
     for (const verb of ['pause', 'resume', 'resolve']) {
       assert.match(await registered.execute({ prompt: `supervisor ${verb}` }), /denied \(caller-identity-unverified\)/);
     }
+    assert.match(await registered.execute({ prompt: 'pause' }), /pause denied \(caller-identity-unverified\)/);
+    assert.match(await registered.execute({ prompt: 'SUPERVISOR pause' }), /pause denied \(caller-identity-unverified\)/);
     const status = await registered.execute({ prompt: 'supervisor status' });
     assert.match(status, /supervisor console-2\.2-plan\/console-2\.2-fbd4385 /);
     assert.match(status, /trust=observe hostEvidence=false/);
-    // Delivered events persist bounded receipts and duplicates are ignored.
-    deliver({ id: 'event:1', type: 'session.idle', data: { sessionID: 'ses_x' } });
-    deliver({ id: 'event:1', type: 'session.idle', data: { sessionID: 'ses_x' } });
-    deliver({ type: 'session.idle', data: {} });
+    assert.match(status, /paused=true blocked=owner-reconciliation/);
+    assert.ok(status.length <= 2048);
+    // Persisted pause/blocked state survives reload instead of printing defaults.
+    assert.equal(store.get(lineKey)?.paused, true);
+    assert.equal(store.get(lineKey)?.blocked, 'owner-reconciliation');
+    // Only verified, current, non-stale events are recorded as receipts.
+    const board = consoleBoard();
+    const eventData = (overrides = {}) => ({
+      projectID: 'fixture-project', canonicalRoot: root, runID: board.runID,
+      parentSessionID: 'ses_parent1', sessionID: 'ses_child1',
+      taskID: 'task-1', role: 'analysis', model: board.seats[0].model, generation: 1, ...overrides,
+    });
+    deliver({ id: 'event:1', type: 'session.idle', data: eventData() });
+    deliver({ id: 'event:1', type: 'session.idle', data: eventData() });
+    deliver({ id: 'event:2', type: 'session.idle', data: eventData({ generation: 2, projectID: 'foreign' }) });
+    deliver({ id: 'event:3', type: 'session.idle', data: eventData({ generation: 1 }) });
+    deliver({ id: 'event:4', type: 'session.idle', data: eventData({ generation: 2 }) });
+    deliver({ type: 'session.idle', data: eventData({ generation: 3 }) });
+    deliver({ id: 'event:5', type: 'raw.prompt', data: eventData({ generation: 3 }) });
+    deliver({ id: 'event:6', type: 'session.idle', data: { ...eventData({ generation: 3 }), text: 'raw secret report content' } });
     await new Promise((resolve) => setImmediate(resolve));
     await new Promise((resolve) => setImmediate(resolve));
     const receiptStore = [...store.entries()].find(([key]) => key.endsWith(':receipts'));
-    assert.deepEqual(receiptStore?.[1], ['event:1']);
+    assert.deepEqual(receiptStore?.[1], ['valid:old', 'event:1', 'event:4']);
+    const watermarkStore = [...store.entries()].find(([key]) => key.endsWith(':event-watermarks'));
+    assert.deepEqual(watermarkStore?.[1], { 'task-1:analysis:ses_child1': 2 });
     // Stored metadata is allowlisted and bounded, never raw content.
     const stored = [...store.values()].flatMap(value => Array.isArray(value) ? value : [value]);
     assert.ok(JSON.stringify(stored).length < 8192);
+    assert.doesNotMatch(JSON.stringify(stored), /raw secret report content/);
+    assert.doesNotMatch(status, /raw secret report content/);
     assert.equal(disposedCommand, false);
     await dispose();
     dispose = undefined;
@@ -755,6 +964,25 @@ async function observerLifecycleNeedsNoModelOrNetwork() {
     assert.equal(signal?.aborted, true, 'cleanup aborts observation');
     assert.equal(ended, 1, 'cleanup awaits the observation iterator');
     assert.deepEqual(forbidden, []);
+    // Raw report content already in storage is discarded by sanitizeLine and
+    // replaced by the sanitized projection, never retained or surfaced.
+    store.set(lineKey, {
+      planID: 'console-2.2-plan', runID: 'console-2.2-fbd4385', revision: 0,
+      observedAt: Date.now(), trustMode: 'observe', trustReasons: [], hostEvidence: false,
+      analysisStatus: 'unknown', openFindings: ['raw secret report content'],
+      tasks: { 'task-1': 'writing' }, seats: {},
+    });
+    const disposeRaw = await plugin.setup({
+      location: { project: { id: 'fixture-project' }, directory: root },
+      storage: {
+        get: async (key) => structuredClone(store.get(key)),
+        set: async (key, value) => { store.set(key, structuredClone(value)); },
+      },
+      event: { subscribe() { return (async function* () {})(); } },
+    });
+    assert.doesNotMatch(JSON.stringify(store.get(lineKey)), /raw secret report content/);
+    assert.ok(JSON.stringify(store.get(lineKey)).length < 2048);
+    await disposeRaw();
   } finally {
     stopFixture.abort();
     if (typeof dispose === 'function') await dispose();
@@ -763,6 +991,9 @@ async function observerLifecycleNeedsNoModelOrNetwork() {
     if (savedHome === undefined) delete process.env.HOME; else process.env.HOME = savedHome;
     if (savedConfig === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = savedConfig;
     rmdirSync(home); // Only remove the empty isolated fixture home.
+    try { unlinkSync(symlink); } catch {}
+    try { unlinkSync(boundedFile); } catch {}
+    rmSync(outside, { recursive: true, force: true });
   }
 }
 
@@ -774,9 +1005,10 @@ const fixtures = {
   dependencyCycleRejected, dependencyAndOwnershipGateProposals, boardPathSymlinkEscapeRejected,
   seatIdentitySurvivesReload, incompleteJoinNeverProposesWriter,
   repoBoardCannotActivateWithoutOwnerTrust, trustRootMismatchBlocks, trustDigestMismatchBlocks,
-  untrustedCheckoutStaysObserved, missingOrExpiredTrustStaysObserved, pluginCannotWriteTrust,
+  incompleteTrustBindingStaysObserved, untrustedCheckoutStaysObserved, missingOrExpiredTrustStaysObserved, pluginCannotWriteTrust,
   childCannotInvokeOwnerControls, pauseSurvivesReloadWithoutChangingPhase, retentionPurgesOnlyTerminal,
   boundedReceiptsAndCapabilities, catalogMatchIsMetadataOnly, verifyActionRefusesWithoutHostIsolation,
+  sessionEventsRequireExactTupleAndFreshGeneration,
   observerLifecycleNeedsNoModelOrNetwork,
   catalogObserverReadOnlyMetadata,
 };

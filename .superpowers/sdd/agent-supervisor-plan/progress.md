@@ -58,6 +58,6 @@ Ruling: I. Console Task 4's standalone plan requires a build, but the supervisor
 Job list (owner, 2026-12-16):
 - [x] Compaction cadence moved from 80 to 90 completed model steps; `node scripts/check-compaction-cadence.mjs` PASS (local plugin, untracked).
 - [x] Task 1 fix round 1 scoped re-review (reviewer ses_d83a91a02ffejI1jh1MFddPgaJ; review-ab36118..fec859a.diff): PASS / Approved, no Critical or Important. Integration boundary unverified by scope: only the trusted scheduler may emit reserve-analysis (Task 4 host gate).
-- [ ] Task 2 observation-only adapter: policy.js + index.js built by controller; 12 new fixtures; 28/28 pass. Entrypoint smoke and independent review pending.
-- [ ] Task 2a Astra catalog integration from astra-catalog-fixture.json (observation-only metadata).
-- [ ] Task 2 scoped review, then Tasks 3-6, whole-branch review.
+- [x] Task 2 observation-only adapter and Task 2a catalog integration; independent review of `fec859a..58ab1dc` failed, and whole-branch review of `fbd4385..58ab1dc` failed across 7 working Astra routes. Fix rounds 2 and 3 applied to `index.js`, `policy.js`, fixtures, report and ledger; `astra-catalog-fixture.json` force-tracked; 32/32 + mock-host smoke and syntax pass; report capability table marks unknown/unsupported host items honestly.
+- [x] Task 2a Astra catalog integration from astra-catalog-fixture.json (observation-only metadata), 11 routes; metadata only.
+- [ ] Task 2 fix-round independent scoped review pending. Tasks 3-6 and whole-branch review remain gated on acceptance and host evidence.

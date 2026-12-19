@@ -39,6 +39,8 @@ export default function App({ runtime }) {
   const focus = useRef(new Map()), screen = useRef(null)
   const motionTrigger = useRef(null)
   const instantChoice = useRef(null)
+  const heldActivation = useRef(null)
+  const previousGamepad = useRef(new Map())
   const playing = video.includes(route)
   const recovery = route.endsWith('-error')
   const modal = reset || save === 2
@@ -49,6 +51,8 @@ export default function App({ runtime }) {
 
   function send(action, value, clip) {
     if (runtime.snapshot() !== view) return 'handled'
+    if (route === 'recorded' && (action === 'recordedNext' || stage === 0 && action === 'session') &&
+        !window.__gtaRecordedCanContinue?.()) return 'handled'
     if (clip != null) select(clip)
     const active = document.activeElement
     if ((action === 'open' || action === 'game') && active?.matches(target)) {
@@ -104,6 +108,17 @@ export default function App({ runtime }) {
     first?.focus({ preventScroll: true })
     if (returned && !modal) returned.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [route, stage, modal, reset, view.motion])
+  function guardHeldActivation(event) {
+    if (event.detail !== 0) return
+    const held = heldActivation.current
+    if (!held) return
+    if (held.used || held.route !== runtime.snapshot().route) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+    held.used = true
+  }
   useLayoutEffect(() => {
     const back = () => {
       if (runtime.snapshot() !== view) return 'handled'
@@ -112,6 +127,15 @@ export default function App({ runtime }) {
     }
     function handle(event) {
       if (runtime.snapshot() !== view || event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key === 'Enter' || event.key === ' ') {
+        if (event.repeat || heldActivation.current && !heldActivation.current.released) {
+          event.preventDefault()
+          return
+        }
+        heldActivation.current = null
+        heldActivation.current = { key: event.key, route, used: false }
+        return
+      }
       const input = event.target instanceof HTMLInputElement
       if (event.key === 'Escape' || (!input && event.key === 'Backspace')) {
         event.preventDefault()
@@ -134,34 +158,49 @@ export default function App({ runtime }) {
       else controls[(current + delta + controls.length) % controls.length]?.focus()
       event.preventDefault()
     }
+    const releaseActivation = event => {
+      if (heldActivation.current?.key === event.key) heldActivation.current.released = true
+    }
+    const clearActivation = () => { heldActivation.current = null }
     window.__gtaBack = back
     window.addEventListener('keydown', handle)
-    return () => { window.removeEventListener('keydown', handle); delete window.__gtaBack }
+    window.addEventListener('keyup', releaseActivation)
+    window.addEventListener('blur', clearActivation)
+    document.addEventListener('visibilitychange', clearActivation)
+    return () => {
+      window.removeEventListener('keydown', handle)
+      window.removeEventListener('keyup', releaseActivation)
+      window.removeEventListener('blur', clearActivation)
+      document.removeEventListener('visibilitychange', clearActivation)
+      delete window.__gtaBack
+    }
   }, [view, reset])
 
   useLayoutEffect(() => {
-    if (!['practice','settings'].includes(route)) return
-    const previous = new Map()
+    if (!['practice','settings','recorded'].includes(route)) return
+    const previous = previousGamepad.current
     let frame
     const poll = () => {
       if (!document.hidden) {
         const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean)
         const buttons = pad?.buttons || []
+        const edges = new Set()
+        for (let index = 0; index < 16; index++) {
+          const down = !!buttons[index]?.pressed
+          if (down && !previous.get(index)) edges.add(index)
+          previous.set(index, down)
+        }
         const mapping = route === 'practice'
           ? [[12,0],[15,1],[13,2],[14,3],[0,4],[1,5],[2,6],[3,7]]
-          : [[4,-1],[5,-2]]
+          : route === 'settings' ? [[1,'back'],[4,-1],[5,1]] : [[1,'back']]
         for (const [index,value] of mapping) {
-          const down = !!buttons[index]?.pressed
-          const wasDown = previous.get(index) || false
-          previous.set(index, down)
-          if (down && !wasDown) {
-            if (modalRef.current) continue
-            if (route === 'practice') sendRef.current?.('virtualInput', value)
-            else {
-              const current = setupTabs.indexOf(runtime.snapshot().tab)
-              const next = Math.max(0, Math.min(setupTabs.length - 1, current + value))
-              if (next !== current) sendRef.current?.('tab', setupTabs[next])
-            }
+          if (!edges.has(index) || modalRef.current) continue
+          if (route === 'practice') sendRef.current?.('virtualInput', value)
+          else if (value === 'back') sendRef.current?.('back')
+          else {
+            const current = setupTabs.indexOf(runtime.snapshot().tab)
+            const next = Math.max(0, Math.min(setupTabs.length - 1, current + value))
+            if (next !== current) sendRef.current?.('tab', setupTabs[next])
           }
         }
         if (!pad) previous.clear()
@@ -172,7 +211,7 @@ export default function App({ runtime }) {
     return () => cancelAnimationFrame(frame)
   }, [route])
 
-  return <main ref={screen} data-screen={route} data-stage={route === 'recorded' ? stage : undefined}
+  return <main ref={screen} onClickCapture={guardHeldActivation} data-screen={route} data-stage={route === 'recorded' ? stage : undefined}
     data-session={save === 3} data-reduced={prefs.reduceMotion} data-contrast={prefs.contrast}
     data-bold-focus={prefs.focusBold} style={{ '--scale': [1,1.08,1.16,1.24][prefs.textSize], '--brightness': route === 'recorded' ? 1 : route === 'brightness' ? 1 : light(prefs.brightness) }}>
     <div className="surface" inert={modal ? '' : undefined}>

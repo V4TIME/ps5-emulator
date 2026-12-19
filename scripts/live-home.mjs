@@ -144,19 +144,18 @@ export async function checkHome(page, shot) {
     await button('Games').tap()
   }
   await checkHomeInsets(page,shot,'migrated')
-  await back(); await page.setViewportSize({ width:844, height:390 })
+  await back()
+  await focus('Play Game'); await page.setViewportSize({ width:844, height:390 })
   for (const reduced of [false,true]) {
     await page.emulateMedia({ reducedMotion:reduced ? 'reduce' : 'no-preference' })
-    const moving = await button('Play Game').evaluate(el => {
-      el.click()
-      return new Promise(resolve => requestAnimationFrame(() => {
-        const animations = document.querySelector('[data-screen=connecting]').getAnimations({subtree:true})
-        resolve(animations.filter(a => a.animationName).map(a => ({
-          name:a.animationName, duration:a.effect.getComputedTiming().duration,
-          sweep:a.effect.getKeyframes().some(k => k.maskPosition || k.webkitMaskPosition || k.webkitMaskPositionX || k.clipPath)
-        })))
-      }))
-    })
+    await button('Play Game').click()
+    const launch = page.locator('[data-screen="connecting"]')
+    await launch.waitFor()
+    const moving = await launch.evaluate(el => el.getAnimations({subtree:true})
+      .filter(a => a.animationName).map(a => ({
+        name:a.animationName, duration:a.effect.getComputedTiming().duration,
+        sweep:a.effect.getKeyframes().some(k => k.maskPosition || k.webkitMaskPosition || k.webkitMaskPositionX || k.clipPath)
+      })))
     if (reduced) assert.deepEqual(moving, [], 'Reduce Motion suppresses both press and sweep')
     else assert(moving.some(a => a.name === 'cover-press' && a.duration <= 220) &&
       moving.some(a => a.name === 'cover-sweep' && a.sweep && a.duration >= 400),

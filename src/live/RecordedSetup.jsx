@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { light } from './Setup.jsx'
 import TouchPad from './TouchPad.jsx'
 import { RECORDED_STAGES, RECORDING, RECORDING_DURATION } from '../system/recording.js'
@@ -14,6 +14,7 @@ export default function RecordedSetup({ view, send, active }) {
   const attemptRef = useRef(-1)
   const suspendRef = useRef(null)
   const resumeRef = useRef(null)
+  const settlementRef = useRef(null)
   const [attempt, setAttempt] = useState(0)
   const [generation, setGeneration] = useState(0)
   const [scene, setScene] = useState({ phase: 'loading', ready: false, settled: false, suspended: false })
@@ -28,8 +29,10 @@ export default function RecordedSetup({ view, send, active }) {
     const { signal } = controller
     const generationId = ++generationRef.current
     setGeneration(generationId)
-    let seekIssued = false, checkingFrame = false, matched = false, frameRequestedAt = 0, seekStartedAt = 0
-    let suspended = !activeRef.current, holding = false, started = false
+    settlementRef.current = null
+    let seekIssued = false, checkingFrame = false, matched = false, frameRequest = 0, seekStartedAt = 0
+    let suspended = false, holding = false, started = false
+    let decodedTime = NaN, resumeRequested = false, resumeTarget = NaN, resumeHolding = false
     let lastTime = 0, lastProgress = performance.now(), playId = 0
     const { start: target, hold: endpoint } = RECORDED_STAGES[stage]
     const sourceUrl = new URL(`${import.meta.env.BASE_URL}${RECORDING}`, document.baseURI).href
@@ -43,44 +46,92 @@ export default function RecordedSetup({ view, send, active }) {
       Math.abs(player.duration - RECORDING_DURATION) <= .02 && player.videoWidth === 1280 && player.videoHeight === 720
     const validMedia = () => validFacts() && !player.seeking && player.readyState >= 2
     const fail = () => {
-      if (!signal.aborted && generationRef.current === generationId) setScene({ phase: 'error', ready: false, settled: false, suspended: false })
+      if (!signal.aborted && generationRef.current === generationId) {
+        settlementRef.current = null
+        holding = false
+        matched = false
+        decodedTime = NaN
+        checkingFrame = false
+        resumeRequested = false
+        frameRequest++
+        setScene({ phase: 'error', ready: false, settled: false, suspended: false })
+      }
     }
     function play() {
-      if (!validMedia() || suspended || !activeRef.current || holding || player.ended) return
+      if (!validMedia() || suspended || !activeRef.current || !matched || holding || player.ended) return
       const id = ++playId
       lastProgress = performance.now()
       player.play().then(() => {
         if (id === playId && current() && !suspended) {
           started = true
           setScene(value => ({ ...value, phase: 'playing', ready: true, suspended: false }))
+          requestDecodedFrame('track')
         }
       }).catch(error => {
         if (id !== playId || signal.aborted || error.name === 'AbortError') return
         if (error.name === 'NotAllowedError') {
-          suspended = true
-          setScene(value => ({ ...value, phase: 'paused', ready: true, suspended: true }))
+          suspend()
         } else fail()
       })
     }
-    function decodeAtTarget() {
-      if (!validMedia() || Math.abs(player.currentTime - target) > .04) return
-      if (checkingFrame || matched) return
-      if (typeof player.requestVideoFrameCallback === 'function') {
-        checkingFrame = true
-        frameRequestedAt = performance.now()
-        player.requestVideoFrameCallback((_, frame) => {
-          checkingFrame = false
-          if (!validMedia() || Math.abs(player.currentTime - target) > .04) return
-          if (Number.isFinite(frame.mediaTime) && Math.abs(frame.mediaTime - target) > .04) return
+    function requestDecodedFrame(mode) {
+      if (checkingFrame || !current() || !validMedia() || suspended && !resumeRequested) return
+      if (typeof player.requestVideoFrameCallback !== 'function') {
+        setScene({ phase: 'unavailable', ready: false, settled: false, suspended })
+        return
+      }
+      checkingFrame = true
+      const request = ++frameRequest
+      player.requestVideoFrameCallback((_, frame) => {
+        if (request !== frameRequest) return
+        checkingFrame = false
+        if (!current()) return
+        const mediaTime = frame?.mediaTime
+        if (!validMedia() || !Number.isFinite(mediaTime)) {
+          if (mode === 'track' && matched && started && !holding && !suspended) requestDecodedFrame('track')
+          return
+        }
+        if (mode === 'initial') {
+          if (Math.abs(mediaTime - target) > .04 || Math.abs(player.currentTime - target) > .04) {
+            requestDecodedFrame('initial')
+            return
+          }
+          decodedTime = mediaTime
           matched = true
           setScene({ phase: 'loading', ready: true, settled: false, suspended: false })
           play()
-        })
-      } else {
-        matched = true
-        setScene({ phase: 'loading', ready: true, settled: false, suspended: false })
-        play()
-      }
+          return
+        }
+        if (mode === 'resume') {
+          if (!resumeRequested || Math.abs(mediaTime - resumeTarget) > .04 ||
+              Math.abs(player.currentTime - resumeTarget) > .04) {
+            if (resumeRequested) requestDecodedFrame('resume')
+            return
+          }
+          decodedTime = mediaTime
+          matched = true
+          resumeRequested = false
+          suspended = false
+          if (resumeHolding && Math.abs(mediaTime - endpoint) <= .04 &&
+              Math.abs(player.currentTime - endpoint) <= .04) {
+            hold(mediaTime)
+          } else {
+            setScene({ phase: 'loading', ready: true, settled: false, suspended: false })
+            play()
+          }
+          return
+        }
+        decodedTime = mediaTime
+        if (Math.abs(mediaTime - endpoint) <= .04 && Math.abs(player.currentTime - endpoint) <= .04) {
+          hold(mediaTime)
+          return
+        }
+        if (matched && started && !holding && !suspended) requestDecodedFrame('track')
+      })
+    }
+    function decodeAtTarget() {
+      if (!validMedia() || Math.abs(player.currentTime - target) > .04 || matched || suspended) return
+      requestDecodedFrame('initial')
     }
     function metadata() {
       if (!owns() || !routeMatches()) return
@@ -93,64 +144,94 @@ export default function RecordedSetup({ view, send, active }) {
         try { player.currentTime = target } catch { fail(); return }
       }
       if (!validMedia()) return
-      decodeAtTarget()
+      if (resumeRequested) requestDecodedFrame('resume')
+      else decodeAtTarget()
     }
-    function settled() {
-      if (!validMedia() || player.currentTime < target - .04 || player.currentTime > endpoint + .04) return false
+    function hold(mediaTime = decodedTime) {
+      if (!validMedia() || !matched || !Number.isFinite(mediaTime) ||
+          Math.abs(mediaTime - endpoint) > .04 || Math.abs(player.currentTime - endpoint) > .04) return false
+      holding = true
+      resumeHolding = false
+      player.pause()
+      settlementRef.current = { player, stage, generationId, sourceUrl, target, endpoint, mediaTime, currentTime: player.currentTime }
+      setScene({ phase: 'settled', ready: true, settled: true, suspended: false })
       return true
     }
-    function hold() {
-      if (!settled()) return fail()
-      holding = true
-      player.pause()
-      setScene({ phase: 'settled', ready: true, settled: true, suspended: false })
+    function invalidateHeldFrame() {
+      if (!holding && !settlementRef.current) return
+      settlementRef.current = null
+      holding = false
+      matched = false
+      decodedTime = NaN
+      checkingFrame = false
+      frameRequest++
+      setScene({ phase: 'error', ready: false, settled: false, suspended: false })
     }
     function ended() {
       if (!current() || !player.ended || player.seeking || player.error || player.readyState < 2 ||
           Math.abs(player.duration - RECORDING_DURATION) > .02 || player.videoWidth !== 1280 || player.videoHeight !== 720) return
       if (stage !== 2 || player.currentTime < endpoint - .04) return fail()
-      holding = true
-      setScene({ phase: 'settled', ready: true, settled: true, suspended: false })
+      if (!hold(decodedTime)) fail()
     }
     function suspend() {
       if (!owns()) return
+      if (suspended) return
+      resumeHolding = holding || !!settlementRef.current
+      settlementRef.current = null
       suspended = true
+      resumeRequested = false
+      matched = false
+      decodedTime = NaN
+      checkingFrame = false
+      frameRequest++
+      holding = false
       playId++
       player.pause()
-      setScene(value => ({ ...value, phase: value.ready ? 'paused' : value.phase, suspended: true }))
+      setScene({ phase: 'paused', ready: true, settled: false, suspended: true })
     }
     function resume() {
-      if (!owns() || !activeRef.current) return
-      suspended = false
-      if (holding) {
-        setScene(value => ({ ...value, phase: 'settled', suspended: false }))
+      if (!owns() || !activeRef.current || !suspended || resumeRequested) return
+      if (!validFacts() || typeof player.requestVideoFrameCallback !== 'function') {
+        setScene({ phase: 'unavailable', ready: false, settled: false, suspended: true })
         return
       }
-      matched = true
-      play()
+      const currentTime = Math.min(endpoint, Math.max(target, player.currentTime))
+      resumeTarget = Math.max(target, currentTime - .02)
+      resumeRequested = true
+      checkingFrame = false
+      frameRequest++
+      try { player.currentTime = resumeTarget } catch { fail(); return }
+      setScene({ phase: 'paused', ready: true, settled: false, suspended: true })
+      if (!player.seeking) requestDecodedFrame('resume')
     }
     suspendRef.current = suspend
     resumeRef.current = resume
     window.__gtaPause = suspend
     window.__gtaResume = () => { /* Host return is acknowledged only by the Resume control. */ }
     document.addEventListener('visibilitychange', () => { if (document.hidden) suspend() }, { signal })
+    window.addEventListener('pagehide', suspend, { signal })
     player.addEventListener('loadedmetadata', metadata, { signal })
     player.addEventListener('loadeddata', metadata, { signal })
-    player.addEventListener('seeked', decodeAtTarget, { signal })
+    player.addEventListener('seeked', () => {
+      if (resumeRequested) requestDecodedFrame('resume')
+      else decodeAtTarget()
+    }, { signal })
+    player.addEventListener('seeking', () => { if (!resumeRequested) invalidateHeldFrame() }, { signal })
+    player.addEventListener('loadstart', invalidateHeldFrame, { signal })
+    player.addEventListener('emptied', invalidateHeldFrame, { signal })
     player.addEventListener('timeupdate', () => {
       if (!current() || suspended || !started) return
       if (player.currentTime > lastTime) { lastTime = player.currentTime; lastProgress = performance.now() }
-      if (stage < 2 && player.currentTime >= endpoint) hold()
+      if (stage < 2 && player.currentTime >= endpoint - .04 && !holding) hold()
     }, { signal })
     player.addEventListener('playing', () => {
-      if (!current() || suspended || !validMedia()) { player.pause(); return }
+      if (!current() || suspended || !matched || !validMedia()) { player.pause(); return }
       started = true
       setScene(value => ({ ...value, phase: 'playing', ready: true, suspended: false }))
     }, { signal })
     player.addEventListener('pause', () => {
       if (!current() || holding || suspended || player.ended) return
-      suspended = true
-      setScene(value => ({ ...value, phase: value.ready ? 'paused' : value.phase, suspended: true }))
+      suspend()
     }, { signal })
     player.addEventListener('ended', ended, { signal })
     player.addEventListener('error', () => { if (owns() && activeRef.current && player.error) fail() }, { signal })
@@ -177,25 +258,21 @@ export default function RecordedSetup({ view, send, active }) {
       if (!matched) {
         if (player.error) return fail()
         if (player.readyState >= 1) metadata()
-        if (checkingFrame && performance.now() - frameRequestedAt > 200 && validMedia() &&
-            Math.abs(player.currentTime - target) <= .04) {
-          checkingFrame = false
-          matched = true
-          setScene({ phase: 'loading', ready: true, settled: false, suspended: false })
-          play()
-        } else if (seekIssued && performance.now() - seekStartedAt > 12000) fail()
+        if (seekIssued && performance.now() - seekStartedAt > 12000) fail()
         return
       }
       if (player.error) return fail()
       if (player.ended) return ended()
       if (player.currentTime > lastTime) { lastTime = player.currentTime; lastProgress = performance.now() }
-      if (stage < 2 && player.currentTime >= endpoint - .01 && !holding) return hold()
+      if (stage < 2 && player.currentTime >= endpoint - .04 && !holding) hold()
       if (started && !player.paused && performance.now() - lastProgress > 3000) fail()
       if (stage === 2 && Math.abs(player.duration - RECORDING_DURATION) > .02) fail()
     }, 40)
     signal.addEventListener('abort', () => clearInterval(watch), { once: true })
     return () => {
       controller.abort()
+      settlementRef.current = null
+      frameRequest++
       generationRef.current++
       playId++
       player.pause()
@@ -209,7 +286,7 @@ export default function RecordedSetup({ view, send, active }) {
     }
   }, [stage, attempt])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) suspendRef.current?.()
   }, [active])
 
@@ -231,10 +308,39 @@ export default function RecordedSetup({ view, send, active }) {
     }
   }, [view.prefs.volume, view.prefs.mute])
 
+  function canContinue() {
+    const held = settlementRef.current
+    const player = video.current
+    const main = document.querySelector('main')
+    return !!held && held.player === player && held.stage === stage &&
+      held.generationId === generationRef.current && stageRef.current === stage && activeRef.current &&
+      player?.isConnected && main?.dataset.screen === 'recorded' && Number(main.dataset.stage) === stage &&
+      !player.seeking && !player.error && player.paused && player.readyState >= 2 &&
+      player.currentSrc === held.sourceUrl && player.src === held.sourceUrl &&
+      Number.isFinite(player.duration) && Math.abs(player.duration - RECORDING_DURATION) <= .02 &&
+      player.videoWidth === 1280 && player.videoHeight === 720 &&
+      Math.abs(player.currentTime - held.currentTime) <= .04 &&
+      Math.abs(player.currentTime - held.endpoint) <= .04 &&
+      Math.abs(held.mediaTime - held.endpoint) <= .04
+  }
+  function continueStage(action) {
+    if (!settlementRef.current) return
+    if (!canContinue()) {
+      settlementRef.current = null
+      setScene({ phase: 'error', ready: false, settled: false, suspended: false })
+      return
+    }
+    send(action)
+  }
+  useLayoutEffect(() => {
+    const guard = () => canContinue()
+    window.__gtaRecordedCanContinue = guard
+    return () => { if (window.__gtaRecordedCanContinue === guard) delete window.__gtaRecordedCanContinue }
+  }, [stage, generation])
   if (stage < 0) return null
   const brightness = light(stage === 0 ? view.draft : view.prefs.brightness)
   const busy = view.save === 1 || view.save === 2
-  const resume = scene.suspended && scene.ready
+  const resume = scene.suspended
   return <section className="recorded-scene" data-settled={scene.settled} data-phase={scene.phase}
     data-generation={generation} aria-label={RECORDED_STAGES[stage].label}>
     <video ref={video} data-recorded data-generation={generation} playsInline preload="auto"
@@ -245,6 +351,9 @@ export default function RecordedSetup({ view, send, active }) {
     {scene.phase === 'error' && <div className="recorded-recovery" role="alert"><p>Recording could not be verified.</p>
       <button onClick={() => setAttempt(value => value + 1)}>Retry this scene</button>
       <button onClick={() => send('back')}>Back</button></div>}
+    {scene.phase === 'unavailable' && <p className="recorded-recovery" role="status">
+      Decoded frame verification is unavailable. Continue is disabled.
+    </p>}
     {resume && <div className="recorded-recovery"><p>Playback is paused.</p>
       <button className="primary" onClick={() => resumeRef.current?.()}>Resume</button></div>}
     {stage === 0 ? <div className="recorded-controls brightness-controls">
@@ -254,15 +363,15 @@ export default function RecordedSetup({ view, send, active }) {
           onChange={event => send('draft', event.target.valueAsNumber)} disabled={!scene.ready || busy} />
       </label>
       <button className="restore-default" onClick={() => send('draft', 17)} disabled={!scene.ready || busy}>Restore default</button>
-      <button className="primary" onClick={() => send(view.save === 3 ? 'session' : 'recordedNext')}
+      <button className="primary" onClick={() => continueStage(view.save === 3 ? 'session' : 'recordedNext')}
         disabled={!scene.settled || scene.suspended || busy}>{view.save === 3 ? 'Use for this session' : 'Continue'}</button>
     </div> : stage === 1 ? <div className="recorded-controls">
       <button onClick={() => send('back')}>Back</button>
-      <button className="primary" onClick={() => send('recordedNext')} disabled={!scene.settled || scene.suspended || busy}>Continue</button>
+      <button className="primary" onClick={() => continueStage('recordedNext')} disabled={!scene.settled || scene.suspended || busy}>Continue</button>
     </div> : <div className="recorded-controls">
       <button onClick={() => send('back')}>Back</button>
       <button onClick={() => send('open', 'settings')}>Settings</button>
-      <button className="primary" onClick={() => send('recordedNext')} disabled={!scene.settled || scene.suspended}>Continue</button>
+      <button className="primary" onClick={() => continueStage('recordedNext')} disabled={!scene.settled || scene.suspended}>Continue</button>
     </div>}
   </section>
 

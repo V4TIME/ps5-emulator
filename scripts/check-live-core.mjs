@@ -1,10 +1,49 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { validI32 } from '../src/live/console.js'
+import { dispatchPayload, validI32 } from '../src/live/console.js'
 
 assert.deepEqual([-1, 0, 1, 0x7fffffff].map(validI32), [true, true, true, true])
 assert.deepEqual([undefined, null, '1', 1.5, NaN, Infinity, -0x80000001, 0x80000000].map(validI32),
   [false, false, false, false, false, false, false, false])
+
+{
+  const calls = []
+  const invoke = (action, value) => { calls.push([action, value]); return 0 }
+  const dispatch = (action, value, owner) => dispatchPayload(action, value, invoke, owner)
+  const practice = { route: 'practice', stage: -1 }
+  const setup = route => ({ route, stage: route === 'recorded' ? 0 : -1 })
+  for (const value of [-1, 8, 1.5, '1', NaN]) assert.equal(dispatch('virtualInput', value, practice), 'handled')
+  for (const value of [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, '0']) {
+    if (value === 0 || Number.isInteger(value) && value >= 0 && value <= 7)
+      assert.equal(dispatch('virtualInput', value, practice), 0)
+    else assert.equal(dispatch('virtualInput', value, practice), 'handled')
+  }
+  for (const value of [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, '1']) {
+    if ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].includes(value)) assert.equal(dispatch('tab', value, setup('settings')), 0)
+    else assert.equal(dispatch('tab', value, setup('settings')), 'handled')
+  }
+  for (const value of [-1, 0, 30, 31, 1.1]) {
+    if (Number.isInteger(value) && value >= 0 && value <= 30) assert.equal(dispatch('draft', value, setup('recorded')), 0)
+    else assert.equal(dispatch('draft', value, setup('recorded')), 'handled')
+  }
+  for (const [route, values] of [['text', [0, 3]], ['navigation', [0, 2]]]) {
+    for (const value of values) assert.equal(dispatch('draft', value, setup(route)), 0)
+    assert.equal(dispatch('draft', route === 'text' ? 4 : 3, setup(route)), 'handled')
+  }
+  const laterRecordedStage = setup('recorded')
+  laterRecordedStage.stage = 1
+  assert.equal(dispatch('draft', 0, laterRecordedStage), 'handled')
+  for (const value of ['settings', 'recorded', 'practice']) assert.equal(dispatch('open', value, practice), 0)
+  for (const value of ['unknown', null, 12]) assert.equal(dispatch('open', value, practice), 'handled')
+  assert.deepEqual(calls, [
+    ...Array.from({ length: 8 }, (_, value) => [40, value]),
+    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(value => [15, value]),
+    ...[0, 30].map(value => [9, value]),
+    [9, 0], [9, 3], [9, 0], [9, 2],
+    [14, 12], [14, 20], [14, 21],
+  ])
+  assert.equal(dispatch('unrecognized', 0, practice), 'handled')
+}
 
 const bindings = new URL('../crates/console-core/target/bindgen/console_core.js', import.meta.url)
 const file = new URL('console_core_bg.wasm', bindings)

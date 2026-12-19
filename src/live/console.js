@@ -20,6 +20,27 @@ const defaults = [0, 0, 0, 17, 0, 0, 100, 0, 0, 0, 0, 1, 0]
 
 export const validI32 = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff
 
+export function dispatchPayload(action, value, invoke, owner) {
+  const actionId = actions.indexOf(action)
+  if (typeof action !== 'string' || actionId < 0 || actions[actionId] !== action) return 'handled'
+  let payload
+  if (action === 'open') {
+    payload = typeof value === 'string' ? routes.indexOf(value) : -1
+    if (payload < 0 || routes[payload] == null) return 'handled'
+  } else {
+    if (action === 'virtualInput' && (!Number.isInteger(value) || value < 0 || value > 7)) return 'handled'
+    if (action === 'tab' && ![6, 0, 1, 2, 3, 4, 5, 7, 8, 9].includes(value)) return 'handled'
+    if (action === 'draft') {
+      const max = owner?.route === 'recorded' && owner.stage === 0 ? 30
+        : owner?.route === 'text' ? 3 : owner?.route === 'navigation' ? 2 : -1
+      if (!Number.isInteger(value) || value < 0 || value > max) return 'handled'
+    }
+    payload = value === undefined ? 0 : value
+    if (!validI32(payload)) return 'handled'
+  }
+  return invoke(actionId, payload)
+}
+
 function restore() {
   try {
     const versions = ['gta6-emulator-system-v1', 'v4time-console-v2', key]
@@ -180,16 +201,8 @@ export async function startConsole() {
   }
   function dispatch(action, value, owner = view) {
     if (owner !== view) return 'handled'
-    let payload
-    if (action === 'open') {
-      payload = routes.indexOf(value)
-      if (payload < 0) return 'handled'
-    } else {
-      if (action === 'virtualInput' && value === undefined) return 'handled'
-      payload = value === undefined ? 0 : value
-      if (!validI32(payload)) return 'handled'
-    }
-    const effect = send(actions.indexOf(action), payload)
+    const effect = dispatchPayload(action, value, send, owner)
+    if (effect === 'handled') return effect
     if (effect === 1) return 'exit'
     if (effect < 0) return 'handled'
     if (effect === 2) {

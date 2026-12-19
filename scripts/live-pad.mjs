@@ -11,16 +11,63 @@ export async function checkPad(page) {
   await button('Continue').click()
   await screen('text')
   await page.locator('[data-motion="0"]').waitFor()
+  await page.evaluate(() => {
+    const prototype = HTMLVideoElement.prototype
+    window.__task2OriginalFrame = prototype.requestVideoFrameCallback
+    window.__task2Frames = []
+    window.__task2AutoFrames = false
+    window.__task2NoFrame = true
+    Object.defineProperty(prototype, 'requestVideoFrameCallback', { configurable: true, get() {
+      if (window.__task2NoFrame) return undefined
+      return callback => {
+        if (!this.matches('[data-recorded]')) return window.__task2OriginalFrame.call(this, callback)
+        if (window.__task2AutoFrames) return window.__task2OriginalFrame.call(this, (now, frame) => {
+          window.__task2LastFrame = frame.mediaTime
+          callback(now, frame)
+        })
+        const id = window.__task2Frames.length + 1
+        window.__task2Frames.push({ id, node: this, callback })
+        return id
+      }
+    } })
+  })
   await button('Continue').click()
   await screen('recorded')
 
   const stage = page.locator('main[data-screen="recorded"][data-stage="0"]')
   await stage.waitFor()
   const video = page.locator('video[data-recorded]')
+  await video.waitFor()
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.phase === 'unavailable')
+  assert(await button('Continue').isDisabled(), 'Missing decoded-frame support cannot claim settlement')
+  assert.match(await page.locator('.recorded-recovery[role="status"]').innerText(), /Decoded frame verification is unavailable/i)
+  await page.evaluate(() => { window.__task2NoFrame = false })
+  await video.evaluate(v => v.dispatchEvent(new Event('seeked')))
   await page.waitForFunction(() => {
     const v = document.querySelector('video[data-recorded]')
     return v && v.readyState >= 2 && v.currentTime >= 65.8 && v.currentTime < 66.5 && !v.seeking
   })
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.waitForTimeout(280)
+  assert.notEqual(await page.locator('.recorded-scene').getAttribute('data-settled'), 'true',
+    'A delayed frame callback cannot be replaced by a currentTime-only timeout')
+  assert(await button('Continue').isDisabled(), 'A delayed frame callback cannot enable Continue')
+  await page.evaluate(() => window.__gtaPause())
+  await button('Resume').waitFor()
+  const frame = mediaTime => page.evaluate(time => {
+    const pending = window.__task2Frames.shift()
+    if (!pending) throw new Error('Expected a pending decoded-frame callback')
+    pending.callback(performance.now(), { mediaTime: time })
+  }, mediaTime)
+  await frame(66.8)
+  await page.waitForTimeout(80)
+  assert(await button('Resume').isVisible(), 'A stale callback cannot mask early suspension')
+  assert(await button('Continue').isDisabled(), 'A stale callback cannot authorize Continue')
+  await button('Resume').click()
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(65.8)
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.phase === 'playing')
   let originalNode = await video.evaluate(v => {
     v.__task2Loads = 0
     v.addEventListener('loadstart', () => v.__task2Loads++)
@@ -30,65 +77,192 @@ export async function checkPad(page) {
     v.videoWidth, v.videoHeight, v.playbackRate, v.defaultPlaybackRate, v.controls,
     Math.abs(v.duration - 82.415656) <= .02]),
   ['gta6-opening.mp4', 1280, 720, 1, 1, false, true])
-  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true' ||
+    document.querySelector('.recorded-scene')?.dataset.phase === 'error', null, { timeout: 14000 }).catch(async () => {
+    const details = await video.evaluate(v => ({ phase:v.closest('.recorded-scene')?.dataset.phase,
+      time:v.currentTime, paused:v.paused, frame:window.__task2LastFrame,
+      callbacks:window.__task2Frames.length, readyState:v.readyState }))
+    throw new Error(`Initial recorded stage stalled: ${JSON.stringify(details)}`)
+  }).then(async () => {
+    const details = await video.evaluate(v => ({ phase:v.closest('.recorded-scene')?.dataset.phase,
+      time:v.currentTime, paused:v.paused, frame:window.__task2LastFrame }))
+    if (details.phase === 'error') throw new Error(`Initial recorded stage failed: ${JSON.stringify(details)}`)
+  })
   assert(await video.evaluate(v => v.paused && v.currentTime >= 74.56 && v.currentTime <= 74.64))
   assert.equal(await page.locator('main').getAttribute('data-stage'), '0')
 
-  await video.evaluate(v => { v.src = new URL('transitions/loading-page.mp4', document.baseURI).href })
+  await page.evaluate(() => {
+    const video = document.querySelector('video[data-recorded]')
+    video.src = new URL('transitions/loading-page.mp4', document.baseURI).href
+    document.querySelector('.recorded-controls .primary').dispatchEvent(new MouseEvent('click',
+      { bubbles: true, cancelable: true, detail: 1 }))
+  })
+  await page.waitForTimeout(80)
+  assert.equal(await page.locator('main').getAttribute('data-stage'), '0',
+    'Replacing the source and immediately activating Continue must not advance')
   await page.getByRole('alert').filter({ hasText:'Recording could not be verified.' }).waitFor()
   assert.equal(await page.locator('main').getAttribute('data-stage'), '0', 'An unapproved source cannot unlock a later stage')
   assert(await button('Continue').isDisabled(), 'An unapproved source leaves Continue disabled')
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
   await button('Retry this scene').click()
   await page.waitForFunction(() => {
     const v = document.querySelector('video[data-recorded]')
     return v && v.readyState >= 2 && !v.seeking && v.currentSrc.includes('gta6-opening.mp4') &&
       Math.abs(v.currentTime - 65.8) < .04
   })
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(65.8)
   await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
   assert.equal(await page.locator('main').getAttribute('data-stage'), '0', 'Retry resumes the same explicit stage')
   originalNode = await video.evaluate(v => ({ src:v.currentSrc, loads:v.__task2Loads }))
 
-  await button('Continue').click()
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
+  await page.evaluate(() => {
+    const button = document.querySelector('.recorded-controls .primary')
+    for (let i = 0; i < 2; i++) button.dispatchEvent(new MouseEvent('click',
+      { bubbles:true, cancelable:true, detail:1 }))
+  })
   await page.locator('main[data-screen="recorded"][data-stage="1"]').waitFor()
+  await page.waitForTimeout(80)
+  assert.equal(await page.locator('main').getAttribute('data-stage'), '1', 'Rapid recorded Continue advances one stage only')
   await page.waitForFunction(() => {
     const v = document.querySelector('video[data-recorded]')
-    return v && !v.seeking && !v.paused && Math.abs(v.currentTime - 75) < .04
+    return v && !v.seeking && Math.abs(v.currentTime - 75) < .04
+  })
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(75)
+  await page.waitForFunction(() => {
+    const v = document.querySelector('video[data-recorded]')
+    return v && !v.paused && Math.abs(v.currentTime - 75) < .04
   })
   assert(await video.evaluate((v, previous) => v === document.querySelector('video[data-recorded]') &&
     v.currentSrc === previous.src && v.__task2Loads === previous.loads, originalNode))
   await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
   assert(await video.evaluate(v => Math.abs(v.currentTime - 78.2) <= .04 && v.paused))
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
   await button('Continue').click()
   await page.locator('main[data-screen="recorded"][data-stage="2"]').waitFor()
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(79.2)
   await page.waitForFunction(() => {
     const v = document.querySelector('video[data-recorded]')
-    return v && !v.seeking && !v.paused && Math.abs(v.currentTime - 79.2) < .04
+    return v && (!v.seeking && !v.paused && Math.abs(v.currentTime - 79.2) < .04 ||
+      document.querySelector('.recorded-scene')?.dataset.phase === 'error')
+  }).then(async () => {
+    const details = await video.evaluate(v => ({ phase:v.closest('.recorded-scene')?.dataset.phase,
+      time:v.currentTime, seeking:v.seeking, paused:v.paused, error:v.error?.message,
+      callback:typeof v.requestVideoFrameCallback, frame:window.__task2LastFrame }))
+    if (details.phase === 'error') throw new Error(`Stage 2 player failed: ${JSON.stringify(details)}`)
   })
   await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
-  await page.waitForFunction(() => document.querySelector('video[data-recorded]')?.ended)
+  await page.waitForFunction(() => document.querySelector('video[data-recorded]')?.ended ||
+    document.querySelector('.recorded-scene')?.dataset.settled === 'true' ||
+    document.querySelector('.recorded-scene')?.dataset.phase === 'error', null, { timeout: 8000 }).catch(async () => {
+    const details = await video.evaluate(v => ({ phase:v.closest('.recorded-scene')?.dataset.phase,
+      settled:v.closest('.recorded-scene')?.dataset.settled, time:v.currentTime, ended:v.ended,
+      paused:v.paused, seeking:v.seeking, readyState:v.readyState, duration:v.duration,
+      media:window.__task2LastFrame, failure:window.__gtaRecordedFailure }))
+    throw new Error(`Stage 2 did not reach an explicit endpoint: ${JSON.stringify(details)}`)
+  }).then(async () => {
+    const details = await video.evaluate(v => ({ phase:v.closest('.recorded-scene')?.dataset.phase,
+      settled:v.closest('.recorded-scene')?.dataset.settled, time:v.currentTime, ended:v.ended,
+      paused:v.paused, seeking:v.seeking, readyState:v.readyState, duration:v.duration,
+      media:window.__task2LastFrame, callbacks:window.__task2Frames.length }))
+    if (!details.ended && details.settled !== 'true') throw new Error(`Stage 2 did not reach an explicit endpoint: ${JSON.stringify(details)}`)
+  })
   assert.equal(await page.locator('main').getAttribute('data-stage'), '2', 'natural end cannot complete the scene')
   await page.evaluate(() => { window.__gtaPause(); window.__gtaResume() })
   await button('Resume').waitFor()
   assert(await button('Continue').isDisabled(), 'Continue stays disabled until explicit Resume after suspension')
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
   await button('Resume').click()
-  await page.waitForFunction(() => document.querySelector('video[data-recorded]')?.ended)
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(82.395)
+  await page.waitForFunction(() => document.querySelector('video[data-recorded]')?.ended ||
+    document.querySelector('.recorded-scene')?.dataset.settled === 'true')
 
+  await page.evaluate(() => {
+    const gamepad = { buttons: Array.from({ length: 16 }, () => ({ pressed: false })) }
+    window.__task2Gamepad = gamepad
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [gamepad] })
+  })
+  const gp = (buttonIndex, pressed) => page.evaluate(([index, down]) => {
+    window.__task2Gamepad.buttons[index].pressed = down
+  }, [buttonIndex, pressed])
   await button('Settings').click()
   await screen('settings')
   await page.getByRole('heading',{name:'Control scheme'}).waitFor()
+  await gp(4, true)
+  await page.getByRole('heading', { name: 'Credits' }).waitFor()
+  await gp(4, false)
+  await gp(5, true)
+  await page.getByRole('heading', { name: 'Control scheme' }).waitFor()
+  await gp(5, false)
   await button('Next scheme').click()
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('v4time-console-v3')).setup.scheme === 1)
   assert(await video.evaluate((v, previous) => v === document.querySelector('video[data-recorded]') &&
-    v.currentSrc === previous.src && v.__task2Loads === previous.loads && v.ended, originalNode),
-  'controller Settings must not reload or seek the recorded element')
+    v.currentSrc === previous.src && v.__task2Loads === previous.loads && v.paused && Math.abs(v.currentTime - 82.415656) < .04, originalNode),
+  'controller Settings suspends but must not reload or move the recorded element')
   await button('Back').click()
   await page.locator('main[data-screen="recorded"][data-stage="2"]').waitFor()
   assert(await button('Settings').evaluate(el => el === document.activeElement), 'Back restores controller Settings focus')
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
   await button('Resume').click()
-  assert(await video.evaluate(v => v.ended), 'Resume at the natural endpoint keeps the last frame')
-
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(82.395)
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
+  await button('Settings').click()
+  await screen('settings')
+  await gp(1, true)
+  await page.locator('main[data-screen="recorded"][data-stage="2"]').waitFor()
+  await page.waitForTimeout(100)
+  assert.equal(await page.locator('main').getAttribute('data-stage'), '2', 'Circle/Back works from controller Settings')
+  await gp(1, false)
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
+  await button('Resume').click()
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(82.395)
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
+  assert(await video.evaluate(v => v.paused && Math.abs(v.currentTime - 82.415656) < .04),
+    'Resume at the natural endpoint re-decodes and holds the last frame')
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
+  await gp(1, true)
+  await page.locator('main[data-screen="recorded"][data-stage="1"]').waitFor()
+  await gp(1, false)
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(75)
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
+  assert.equal(await page.locator('main').getAttribute('data-stage'), '1', 'Recorded Circle/Back dispatches exactly once')
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
   await button('Continue').click()
+  await page.locator('main[data-screen="recorded"][data-stage="2"]').waitFor()
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(79.2)
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true' ||
+    document.querySelector('video[data-recorded]')?.ended)
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key:'Enter', bubbles:true }))
+    document.querySelector('main[data-screen="recorded"] .recorded-controls .primary')
+      .dispatchEvent(new MouseEvent('click', { bubbles:true, cancelable:true, detail:0 }))
+  })
   await screen('practice')
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key:'Enter', repeat:true, bubbles:true }))
+    document.activeElement.dispatchEvent(new MouseEvent('click', { bubbles:true, cancelable:true, detail:0 }))
+  })
+  await page.waitForTimeout(80)
+  assert.equal(await page.locator('main').getAttribute('data-screen'), 'practice',
+    'Held Enter cannot activate Continue to Home on the new Practice screen')
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { key:'Enter', bubbles:true })))
   assert.equal(await page.locator('video[data-recorded]').count(), 0)
   const pad = page.locator('.touch-pad')
   await pad.waitFor()
@@ -149,9 +323,14 @@ export async function checkPad(page) {
   })
   assert(await touch('Left').evaluate(el => el.classList.contains('is-pressed')))
   assert(await touch('Confirm').evaluate(el => el.classList.contains('is-pressed')))
+  await touch('Right').evaluate(el => el.dispatchEvent(new PointerEvent('pointerup',
+    { pointerId:11, pointerType:'touch', button:0, bubbles:true, cancelable:true })))
+  assert(!(await touch('Left').evaluate(el => el.classList.contains('is-pressed'))),
+    'A release on a different node clears the original owner')
+  assert.equal(await feedback.innerText(), 'Left', 'A release target uses the pointer-down action')
   await touch('Left').evaluate(el => el.dispatchEvent(new PointerEvent('pointerup',
     { pointerId:11, pointerType:'touch', button:0, bubbles:true, cancelable:true })))
-  assert.equal(await feedback.innerText(), 'Left')
+  assert.equal(await feedback.innerText(), 'Left', 'Pointer-up uses the stored owning action')
   assert(await touch('Confirm').evaluate(el => el.classList.contains('is-pressed')), 'other pointer remains owned')
   await touch('Confirm').evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel',
     { pointerId:22, pointerType:'touch', button:0, bubbles:true, cancelable:true })))
@@ -183,31 +362,60 @@ export async function checkPad(page) {
   await touch('Right').focus(); await page.keyboard.press('Enter')
   assert.equal(await selected(), '5', 'focused semantic button activates one Right action')
   assert.equal(await feedback.innerText(), 'Right')
+  const selectedBeforeUp = Number(await selected())
+  await page.evaluate(() => {
+    const up = document.querySelector('.touch-pad button[aria-label="Up"]')
+    up.dispatchEvent(new PointerEvent('pointerdown', { pointerId:46, pointerType:'touch', button:0, bubbles:true }))
+    up.dispatchEvent(new PointerEvent('pointerup', { pointerId:46, pointerType:'touch', button:0, bubbles:true }))
+  })
+  await touch('Up').focus(); await page.keyboard.press('Enter')
+  const selectedAfterUp = Number(await selected())
+  assert.equal(selectedAfterUp, selectedBeforeUp > 2 ? selectedBeforeUp - 2 : selectedBeforeUp + 3,
+    'A failed pointer capture cannot let click suppression swallow keyboard activation')
   await page.keyboard.press('ArrowUp')
-  assert.equal(await selected(), '4', 'practice arrows use the route-scoped pad path')
+  assert.equal(Number(await selected()), selectedAfterUp > 1 ? selectedAfterUp - 1 : 5,
+    'practice arrows use the route-scoped pad path')
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
   await page.keyboard.press('Escape')
   await screen('recorded')
   assert.equal(await page.locator('main').getAttribute('data-stage'), '2')
 
+  const resumed = page.locator('video[data-recorded]')
+  await page.waitForFunction(() => {
+    const v = document.querySelector('video[data-recorded]')
+    return v && !v.seeking && Math.abs(v.currentTime - 79.2) < .04
+  })
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(79.2)
   await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.phase === 'playing')
   await page.evaluate(() => { window.__gtaPause(); window.__gtaResume() })
-  const resumed = page.locator('video[data-recorded]')
   await page.waitForFunction(() => document.querySelector('video[data-recorded]')?.paused)
   assert(await resumed.evaluate(v => v.currentTime >= 79.16 && v.currentTime < 82.3))
   await button('Resume').waitFor()
+  assert(await button('Continue').isDisabled(), 'Android suspension invalidates the held controller frame')
   assert(await resumed.evaluate(v => v.paused), 'Android return cannot autoplay')
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
   await button('Resume').click()
-  await page.waitForFunction(() => document.querySelector('video[data-recorded]')?.ended)
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(await resumed.evaluate(v => v.currentTime))
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.phase === 'playing')
+  await page.waitForFunction(() => document.querySelector('video[data-recorded]')?.ended ||
+    document.querySelector('.recorded-scene')?.dataset.settled === 'true')
   assert.equal(await page.locator('main').getAttribute('data-stage'), '2')
   await button('Continue').click()
   await screen('practice')
 
-  await page.evaluate(() => {
-    const gamepad={buttons:Array.from({length:16},()=>({pressed:false}))}
-    window.__task2Gamepad=gamepad
-    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[gamepad]})
-  })
-  const gp = (buttonIndex,pressed) => page.evaluate(([index,down]) => { window.__task2Gamepad.buttons[index].pressed=down },[buttonIndex,pressed])
+  const beforeShoulders = await feedback.innerText()
+  await gp(4, true)
+  await page.waitForTimeout(100)
+  assert.equal(await feedback.innerText(), beforeShoulders, 'Practice has no undefined shoulder action')
+  await gp(4, false); await gp(5, true)
+  await page.waitForTimeout(100)
+  assert.equal(await feedback.innerText(), beforeShoulders, 'Practice ignores both shoulder buttons')
+  await gp(5, false)
+  const beforeDpad = Number(await selected())
   await gp(12,true)
   await page.waitForFunction(() => document.querySelector('.practice-feedback > span')?.textContent === 'Up')
   await page.evaluate(() => new Promise(resolve => {
@@ -215,18 +423,20 @@ export async function checkPad(page) {
     function wait(){ if(performance.now()>=until) resolve(); else requestAnimationFrame(wait) }
     requestAnimationFrame(wait)
   }))
-  assert.equal(await selected(),'3','held D-pad press is edge-triggered')
+  const afterDpad = beforeDpad > 1 ? beforeDpad - 1 : 5
+  assert.equal(Number(await selected()), afterDpad, 'held D-pad press is edge-triggered')
   await gp(12,false); await gp(0,true)
   await page.waitForFunction(() => document.querySelector('.practice-feedback > span')?.textContent === 'Confirm')
   await gp(0,false); await gp(3,true)
   await page.waitForFunction(() => document.querySelector('.pad-pause')?.getAttribute('aria-pressed') === 'true')
+  const pausedContext = Number(await selected())
   await gp(3,false); await gp(12,true)
   await page.evaluate(() => new Promise(resolve => {
     const until=performance.now()+120
     function wait(){ if(performance.now()>=until) resolve(); else requestAnimationFrame(wait) }
     requestAnimationFrame(wait)
   }))
-  assert.equal(await selected(),'3','paused practice ignores directional inputs')
+  assert.equal(Number(await selected()), pausedContext, 'paused practice ignores directional inputs')
   await gp(12,false); await gp(3,true)
   await page.waitForFunction(() => document.querySelector('.pad-pause')?.getAttribute('aria-pressed') === 'false')
   await gp(3,false); await gp(2,true)
@@ -234,10 +444,20 @@ export async function checkPad(page) {
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('v4time-console-v3')).setup.scheme), 0,
     'gamepad X toggles the scheme through the saved Rust path')
   await gp(2,false)
+  await page.evaluate(() => { window.__task2AutoFrames = false; window.__task2Frames.length = 0 })
   await gp(1,true)
   await screen('recorded')
   assert.equal(await page.locator('main').getAttribute('data-stage'),'2','gamepad B maps to one Back')
   await gp(1,false)
+  await page.waitForFunction(() => {
+    const v = document.querySelector('video[data-recorded]')
+    return v && !v.seeking && Math.abs(v.currentTime - 79.2) < .04
+  })
+  await page.waitForFunction(() => window.__task2Frames.length > 0)
+  await page.evaluate(() => { window.__task2AutoFrames = true })
+  await frame(79.2)
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true' ||
+    document.querySelector('video[data-recorded]')?.ended)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await button('Continue').click(); await screen('practice')
   await page.evaluate(key => {
@@ -267,4 +487,18 @@ export async function checkPad(page) {
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('v4time-console-v3')).setup.scheme), 0,
     'A button held through a modal must not become a new gamepad press when it closes')
   await gp(2,false)
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key:' ', bubbles:true }))
+    document.querySelector('.practice-tour footer .primary').dispatchEvent(new MouseEvent('click',
+      { bubbles:true, cancelable:true, detail:0 }))
+  })
+  await screen('games')
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key:' ', repeat:true, bubbles:true }))
+    document.activeElement.dispatchEvent(new MouseEvent('click', { bubbles:true, cancelable:true, detail:0 }))
+  })
+  await page.waitForTimeout(80)
+  assert.equal(await page.locator('main').getAttribute('data-screen'), 'games',
+    'Held Space cannot activate Play Game after Practice')
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { key:' ', bubbles:true })))
 }

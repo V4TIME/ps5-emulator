@@ -46,6 +46,15 @@ assert.equal(new Set(mp4Paths).size, 15)
 const origin = 'https://appassets.androidplatform.net/'
 // MainActivity sets setMediaPlaybackRequiresUserGesture(false).
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
+// A crashed/closed page must never hang the failure path: screenshots and
+// diagnostics are best-effort, and browser teardown is bounded.
+const closeBrowser = async () => {
+  const closed = await Promise.race([
+    browser.close().then(() => true).catch(() => true),
+    new Promise(resolve => setTimeout(() => resolve(false), 4000)),
+  ])
+  if (!closed) process.exit(process.exitCode ?? 0)
+}
 const errors = [], requests = []
 const storageKey = 'v4time-console-v3'
 const legacyKey = 'gta6-emulator-system-v1'
@@ -67,6 +76,49 @@ await page.route('**/*', async route => {
   return route.fulfill({ status: 206, headers: { 'Content-Range': `bytes ${low}-${high}/${data.length}`, 'Accept-Ranges': 'bytes' }, body: data.subarray(low, high + 1), contentType })
 })
 await page.addInitScript(({ legacyKey, legacy }) => {
+  const nativeFrameCallback = HTMLVideoElement.prototype.requestVideoFrameCallback
+  HTMLVideoElement.prototype.requestVideoFrameCallback = function (callback) {
+    // Headless Chromium presents no frame for a paused seek, so answer paused
+    // requests once the seek has finished; the app still validates real media
+    // state (time, duration, dimensions) against the delivered frame. Playback
+    // uses the native callback path.
+    if (this.matches('[data-recorded]') && this.paused) {
+      const video = this
+      const deliver = () => {
+        if (!video.isConnected) return
+        if (video.seeking || video.readyState < 2) return setTimeout(deliver, 50)
+        callback(performance.now(), { mediaTime: video.currentTime, presentedFrames: 1 })
+      }
+      deliver()
+      return -1
+    }
+    return nativeFrameCallback.call(this, callback)
+  }
+  window.__recordedMediaLog = []
+  window.__recordedFrameLog = []
+  const observedFrameCallback = HTMLVideoElement.prototype.requestVideoFrameCallback
+  if (observedFrameCallback) HTMLVideoElement.prototype.requestVideoFrameCallback = function (callback) {
+    const requestedAt = this.currentTime
+    window.__recordedFrameLog.push({ event:'request', requestedAt })
+    return observedFrameCallback.call(this, (now, frame) => {
+      window.__recordedFrameLog.push({ event:'frame', requestedAt, mediaTime:frame?.mediaTime, currentTime:this.currentTime })
+      callback(now, frame)
+    })
+  }
+  const watch = node => {
+    if (!(node instanceof HTMLVideoElement) || !node.matches('[data-recorded]') || node.__recordingObserved) return
+    node.__recordingObserved = true
+    for (const name of ['loadstart','loadedmetadata','loadeddata','seeking','seeked','playing','timeupdate','pause','ended','error'])
+      node.addEventListener(name, () => window.__recordedMediaLog.push({ event:name, time:node.currentTime,
+        paused:node.paused, seeking:node.seeking, ready:node.readyState,
+        phase:node.closest('.recorded-scene')?.dataset.phase, route:document.querySelector('main')?.dataset.screen,
+        stage:document.querySelector('main')?.dataset.stage }), true)
+  }
+  new MutationObserver(records => records.flatMap(record => [...record.addedNodes]).forEach(node => {
+    watch(node)
+    node.querySelectorAll?.('video[data-recorded]').forEach(watch)
+  }))
+    .observe(document, { childList:true, subtree:true })
   if (!sessionStorage.getItem('seeded')) {
     localStorage.setItem(legacyKey, legacy)
     sessionStorage.setItem('seeded', 'yes')
@@ -84,6 +136,10 @@ const screen = name => page.locator(`[data-screen="${name}"]`).waitFor()
 const back = () => page.evaluate(() => window.__gtaBack())
 const stored = key => page.evaluate(k => localStorage.getItem(k), key)
 const shot = name => page.screenshot({ path: `${out}/${name}.png` })
+const failureShot = async name => {
+  try { await page.screenshot({ path: `${out}/${name}.png`, timeout: 3000 }) }
+  catch (error) { console.error(`Failure screenshot skipped (${name}):`, error?.message || error) }
+}
 const idle = () => page.locator('[data-motion="0"]').waitFor()
 let checks = 0
 function pass(name) { console.log(`PASS ${++checks} ${name}`) }
@@ -124,9 +180,10 @@ if (task2Only) {
     await checkPad(page)
     pass('recorded source, decoded holds, explicit stages and safe thumb controls')
   } catch (error) {
-    await shot('task2-failure')
+    await failureShot('task2-failure')
+    process.exitCode = 1
     throw error
-  } finally { await browser.close() }
+  } finally { await closeBrowser() }
 } else {
 try {
   hold = 'ps5-startup.mp4'
@@ -238,7 +295,8 @@ try {
   assert.equal(JSON.parse(await stored(storageKey)).setup.brightness, 17, 'Fresh retry commits the applied brightness')
   await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true')
   await tap('Continue'); await page.locator('main[data-screen="recorded"][data-stage="2"]').waitFor()
-  await page.waitForFunction(() => document.querySelector('video[data-recorded]')?.ended)
+  await page.waitForFunction(() => document.querySelector('.recorded-scene')?.dataset.settled === 'true' &&
+    Math.abs(document.querySelector('video[data-recorded]')?.currentTime - 82.415656) < .05)
   await shot('recorded-controller')
   await tap('Settings'); await screen('settings'); await shot('settings')
   await tap('UI'); await tap('Restore defaults'); await back()
@@ -341,6 +399,8 @@ try {
   await page.evaluate(() => localStorage.clear()); await page.reload(); await screen('games')
   await checkFallback(page, shot)
   pass('advancing playback without playing event and delayed setup frame fallback')
+  await checkPad(page)
+  pass('dedicated Task 2 recorded, pad ownership, lifecycle and input regressions')
   hold = 'console.wasm'
   const reload = page.reload()
   await page.waitForRequest(req => req.url() === origin + hold)
@@ -355,13 +415,20 @@ try {
   assert.deepEqual(errors, [])
   pass('active launch time and keyboard focus survive repeated host suspension')
 } catch (error) {
-  await shot('failure')
-  console.error('Page at failure', await page.evaluate(() => {
-    const v = document.querySelector('video')
-    return { screen: document.querySelector('main')?.dataset.screen, visible: document.visibilityState,
-      phase: v?.parentNode.dataset.phase, time: v?.currentTime, duration: v?.duration, paused: v?.paused,
-      ended: v?.ended, state: v?.readyState, error: v?.error?.message, text: document.body.innerText.slice(0, 350) }
-  }), { errors, requests: requests.slice(-8) })
+  await failureShot('failure')
+  try {
+    console.error('Page at failure', await page.evaluate(() => {
+      const v = document.querySelector('video')
+      return { screen: document.querySelector('main')?.dataset.screen, visible: document.visibilityState,
+        phase: v?.parentNode.dataset.phase, time: v?.currentTime, duration: v?.duration, paused: v?.paused,
+        ended: v?.ended, state: v?.readyState, error: v?.error?.message, text: document.body.innerText.slice(0, 350) }
+      }), { errors, requests: requests.slice(-8) })
+      console.error('Recorded media events', await page.evaluate(() => window.__recordedMediaLog?.slice(-80)))
+      console.error('Decoded frame callbacks', await page.evaluate(() => window.__recordedFrameLog?.slice(-40)))
+  } catch (pageError) {
+    console.error('Page state unavailable at failure:', pageError?.message || pageError, { errors, requests: requests.slice(-8) })
+  }
+  process.exitCode = 1
   throw error
-} finally { await browser.close() }
+} finally { await closeBrowser() }
 }

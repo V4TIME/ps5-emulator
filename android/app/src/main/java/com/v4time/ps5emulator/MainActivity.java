@@ -2,20 +2,29 @@ package com.v4time.ps5emulator;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.content.res.AssetFileDescriptor;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
+import android.text.TextUtils;
 import android.view.View;
+import android.view.DisplayCutout;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -23,6 +32,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
@@ -39,13 +49,17 @@ public class MainActivity extends Activity {
   // The stable HTTPS origin serves only bundled files, never a localhost server.
   private static final String APP_HOST = "appassets.androidplatform.net";
   private static final String START_URL = "https://" + APP_HOST + "/index.html";
-  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/1.6";
+  private static final int PICK_PHOTO = 101;
+  private static final String APP_UA_TOKEN = "GTA6EmulatorApp/2.2";
 
   private WebView web;
+  private ValueCallback<Uri[]> pendingPhoto;
   private FrameLayout root;
   private View customView;
   private WebChromeClient.CustomViewCallback customCallback;
   private OnBackInvokedCallback backCallback;
+  private boolean webWasPaused;
+  private String safeEdges = "[0,0,0,0]";
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -77,6 +91,38 @@ public class MainActivity extends Activity {
     settings.setUserAgentString(settings.getUserAgentString() + " " + APP_UA_TOKEN);
 
     web.setWebChromeClient(new WebChromeClient() {
+      @Override
+      public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+        if (view != web || !START_URL.equals(view.getUrl()) || pendingPhoto != null
+            || params.getMode() != FileChooserParams.MODE_OPEN || params.isCaptureEnabled()
+            || !"image/jpeg,image/png".equals(TextUtils.join(",", params.getAcceptTypes()))) {
+          callback.onReceiveValue(null);
+          return true;
+        }
+        pendingPhoto = callback;
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("image/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"image/jpeg", "image/png"})
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+            .putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+        try {
+          startActivityForResult(picker, PICK_PHOTO);
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+          finishPhoto(null);
+          Toast.makeText(MainActivity.this, "No local photo picker available.", Toast.LENGTH_LONG).show();
+        }
+        return true;
+      }
+
+      @Override
+      public Bitmap getDefaultVideoPoster() {
+        // Keep the first frame black instead of WebView's grey play icon.
+        Bitmap poster = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        poster.eraseColor(Color.BLACK);
+        return poster;
+      }
+
       @Override
       public void onShowCustomView(View view, CustomViewCallback callback) {
         if (customView != null) {
@@ -112,7 +158,19 @@ public class MainActivity extends Activity {
 
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-        return !isAppOrigin(request.getUrl());
+        Uri uri = request.getUrl();
+        if (isAppOrigin(uri)) return false;
+        if (FollowLinkPolicy.allows(uri.toString(), request.isForMainFrame(), request.hasGesture(),
+            request.isRedirect(), request.getMethod())) {
+          try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+          } catch (ActivityNotFoundException | SecurityException unavailable) {
+            Toast.makeText(MainActivity.this, "No app is available to open Instagram.", Toast.LENGTH_LONG).show();
+            view.evaluateJavascript("window.__gtaResume && window.__gtaResume();", null);
+          }
+        }
+        // External pages never load inside the offline WebView.
+        return true;
       }
 
       @Override
@@ -123,6 +181,7 @@ public class MainActivity extends Activity {
 
       @Override
       public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        finishPhoto(null);
         if (root != null) root.removeView(view);
         if (web == view) web = null;
         view.destroy();
@@ -133,12 +192,37 @@ public class MainActivity extends Activity {
       @Override
       public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);
+        applySafeEdges();
         hideSystemBars();
       }
     });
 
     root = new FrameLayout(this);
     root.setBackgroundColor(Color.BLACK);
+    root.setOnApplyWindowInsetsListener((view, insets) -> {
+      int left = 0, top = 0, right = 0, bottom = 0;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        left = safe.left; top = safe.top; right = safe.right; bottom = safe.bottom;
+      } else {
+        left = insets.getSystemWindowInsetLeft(); top = insets.getSystemWindowInsetTop();
+        right = insets.getSystemWindowInsetRight(); bottom = insets.getSystemWindowInsetBottom();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          DisplayCutout cutout = insets.getDisplayCutout();
+          if (cutout != null) {
+            left = Math.max(left, cutout.getSafeInsetLeft()); top = Math.max(top, cutout.getSafeInsetTop());
+            right = Math.max(right, cutout.getSafeInsetRight()); bottom = Math.max(bottom, cutout.getSafeInsetBottom());
+          }
+        }
+      }
+      // Padding the WebView itself shifts the video by half the cutout width.
+      String edges = "[" + left + "," + top + "," + right + "," + bottom + "]";
+      if (!edges.equals(safeEdges)) {
+        safeEdges = edges;
+        applySafeEdges();
+      }
+      return insets;
+    });
     root.addView(
         web,
         new FrameLayout.LayoutParams(
@@ -153,6 +237,45 @@ public class MainActivity extends Activity {
     if (state == null || web.restoreState(state) == null) {
       web.loadUrl(START_URL);
     }
+  }
+
+  private void finishPhoto(Uri uri) {
+    ValueCallback<Uri[]> callback = pendingPhoto;
+    pendingPhoto = null;
+    if (callback != null) callback.onReceiveValue(uri == null ? null : new Uri[] {uri});
+  }
+
+  @Override
+  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    if (requestCode != PICK_PHOTO) {
+      super.onActivityResult(requestCode, resultCode, data);
+      return;
+    }
+    if (pendingPhoto == null) return;
+    Uri selected = null;
+    if (resultCode == RESULT_OK && web != null && START_URL.equals(web.getUrl())) {
+      try {
+        Uri uri = data == null ? null : data.getData();
+        if (uri != null && "content".equals(uri.getScheme()) && data.getClipData() == null
+            && checkCallingOrSelfUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
+            && DocumentsContract.isDocumentUri(this, uri)) {
+          String type = getContentResolver().getType(uri);
+          if ("image/jpeg".equals(type) || "image/png".equals(type)) selected = uri;
+        }
+      } catch (RuntimeException invalid) {
+        // A document provider can disappear or revoke a grant before delivery.
+      }
+      if (selected == null) Toast.makeText(this, "Choose a local JPEG or PNG.", Toast.LENGTH_LONG).show();
+    }
+    finishPhoto(selected);
+  }
+
+  private void applySafeEdges() {
+    if (web == null) return;
+    web.evaluateJavascript("(function(px){if (!document.documentElement) return;"
+        + "['left','top','right','bottom'].forEach(function(edge,i){"
+        + "document.documentElement.style.setProperty('--native-'+edge,px[i]/window.devicePixelRatio+'px');"
+        + "});})(" + safeEdges + ");", null);
   }
 
   /**
@@ -279,6 +402,7 @@ public class MainActivity extends Activity {
     if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "text/javascript";
     if (lower.endsWith(".css")) return "text/css";
     if (lower.endsWith(".json")) return "application/json";
+    if (lower.endsWith(".wasm")) return "application/wasm";
     if (lower.endsWith(".webmanifest")) return "application/manifest+json";
     if (lower.endsWith(".png")) return "image/png";
     if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
@@ -339,6 +463,7 @@ public class MainActivity extends Activity {
   @Override
   protected void onPause() {
     if (web != null) {
+      webWasPaused = true;
       web.evaluateJavascript(
           "window.__gtaPause && window.__gtaPause();"
               + "document.querySelectorAll('video').forEach(function(v){v.pause()});", null);
@@ -352,6 +477,12 @@ public class MainActivity extends Activity {
     super.onResume();
     if (web != null) {
       web.onResume();
+      // Reconcile deferred onPause work, but never pause the initial cold-start intro.
+      if (webWasPaused) {
+        webWasPaused = false;
+        web.evaluateJavascript(
+            "window.__gtaPause && window.__gtaPause();window.__gtaResume && window.__gtaResume();", null);
+      }
     }
     hideSystemBars();
   }
@@ -395,6 +526,7 @@ public class MainActivity extends Activity {
 
   @Override
   protected void onDestroy() {
+    finishPhoto(null);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
       getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
       backCallback = null;

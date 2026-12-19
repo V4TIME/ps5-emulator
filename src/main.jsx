@@ -1,24 +1,15 @@
-import React from 'react'
 import { createRoot } from 'react-dom/client'
+import './live/console.css'
 import App from './App.jsx'
-import { SystemProvider } from './system/SystemContext.jsx'
-import './styles.css'
+import { Follow } from './live/Follow.jsx'
+import { startConsole } from './live/console.js'
 
-const isNativeApp =
-  typeof navigator !== 'undefined' && navigator.userAgent.includes('GTA6EmulatorApp')
-
-if (import.meta.env.PROD && !isNativeApp && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}sw.js`)
-      .catch(() => {})
-  })
-}
-
-createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <SystemProvider>
-      <App />
-    </SystemProvider>
-  </React.StrictMode>,
-)
+const root = createRoot(document.getElementById('root'))
+window.__gtaBack = () => 'handled'
+root.render(<main aria-busy="true"><Follow/></main>)
+startConsole().then(runtime => root.render(<App runtime={runtime} />)).catch(() => {
+  window.__gtaBack = () => 'exit'
+  root.render(<main className="center"><h1>Console unavailable</h1>
+    <p>Use an up-to-date Android System WebView and try again.</p>
+    <button autoFocus onClick={() => location.reload()}>Reload console</button><Follow/></main>)
+})

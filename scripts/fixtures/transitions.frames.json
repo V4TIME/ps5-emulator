@@ -1,0 +1,507 @@
+{
+  "method": "All frame hashes below were independently decoded from the packaged preview bytes at start, midpoint, and exact endpoint; playback samples are independently decoded from those bytes, never application scene constants. Reverse assets are validated by prepare-text-reverses.mjs and their decoded frames are compared during actual playback.",
+  "clips": [
+    {
+      "id": "navigation-dynamic-to-compass",
+      "scene": "navigation",
+      "key": "navigation",
+      "from": 0,
+      "to": 1,
+      "sha256": "9d60ddc2f49786fd5d1625580511a6d26908ea7d0d289923fe24684a6bb727a4",
+      "duration": 1.995,
+      "width": 1280,
+      "height": 720,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "0a8f7175418b376131f6d307143bf49c5062dd78710389f8aaa84de47cb1e543"
+        },
+        {
+          "requestedTime": 0.9975,
+          "actualTime": 0.9975,
+          "rgbaSha256": "a68ca8282aaaf4cab5ef0e4fb083a710bd6a32562dd9d91de7e453a43790185e"
+        },
+        {
+          "requestedTime": 1.9940000000000002,
+          "actualTime": 1.994,
+          "rgbaSha256": "7ed28a748a174488be67fe843c0502d9b626e1d9170bd9837ca398600d556779"
+        }
+      ]
+    },
+    {
+      "id": "navigation-compass-to-always",
+      "scene": "navigation",
+      "key": "navigation",
+      "from": 1,
+      "to": 2,
+      "sha256": "03793df4fefacc50342cc86dbd1e2207871e226e2502eb5dc851792e1c42c46d",
+      "duration": 1.045292,
+      "width": 1280,
+      "height": 720,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "220b97ac1a32d519399255a1bbbf59109a76d4bdbfdf7cccdcdb901be1317e0e"
+        },
+        {
+          "requestedTime": 0.522646,
+          "actualTime": 0.522646,
+          "rgbaSha256": "7bd633350f0f08706bc76255e0da968ab36683ec8b0b4cf0703297f7796e56a1"
+        },
+        {
+          "requestedTime": 1.0442920000000002,
+          "actualTime": 1.044292,
+          "rgbaSha256": "f1c73e17d7cc56fdd242c34c8a046bb72699a2262804c3cf7348958e8e31f82e"
+        }
+      ]
+    },
+    {
+      "id": "navigation-always-to-compass",
+      "scene": "navigation",
+      "key": "navigation",
+      "from": 2,
+      "to": 1,
+      "sha256": "1b9bcc60829430b0cfc60c22baa43ab0cdfd4c596f4a4c95227e2cfbb1c8c99d",
+      "duration": 1.068118,
+      "width": 1920,
+      "height": 1080,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "1cee1966990b364bd97499657bdbd1288f67d3524faa920640bfe1399a6ecdcc"
+        },
+        {
+          "requestedTime": 0.534059,
+          "actualTime": 0.534059,
+          "rgbaSha256": "eaaefce054498698ce9370280aecdb37868967c71ac534e274f50bf34d549c43"
+        },
+        {
+          "requestedTime": 1.067118,
+          "actualTime": 1.067118,
+          "rgbaSha256": "22e0a85b93109c132dc0282789c0fb41b75daa31600344dabb3c2e0bb5f913bf"
+        }
+      ]
+    },
+    {
+      "id": "navigation-compass-to-dynamic",
+      "scene": "navigation",
+      "key": "navigation",
+      "from": 1,
+      "to": 0,
+      "sha256": "3d96106a367b92f89cf6c4f0b7e50779d9ab99db687bd917af732762e9078fdc",
+      "duration": 2.033333,
+      "width": 1920,
+      "height": 1080,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "3aedd22ec27a8963c5172458dc77c84d3c3cafafd9e05d2b0c231d857a81d697"
+        },
+        {
+          "requestedTime": 1.0166665,
+          "actualTime": 1.016666,
+          "rgbaSha256": "0e6381ebb845666d7957d3487de06f219e1ff12218f56adc39abaec805886a91"
+        },
+        {
+          "requestedTime": 2.032333,
+          "actualTime": 2.032333,
+          "rgbaSha256": "d2bd1ae9726c6161bdbe4f7ed52b88a6c11993697773234c31ab1f05a44103c8"
+        }
+      ]
+    },
+    {
+      "id": "text-small-to-medium",
+      "scene": "text",
+      "key": "textSize",
+      "from": 0,
+      "to": 1,
+      "sha256": "d0c98d52b5165caff1e15ecc33954b0189773ac556b2807119f11facf3f692eb",
+      "duration": 1.749,
+      "width": 1280,
+      "height": 720,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "a89a6052875a41f76916ab566c765184cb4d1395fe8274a1fb24856ecc67d6fc"
+        },
+        {
+          "requestedTime": 0.8745,
+          "actualTime": 0.8745,
+          "rgbaSha256": "ca941820ac02215d5c56212f9a54c29f9520670e80058f2aa087be7f0f4cf562"
+        },
+        {
+          "requestedTime": 1.7480000000000002,
+          "actualTime": 1.748,
+          "rgbaSha256": "871f05781007d88579a81369d5e56d0bae67588282c4cddf5171ef0e8a5164f7"
+        }
+      ]
+    },
+    {
+      "id": "text-medium-to-large",
+      "scene": "text",
+      "key": "textSize",
+      "from": 1,
+      "to": 2,
+      "sha256": "382661f5e7406c68725cc7f761415902e058a80b834e9c89a9603723389b1205",
+      "duration": 1.516,
+      "width": 1280,
+      "height": 720,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "c2ca6e7303f3e27068224f88845217eb9cd68cd862bccb64141aa1ff43931858"
+        },
+        {
+          "requestedTime": 0.758,
+          "actualTime": 0.758,
+          "rgbaSha256": "aabd95513bd7cf26225f0df993b40a12c92d6bb268ba08d468afdc660988a5ef"
+        },
+        {
+          "requestedTime": 1.5150000000000001,
+          "actualTime": 1.515,
+          "rgbaSha256": "b5fd89e1643583c097425293e474fa752f7da80f5a1b15f382bc8ebf4a828ea8"
+        }
+      ]
+    },
+    {
+      "id": "text-large-to-xlarge",
+      "scene": "text",
+      "key": "textSize",
+      "from": 2,
+      "to": 3,
+      "sha256": "20a17bacb15e05a4799a56f731c0b251a2c17033e0e51705f2579226001c0d4d",
+      "duration": 1.259,
+      "width": 1280,
+      "height": 720,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "0143720d4c35d7bba4a31b56133030610b1c08c8f36f50addb2d321dec151995"
+        },
+        {
+          "requestedTime": 0.6295,
+          "actualTime": 0.6295,
+          "rgbaSha256": "e6e00b71494d315795312382b8378cc7a9fa9bfd47326f62ea7db6e260adf703"
+        },
+        {
+          "requestedTime": 1.258,
+          "actualTime": 1.258,
+          "rgbaSha256": "575743f0bf7fbbd41ec5c5322a777dc83008a02c8ff2c619d66524189442ae39"
+        }
+      ]
+    },
+    {
+      "id": "text-xlarge-to-large",
+      "scene": "text",
+      "key": "textSize",
+      "from": 3,
+      "to": 2,
+      "reversedFrom": "text-large-to-xlarge",
+      "sha256": "5ebb5815a3c9fcc0715d67915a0471adf25615ce5026023d919f08f93c833267",
+      "duration": 1.259,
+      "width": 1280,
+      "height": 720,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "d8f37718427a7ad0d0c27c5fd1654be1ae3d1c25a309f3581ea7e5616dab0ac8"
+        },
+        {
+          "requestedTime": 0.6295,
+          "actualTime": 0.6295,
+          "rgbaSha256": "63e3dbb06e1ffd4269ceb4142a8718d91f1b2c2a9b5f924e60c923076ccb1fdd"
+        },
+        {
+          "requestedTime": 1.258,
+          "actualTime": 1.258,
+          "rgbaSha256": "8f1f6024c749e4764dde3a4cafea08f2707ddd141c31cf582006b01bebcc46b1"
+        }
+      ]
+    },
+    {
+      "id": "text-large-to-medium",
+      "scene": "text",
+      "key": "textSize",
+      "from": 2,
+      "to": 1,
+      "reversedFrom": "text-medium-to-large",
+      "sha256": "f6f4d27edbd3383194869dac481a2a652899d4f7d90501e60deab7c68699307c",
+      "duration": 1.516,
+      "width": 1280,
+      "height": 720,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "97a5c5314131e6f3b43923eaacf4f6707e23267c161ffc9fc9b913a0461202ac"
+        },
+        {
+          "requestedTime": 0.758,
+          "actualTime": 0.758,
+          "rgbaSha256": "a756e90dcfaaac1e18112dd14c87e4515cb83975b90d4b8d7f933c7dfcbc3f4c"
+        },
+        {
+          "requestedTime": 1.5150000000000001,
+          "actualTime": 1.515,
+          "rgbaSha256": "2ababd2f6299ba9ca39f4b61aa52facea15303f9d34a32e808e7ff68031482e7"
+        }
+      ]
+    },
+    {
+      "id": "text-medium-to-small",
+      "scene": "text",
+      "key": "textSize",
+      "from": 1,
+      "to": 0,
+      "reversedFrom": "text-small-to-medium",
+      "sha256": "b68c33763d8e4afb9c32d0a5d4a795f85321ef79438bdb0f92db70211e27fb26",
+      "duration": 1.749,
+      "width": 1280,
+      "height": 720,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "cde0e4c46913a8aa6e85d43caee79a3f3eda814b028a93374488adf051d3e7a3"
+        },
+        {
+          "requestedTime": 0.8745,
+          "actualTime": 0.8745,
+          "rgbaSha256": "cb87b76bd323728b2f9240cee3935cedfb5c46755c7ae8df1ac49b86f50f4809"
+        },
+        {
+          "requestedTime": 1.7480000000000002,
+          "actualTime": 1.748,
+          "rgbaSha256": "6ba77c22e516da52799d2799ce06ca71f25acaac0eef78f02038391d9dbeaf57"
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "loading",
+      "sha256": "faf1ff225c2a72283278beb237a5a37b4547e5dc59df33ba320a622db8173850",
+      "duration": 8.917167,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "6201cc54794876d3def4fa8762e0cc7b5b1c2a512dbd21f8ca84c773f1887967"
+        },
+        {
+          "requestedTime": 4.4585835,
+          "actualTime": 4.458583,
+          "rgbaSha256": "8a04bb51c8741711ed6b1660b31b954d819e62a5b7b50b5c6859650e0d2f2f17"
+        },
+        {
+          "requestedTime": 8.916167,
+          "actualTime": 8.916167,
+          "rgbaSha256": "9fbff813d69c1bbb5839870e2a90135ba7c8157403102f4a27499b0a46f33ce4"
+        }
+      ],
+      "width": 1280,
+      "height": 720,
+      "audio": "AAC"
+    },
+    {
+      "id": "loading-page",
+      "sha256": "ffb0d843591a0cbfe2b3a6a10f6ac65a5f9aa282a05cf45adacfa66b25e9ea93",
+      "duration": 27.869,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "636c5fda6eb7cf6305cd371f96f10907563bdf07dc4deae6673f26c4f032d766"
+        },
+        {
+          "requestedTime": 13.9345,
+          "actualTime": 13.9345,
+          "rgbaSha256": "0f5e99c59c7441787ee3bbb75ba97cdbb3819ef4f338916d33dae41f90931d40"
+        },
+        {
+          "requestedTime": 27.868,
+          "actualTime": 27.868,
+          "rgbaSha256": "c27117233a2609e8111f7342310e57938c8f7982eaf2692b048cf4bd2f1d0cc4"
+        }
+      ],
+      "width": 1280,
+      "height": 720,
+      "audio": "AAC; local gallery-export container, not proven identical to remote copy"
+    },
+    {
+      "id": "text-page",
+      "sha256": "54d4b533350b357adaa56d0374d448d86eab4ecb18ab5cadf1b951940ef1f814",
+      "duration": 1.045292,
+      "frames": [
+        {
+          "requestedTime": 0,
+          "actualTime": 0,
+          "rgbaSha256": "35ec9f237029e52d3a6ffb46126be940558ce38ec454ee941d6bf91ee535f5ee"
+        },
+        {
+          "requestedTime": 0.522646,
+          "actualTime": 0.522646,
+          "rgbaSha256": "aba180cc0c0600f3ed9a3878327624ba8961e5d464cf13c28d1e38810996f437"
+        },
+        {
+          "requestedTime": 1.0442920000000002,
+          "actualTime": 1.044292,
+          "rgbaSha256": "ffc412294eb4f32c37229eefe608cd75b182b1991c06c29e87d0a4d2ee0a45dc"
+        }
+      ],
+      "width": 1280,
+      "height": 720,
+      "audio": "AAC"
+    }
+  ],
+  "samples": [
+    {
+      "source": "transitions/loading.mp4",
+      "time": 0,
+      "actualTime": 0,
+      "duration": 8.917167,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "6201cc54794876d3def4fa8762e0cc7b5b1c2a512dbd21f8ca84c773f1887967",
+      "state": "loading-start"
+    },
+    {
+      "source": "transitions/navigation-dynamic-to-compass.mp4",
+      "time": 0,
+      "actualTime": 0,
+      "duration": 1.995,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "0a8f7175418b376131f6d307143bf49c5062dd78710389f8aaa84de47cb1e543",
+      "state": "navigation-0"
+    },
+    {
+      "source": "transitions/navigation-dynamic-to-compass.mp4",
+      "time": "end",
+      "actualTime": 1.994,
+      "duration": 1.995,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "7ed28a748a174488be67fe843c0502d9b626e1d9170bd9837ca398600d556779",
+      "state": "navigation-1"
+    },
+    {
+      "source": "transitions/navigation-compass-to-always.mp4",
+      "time": "end",
+      "actualTime": 1.044292,
+      "duration": 1.045292,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "f1c73e17d7cc56fdd242c34c8a046bb72699a2262804c3cf7348958e8e31f82e",
+      "state": "navigation-2"
+    },
+    {
+      "source": "transitions/navigation-always-to-compass.mp4",
+      "time": "end",
+      "actualTime": 1.067118,
+      "duration": 1.068118,
+      "width": 1920,
+      "height": 1080,
+      "rgbaSha256": "22e0a85b93109c132dc0282789c0fb41b75daa31600344dabb3c2e0bb5f913bf",
+      "state": "navigation-1"
+    },
+    {
+      "source": "transitions/navigation-compass-to-dynamic.mp4",
+      "time": "end",
+      "actualTime": 2.032333,
+      "duration": 2.033333,
+      "width": 1920,
+      "height": 1080,
+      "rgbaSha256": "d2bd1ae9726c6161bdbe4f7ed52b88a6c11993697773234c31ab1f05a44103c8",
+      "state": "navigation-0"
+    },
+    {
+      "source": "transitions/text-small-to-medium.mp4",
+      "time": "end",
+      "actualTime": 1.748,
+      "duration": 1.749,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "871f05781007d88579a81369d5e56d0bae67588282c4cddf5171ef0e8a5164f7",
+      "state": "text-1"
+    },
+    {
+      "source": "transitions/text-medium-to-large.mp4",
+      "time": "end",
+      "actualTime": 1.515,
+      "duration": 1.516,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "b5fd89e1643583c097425293e474fa752f7da80f5a1b15f382bc8ebf4a828ea8",
+      "state": "text-2"
+    },
+    {
+      "source": "transitions/text-large-to-xlarge.mp4",
+      "time": "end",
+      "actualTime": 1.258,
+      "duration": 1.259,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "575743f0bf7fbbd41ec5c5322a777dc83008a02c8ff2c619d66524189442ae39",
+      "state": "text-3"
+    },
+    {
+      "source": "transitions/text-xlarge-to-large.mp4",
+      "time": "end",
+      "actualTime": 1.258,
+      "duration": 1.259,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "8f1f6024c749e4764dde3a4cafea08f2707ddd141c31cf582006b01bebcc46b1",
+      "state": "text-2"
+    },
+    {
+      "source": "transitions/text-large-to-medium.mp4",
+      "time": "end",
+      "actualTime": 1.515,
+      "duration": 1.516,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "2ababd2f6299ba9ca39f4b61aa52facea15303f9d34a32e808e7ff68031482e7",
+      "state": "text-1"
+    },
+    {
+      "source": "transitions/text-medium-to-small.mp4",
+      "time": "end",
+      "actualTime": 1.748,
+      "duration": 1.749,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "6ba77c22e516da52799d2799ce06ca71f25acaac0eef78f02038391d9dbeaf57",
+      "state": "text-0"
+    },
+    {
+      "source": "transitions/text-page.mp4",
+      "time": 0,
+      "actualTime": 0,
+      "duration": 1.045292,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "35ec9f237029e52d3a6ffb46126be940558ce38ec454ee941d6bf91ee535f5ee",
+      "state": "text-0"
+    },
+    {
+      "source": "transitions/text-page.mp4",
+      "time": "end",
+      "actualTime": 1.044292,
+      "duration": 1.045292,
+      "width": 1280,
+      "height": 720,
+      "rgbaSha256": "ffc412294eb4f32c37229eefe608cd75b182b1991c06c29e87d0a4d2ee0a45dc",
+      "state": "text-0"
+    }
+  ]
+}

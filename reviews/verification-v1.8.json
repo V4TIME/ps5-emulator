@@ -1,0 +1,206 @@
+{
+  "artifact": "public/ps5-emulator.apk",
+  "applicationId": "com.v4time.ps5emulator",
+  "version": "1.8",
+  "versionCode": 9,
+  "candidate": 3,
+  "sizeBytes": 13351742,
+  "sha256": "5ba35bf2bf6bc7b53d03e8b534274ff116ad5cc5a8247fdf42eb015d97ae38c9",
+  "bundledWebFiles": 21,
+  "status": "Historical candidate 3 only: passed the recorded still-based scopes. The newer transition APK has a separate verification-v1.8-preview.1.json record; do not associate this file's top-level identity or check totals with the current public APK.",
+  "historicalRecord": true,
+  "currentVerification": "reviews/verification-v1.8-preview.1.json",
+  "releaseApproval": false,
+  "finalAuditorCount": 3,
+  "currentRequestedWork": {
+    "request": "Use the ten user-uploaded cropped videos and their Lodak instructions, including reverse playback on <; derive the missing UI-text-size reverse locally, then resume repository publication work",
+    "status": "Transition work is packaged in the new 56,870,664-byte APK, SHA-256 5aac62342c96477cf52608b0d0cd606405761e9d2a915445d2926875c1697cec. Fresh results and explicit GitHub pre-release authorization are tracked in verification-v1.8-preview.1.json; candidate 3 results below remain historical.",
+    "finalAuditorCount": 2,
+    "model": "xingchi/gpt-6.1-sol",
+    "additionalRequestedReviews": [
+      { "model": "nvidia/moonshotai/kimi-k3.1-pro#max", "scope": "clip purpose and captions", "status": "provider rejected the request before execution; not an audit pass and no retry to evade screening" },
+      { "model": "opencode/deepseek-v4.1-flash-free#max", "scope": "extended todo and independent clip-purpose review", "status": "provider quota-blocked for the new wave; Iceman explicitly handled the replacement false-pass review; not a DeepSeek pass" }
+    ],
+    "previousAuditsApplyTo": "Unchanged candidate 3 only, not the requested new directional transitions",
+    "publicationOnHold": true,
+    "newBuildRequired": false
+  },
+  "secondAudit": {
+    "status": "medium-severity defect fixed minimally; the durable regression fails immutable candidate 2 and passes packaged candidate 3; full 68-check suite passes",
+    "finding": {
+      "id": "SOL1-R2-CANCELLED-RESUME-TARGET",
+      "severity": "medium",
+      "status": "closed: source fixed; failing-before regression verified on candidate 2 and passing on packaged candidate 3",
+      "summary": "Back restores a committed checkpoint after suspending a pending Continue, but a later resume revives the cancelled destination",
+      "rootCause": "resumeSceneRef survives the explicit recovery seek; later paused-scene suspension leaves the stale target intact",
+      "fix": "Clear resumeSceneRef.current when a replacement seek supersedes a suspended destination; normal resume copies/clears its target first",
+      "baselineRegression": "/tmp/opencode/gta6-v18-double-audit/sol1-cancel-baseline/",
+      "evidence": "/tmp/opencode/gta6-v18-double-audit/sol1-cancel-resume-probe.json",
+      "limits": "Native hook ordering injected in Chromium, not Android event-frequency evidence"
+    },
+    "auditorSessionContinuity": "Both original Sol sessions hit the provider 100-turn limit; fresh GPT-6.1 Sol sessions replace the same two final audit roles. Kimi remains the third APK auditor. The user later requested DeepSeek V4.1 Flash Free for repository-only review, not a fourth final APK audit. Gemini remains closed.",
+    "inputEvidence": "/tmp/opencode/gta6-v18-double-audit/inputs.json",
+    "gitMetadataEvidence": "/tmp/opencode/gta6-v18-double-audit/git-metadata.json",
+    "gitIntegrityEvidence": "/tmp/opencode/gta6-v18-double-audit/git-object-integrity.json",
+    "gitHistorySecretScanEvidence": "/tmp/opencode/gta6-v18-double-audit/git-history-secret-scan.json",
+    "gitProspectivePublicationEvidence": "/tmp/opencode/gta6-v18-double-audit/git-prospective-publication.json",
+    "gitReadOnlyFindings": {
+      "head": "13f3483fd8e70d5466d54c6baeb87c5576f001bf",
+      "branch": "main",
+      "cachedUpstreamAheadBehind": [0, 0],
+      "remoteStateFreshlyVerified": false,
+      "pendingPaths": 42,
+      "stagedPaths": 0,
+      "validLooseObjectsVerified": 375,
+      "reachableObjectsVerified": 362,
+      "missingReachableObjects": 0,
+      "hiddenSidecarsPreserved": 750,
+      "hiddenSidecarsByteIdenticalToNormalObjects": true,
+      "reachableCommittedTextBlobsSecretScanned": 162,
+      "credentialPatternMatches": 0,
+      "explicitAddDryRunPaths": 41,
+      "committedOrPushed": false
+    }
+  },
+  "signing": {
+    "schemeV2Valid": true,
+    "certificateSha256": "c32eab9666db3cd9c2ae98e6932f04ed082d989b73a13e8dfd20d864e1326f51",
+    "sameCertificateAsPreviousBuilds": true,
+    "debugSigned": true
+  },
+  "build": {
+    "gradleOffline": true,
+    "androidSdkDownloadsDisabled": true,
+    "installedViteUsed": true,
+    "dependenciesInstalled": false,
+    "websiteBuiltOrDeployed": false,
+    "docsRegenerated": false
+  },
+  "checks": {
+    "packagedConsole": { "passed": 68, "failed": 0, "group": "all", "normalSpeedExposedSeconds": [2, 38.742771], "exposedSamples": 1227, "outOfWindowExposedSamples": 0, "timeRangeFiltering": false },
+    "targetedCancellationAndResume": { "passed": 3, "failed": 0 },
+    "extraResumeOrderingEdges": { "passed": 5, "failed": 0 },
+    "crossSceneCancellation": { "passed": 7, "failed": 0 },
+    "independentDecodedAnchors": { "passed": 15, "failed": 0 },
+    "packagedStartupAndFollow": { "passed": 22, "failed": 0 },
+    "artifact": { "passed": 95, "failed": 0 },
+    "independentPackagedBranding": { "passed": 49, "failed": 0, "executor": "parent rerun of independent reconstruction, not a fourth APK auditor" },
+    "nativeRangeAndStream": { "passed": 35, "failed": 0 },
+    "nativeFollowPolicy": { "passed": 20, "failed": 0 },
+    "independentNativeSource": { "passed": 18, "failed": 0, "scope": "static source checks" },
+    "cancelledResumeNativeInterplay": { "passed": 4, "failed": 0, "scope": "static interplay review, not Android execution" },
+    "independentCompiledDex": { "passed": 34, "failed": 0, "scope": "all-DEX token inspection, not decompilation or runtime proof" },
+    "independentCompiledManifest": { "passed": 8, "failed": 0 },
+    "sourceHitAreas": { "validated": 49, "outOfBounds": 0, "overlaps": 0, "scope": "source geometry, not Android touchscreen verification" },
+    "androidLint": { "errors": 0, "warnings": 3, "reviewedWarningTypes": { "OldTargetApi": 1, "UnusedAttribute": 1, "DiscouragedApi": 1 } }
+  },
+  "behavior": {
+    "startupSeconds": 7.549,
+    "startupOncePerAppLoad": true,
+    "normalPlaybackHasSkipButtonOrToolbar": false,
+    "foregroundAutoplay": false,
+    "approvedProfileURL": "https://www.instagram.com/anandha.apk?avpt=Nm1vM3Zwc3JwMm0z",
+    "externalProfileNetworkRequestTested": false,
+    "instagramNavigationInterceptedLocally": true,
+    "brandingSourcesWereOpaqueCheckerboardJPEGs": true,
+    "genuineAlphaPNGDerivedWithoutReplacingArtwork": true,
+    "correctedLogoSourceIdentityConfirmed": false,
+    "prankPayoffDeferred": true
+  },
+  "sourceAssetSha256": {
+    "gta6-home.jpg": "6a35c07196bd6207b6613c0aeace849631aeebbc6b1d784d65896049529b2809",
+    "gta6-logo.jpg": "604f78c85fa13763f7fbd214e246fc58c1b77861d1bee760cafe1bd73273e33e",
+    "gta6-opening.mp4": "b4d3e88d8e1e358a8ac19fdca6aaa018a5a21139bf10044b5401586d615e7848",
+    "ps5-startup.mp4": "da71f4e9955f45500b43f97fe9d5672aec00a52f75a6457d0d953d718f2e45d6",
+    "gta6-logo.png": "3d14208e046027d009513a2d636076fd9831be924ee56a2e5e9ef11d5c1b7f20",
+    "instagram-logo.png": "28fd5e981d1b7ced3a0898712dbc5f149a0a078f3b6c50ab9c991a319d683033"
+  },
+  "brandingOriginalSha256": {
+    "scripts/fixtures/branding-source/gta6-logo.jpg": "a764b6e86fca47aa9d8ba0a14fd12a3b9e4a044fb4e48d5d4d48a66416f12476",
+    "scripts/fixtures/branding-source/instagram-logo.jpg": "9dfbee6a86b62894fbf623f2a9799f9d59b2d496133e52f4d88a6b70944c9c07"
+  },
+  "brandingSourceAcceptance": {
+    "status": "BLOCKED: user-corrected approximately 101 KB Instagram / 11 KB GTA originals not identified in accessible local files",
+    "currentSourcesRetainedProvisionally": true,
+    "unrelatedWhatsAppArtworkSubstituted": false,
+    "localSearchEvidence": [
+      "/tmp/opencode/sol1-asset-recheck-20261212/relevant-candidates.json",
+      "/tmp/opencode/gta6-v18-rebuild-2/local-bot-cache-assets.json",
+      "/tmp/opencode/gta6-v18-rebuild-2/local-temp-image-inventory.json"
+    ]
+  },
+  "candidateHistory": [
+    {
+      "candidate": 1,
+      "sha256": "754bf54b28f6d2e21e070aa6a47c5a22715bc9fd08e3fc2f3e220284da1d236e",
+      "sizeBytes": 13288085,
+      "status": "superseded: opening handoff defect and missing native initial-resume guard; not final",
+      "packagedConsole": { "passed": 64, "failed": 2, "evidence": "/tmp/opencode/gta6-v18-packaged-candidate1/results.json" },
+      "otherChecks": { "startupAndFollow": 22, "artifact": 93, "independentBranding": 49, "nativeRangeAndStream": 35, "nativeFollowPolicy": 20 },
+      "failureDisposition": {
+        "keyboardPrimaryAction": "fixture assumed old tab order without Follow; corrected fixture also passed unchanged candidate 1",
+        "openingHandoff": "real exposed-frame race: reveal full opaque decoded still synchronously before changing media source/time; candidate 2 contains correction"
+      }
+    },
+    {
+      "candidate": 2,
+      "sha256": "e314fada7bdebe77f125434000bf17f00437340a266518960a27831e89335527",
+      "sizeBytes": 13351743,
+      "status": "superseded by second-audit SOL1-R2-CANCELLED-RESUME-TARGET despite passing earlier suites",
+      "checks": { "packagedConsole": 67, "startupAndFollow": 22, "targetedOpening": 6, "artifact": 95, "independentBranding": 49, "nativeJVM": 55, "nativeSource": 14, "dexTokens": 33, "manifest": 8 },
+      "firstRoundReconciliation": "/tmp/opencode/gta6-v18-rebuild-2/final-reconciliation.json",
+      "secondRoundNativeSignoff": "/tmp/opencode/gta6-v18-double-audit/kimi-signoff.json",
+      "newRegressionFailedBeforeFix": "/tmp/opencode/gta6-v18-double-audit/sol1-cancel-baseline/"
+    }
+  ],
+  "baselineComparison": {
+    "version": "1.7",
+    "sha256": "bb79c0443efe776bac7aafa53bd26ac54e740fb4610ec91e89d6bc8b79238057",
+    "targetedRegressionsFailedBeforeFix": [
+      "pending opening/setup transition lost across app switch",
+      "visible playback pause silently reset to home instead of offering Retry"
+    ],
+    "newStartupFeatureAbsentInBaseline": true,
+    "startupBaselinePassed": 0,
+    "startupBaselineChecks": 16,
+    "baselineEvidence": [
+      "/tmp/opencode/gta6-v18-baseline-pending-seek/results.json",
+      "/tmp/opencode/gta6-v18-baseline-visible-pause/results.json",
+      "/tmp/opencode/gta6-sol2-startup-_d99c91q/baseline/results.json"
+    ]
+  },
+  "reviewers": {
+    "sol1": { "model": "xingchi/gpt-6.1-sol", "scope": "full packaged console, cancellation and persistence", "status": "candidate 3 fresh technical PASS: 68/68 console, 3/3 targeted, 15/15 decoded anchors, 5/5 extra resume edges, 7/7 cross-scene cancellation, zero out-of-window exposure; no fixable failure in scope", "releaseApproval": false },
+    "sol2": { "model": "xingchi/gpt-6.1-sol", "scope": "startup/Follow, App integration and prospective Git review", "status": "candidate 3 application scope PASS 22/22, no new app bug; repository snapshot pass after the three low-severity doc corrections; final frozen/staged re-review requested", "releaseApproval": false },
+    "kimi": { "model": "nvidia/moonshotai/kimi-k3.1-pro", "scope": "artifact, native policy and compiled APK", "status": "candidate 3 fresh technical PASS: 95 artifact, 55 JVM, 18 source, 4 interplay, 34 DEX-token and 8 manifest checks plus valid v2 signature; no locally fixable native/artifact defect", "releaseApproval": false },
+    "gemini": {
+      "model": "gemini/gemini-4-hydrogen",
+      "role": "historical extra bug review only; not a fourth final auditor",
+      "initialBugReviewCompleted": true,
+      "recheckStatus": "CLOSED by user; earlier HTTP 429 daily quota is not a pass; no further retries"
+    }
+  },
+  "evidence": {
+    "identity": "/tmp/opencode/gta6-v18-rebuild-3/identity.json",
+    "signatureReport": "/tmp/opencode/gta6-v18-rebuild-3/signature.txt",
+    "lintReport": "/tmp/opencode/gta6-v18-rebuild-3/lint-summary.json",
+    "artifactReport": "/tmp/opencode/gta6-v18-rebuild-3/kimi-artifact.json",
+    "independentBranding": "/tmp/opencode/gta6-v18-rebuild-3/parent-independent-branding/results.json",
+    "startupSuite": "/tmp/opencode/gta6-v18-rebuild-3/sol2-startup/results.json",
+    "startupSignoff": "/tmp/opencode/gta6-v18-rebuild-3/sol2-signoff.json",
+    "nativeSignoff": "/tmp/opencode/gta6-v18-rebuild-3/kimi-signoff.json",
+    "nativeAssertions": "/tmp/opencode/gta6-v18-rebuild-3/kimi-native-jvm.txt",
+    "packagedConsole": "/tmp/opencode/gta6-v18-rebuild-3/sol1-console/results.json",
+    "consoleSignoff": "/tmp/opencode/gta6-v18-rebuild-3/sol1-signoff.json"
+  },
+  "repositoryReview": { "model": "opencode/deepseek-v4.1-flash-free", "scope": "repository documentation and downloader/release history only", "status": "documents authored and corrected for the three low-severity findings; final status wording update and frozen snapshot review in progress", "evidence": "/tmp/opencode/gta6-v18-double-audit/deepseek-repo-review.json" },
+  "publication": { "requested": true, "stage": "ON HOLD for the user's cropped forward/reverse clip requirement, a new exact-APK audit by two GPT-6.1 Sol/Xingchi agents, and final staged-snapshot review; previous candidate 3 passes are historical", "plannedTag": "v1.8-preview.1", "websiteDeployment": false, "remoteHeadVerifiedBeforePush": "13f3483fd8e70d5466d54c6baeb87c5576f001bf" },
+  "limitations": [
+    "Packaged behavior was exercised in Chromium with APK assets routed in memory, not Android WebView/Activity.",
+    "No compatible Android device/emulator is available; launch, actual intents/no-handler Toast, lifecycle/process recreation, vendor decoder/audio, cutouts, TalkBack and OEM launcher appearance remain unverified.",
+    "The exact logo originals matching the user's corrected 101 KB Instagram / 11 KB GTA labels are unconfirmed; existing semantically verified sources are provisional, not approval of the intended pair.",
+    "The APK requests no Internet permission. The external Instagram app/browser needs its own connection.",
+    "This is an unofficial recording-backed interface, not GTA VI emulation, a capture/export feature, or a production-signed release."
+  ],
+  "published": false
+}

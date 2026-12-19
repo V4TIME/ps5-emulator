@@ -1,0 +1,92 @@
+{
+  "planID": "console-2.2-plan",
+  "runID": "console-2.2-fbd4385",
+  "plan": "reviews/console-2.2-plan.md",
+  "migration": {
+    "board": "reviews/console-2.2-seven-astra-board.md",
+    "ledger": ".superpowers/sdd/console-2.2-plan/progress.md",
+    "acceptedCommits": ["485d046", "6d0490f"],
+    "implementationCommit": "fbd4385"
+  },
+  "maxWritersPerWorktree": 1,
+  "maxParallelReadOnlySeats": 7,
+  "maxFixRounds": 5,
+  "maxWriterContinuations": 2,
+  "maxSeatContinuations": 2,
+  "escalationModel": null,
+  "seats": [
+    { "id": "seat-1", "model": "xingchi3/gpt-6.3-astra#max", "role": "analysis", "scope": "profile-gate", "weight": 1 },
+    { "id": "seat-2", "model": "keyruo/gpt-6.3-astra#max", "role": "analysis", "scope": "rust-state-machine", "weight": 1 },
+    { "id": "seat-3", "model": "omniai/gpt-6.3-astra#max", "role": "analysis", "scope": "recorded-media", "weight": 1 },
+    { "id": "seat-4", "model": "openminds2/gpt-6.3-astra#max", "role": "analysis", "scope": "touch-accessibility", "weight": 1 },
+    { "id": "seat-5", "model": "xingchi/gpt-6.3-astra#max", "role": "analysis", "scope": "personalization", "weight": 1 },
+    { "id": "seat-6", "model": "xingchi2/gpt-6.3-astra#max", "role": "analysis", "scope": "android-webview", "weight": 1 },
+    { "id": "seat-7", "model": "xingchi4/gpt-6.3-astra#max", "role": "analysis", "scope": "artifact-gate", "weight": 1 }
+  ],
+  "requiredResultJoins": ["seat-1", "seat-2", "seat-3", "seat-4", "seat-5", "seat-6", "seat-7"],
+  "verificationActions": [
+    { "id": "profile-syntax", "argv": ["node", "--check", "scripts/live-profile.mjs"] },
+    { "id": "rust-tests", "argv": ["cargo", "test", "--offline", "--locked", "--manifest-path", "crates/console-core/Cargo.toml"] },
+    { "id": "wasm-tests", "argv": ["node", "--disable-wasm-trap-handler", "scripts/check-live-core.mjs"] },
+    { "id": "pad-syntax", "argv": ["node", "--check", "scripts/live-pad.mjs"] },
+    { "id": "center-syntax", "argv": ["node", "--check", "scripts/live-center.mjs"] },
+    { "id": "harness-syntax", "argv": ["node", "--check", "scripts/check-live-apk.mjs"] }
+  ],
+  "tasks": [
+    {
+      "id": "task-1",
+      "dependsOn": [],
+      "brief": ".superpowers/sdd/console-2.2-plan/task-1-brief.md",
+      "writeScope": [
+        "android/app/src/main/java/com/v4time/ps5emulator/MainActivity.java",
+        "src/live/Library.jsx", "src/live/console.js", "PRIVACY.md", "src/live/ProfilePhoto.jsx",
+        "src/live/profile.css", "scripts/live-profile.mjs"
+      ],
+      "verification": ["profile-syntax"]
+    },
+    {
+      "id": "task-2",
+      "dependsOn": ["task-1"],
+      "brief": ".superpowers/sdd/console-2.2-plan/task-2-brief.md",
+      "report": ".superpowers/sdd/console-2.2-plan/task-2-report.md",
+      "writeScope": [
+        "crates/console-core/src/live.rs", "scripts/check-live-core.mjs", "src/live/Setup.jsx",
+        "src/live/RecordedSetup.jsx", "src/live/TouchPad.jsx", "src/live/recorded.css",
+        "src/live/console.css", "src/live/library.css", "src/live/settings.css", "src/App.jsx",
+        "src/live/console.js", "src/system/recording.js", "scripts/check-live-apk.mjs",
+        "scripts/live-controls.mjs", "scripts/live-home.mjs", "scripts/live-focus.mjs",
+        "scripts/live-motion.mjs", "scripts/live-pad.mjs", "vite.config.js", "scripts/check-live-artifact.py",
+        "android/app/build.gradle", "android/app/src/main/java/com/v4time/ps5emulator/MainActivity.java",
+        "package.json", ".superpowers/sdd/console-2.2-plan/task-2-report.md"
+      ],
+      "verification": ["rust-tests", "wasm-tests", "pad-syntax", "harness-syntax"]
+    },
+    {
+      "id": "task-3",
+      "dependsOn": ["task-1", "task-2"],
+      "brief": ".superpowers/sdd/console-2.2-plan/task-3-brief.md",
+      "report": ".superpowers/sdd/console-2.2-plan/task-3-report.md",
+      "writeScope": [
+        "src/live/ControlCenter.jsx", "src/live/Playback.jsx", "src/live/Library.jsx", "src/live/Setup.jsx",
+        "src/live/console.js", "src/live/activity.js", "src/live/center.css", "src/App.jsx",
+        "crates/console-core/src/live.rs", "scripts/live-center.mjs", "scripts/check-live-core.mjs",
+        "scripts/check-live-apk.mjs", "scripts/live-home.mjs", "PRIVACY.md",
+        ".superpowers/sdd/console-2.2-plan/task-3-report.md"
+      ],
+      "verification": ["rust-tests", "wasm-tests", "center-syntax", "harness-syntax"]
+    },
+    {
+      "id": "task-4",
+      "dependsOn": ["task-3"],
+      "brief": ".superpowers/sdd/console-2.2-plan/task-4-brief.md",
+      "report": ".superpowers/sdd/console-2.2-plan/task-4-report.md",
+      "writeScope": [
+        "scripts/check-live-apk.mjs", "scripts/check-live-artifact.py", "scripts/live-profile.mjs",
+        "scripts/live-pad.mjs", "scripts/live-center.mjs", "scripts/check-live-core.mjs",
+        "android/app/build.gradle", "android/app/src/main/java/com/v4time/ps5emulator/MainActivity.java",
+        "package.json", ".superpowers/sdd/console-2.2-plan/task-4-report.md"
+      ],
+      "verification": ["rust-tests", "wasm-tests", "profile-syntax", "pad-syntax", "center-syntax", "harness-syntax"]
+    }
+  ]
+}

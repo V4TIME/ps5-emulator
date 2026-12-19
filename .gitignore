@@ -15,3 +15,5 @@ dist-app/
 *.jks
 *.keystore
 
+# Cargo output for the standalone console library
+/crates/console-core/target/
